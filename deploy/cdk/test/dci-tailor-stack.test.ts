@@ -257,8 +257,8 @@ describe('DciTailorStack', () => {
               StringEquals: {
                 'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
                 'token.actions.githubusercontent.com:sub': [
-                  'repo:AaronFilson/detective-ceramic-ingredient-tailor:environment:production',
-                  'repo:AaronFilson/detective-ceramic-ingredient-tailor:environment:staging'
+                  'repo:AaronFilson@14099435/detective-ceramic-ingredient-tailor@1473991730:environment:production',
+                  'repo:AaronFilson@14099435/detective-ceramic-ingredient-tailor@1473991730:environment:staging'
                 ]
               },
               StringLike: Match.absent()
