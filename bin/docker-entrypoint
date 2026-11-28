@@ -13,7 +13,16 @@ fi
 # If running the rails server (directly or via Thruster), prepare or migrate existing database.
 if [ "${1:-}" = "./bin/thrust" ] || [ "${1:-}" = "bin/thrust" ] || \
    { { [ "${1:-}" = "./bin/rails" ] || [ "${1:-}" = "bin/rails" ]; } && [ "${2:-}" = "server" ]; }; then
+  if [ -n "${POSTGRES_HOST:-}" ]; then
+    for _ in $(seq 1 30); do
+      if pg_isready -h "$POSTGRES_HOST" -p "${POSTGRES_PORT:-5432}" -q; then
+        break
+      fi
+      sleep 1
+    done
+  fi
   ./bin/rails db:prepare
+  ./bin/rails runner 'Rails.application.load_seed if ReferenceAssay.count.zero?'
 fi
 
 exec "${@}"

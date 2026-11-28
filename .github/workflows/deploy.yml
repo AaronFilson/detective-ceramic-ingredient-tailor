@@ -11,6 +11,11 @@ on:
           - staging
           - production
         default: staging
+      bootstrap:
+        description: 'First-time server bootstrap (runs kamal setup to boot PostGIS + kamal-proxy; production only)'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -140,10 +145,13 @@ jobs:
           AWS_REGION: ${{ vars.AWS_REGION || 'us-west-2' }}
           KAMAL_REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
           DESTINATION: ${{ inputs.destination }}
+          BOOTSTRAP: ${{ inputs.bootstrap }}
           VERSION: ${{ github.sha }}
         run: |
           if [ "$DESTINATION" = "staging" ]; then
             bundle exec kamal deploy -d staging --skip-push --version "$VERSION"
+          elif [ "$BOOTSTRAP" = "true" ]; then
+            bundle exec kamal setup --skip-push --version "$VERSION"
           else
             bundle exec kamal deploy --skip-push --version "$VERSION"
           fi

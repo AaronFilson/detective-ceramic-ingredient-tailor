@@ -194,6 +194,52 @@ describe('DciTailorStack', () => {
     });
   });
 
+  it('attaches least-privilege pgdump/* backup policy to the shared glazecalc-instance EC2 role', () => {
+    const template = synthTemplate();
+
+    template.hasResourceProperties('AWS::IAM::Policy', {
+      PolicyName: 'dci-tailor-host-backup',
+      Roles: ['glazecalc-instance'],
+      PolicyDocument: {
+        Statement: [
+          {
+            Sid: 'ReadStorageBucketParameter',
+            Effect: 'Allow',
+            Action: 'ssm:GetParameter',
+            Resource: {
+              'Fn::Join': [
+                '',
+                [
+                  'arn:aws:ssm:us-west-2:724654236968:parameter',
+                  { Ref: Match.stringLikeRegexp('^StorageBucketParameter') }
+                ]
+              ]
+            }
+          },
+          {
+            Sid: 'WriteAndRestorePgdumpBackups',
+            Effect: 'Allow',
+            Action: ['s3:PutObject', 's3:GetObject'],
+            Resource: {
+              'Fn::Join': ['', [{ 'Fn::GetAtt': [Match.stringLikeRegexp('^StorageBucket'), 'Arn'] }, '/pgdump/*']]
+            }
+          },
+          {
+            Sid: 'ListPgdumpBackups',
+            Effect: 'Allow',
+            Action: 's3:ListBucket',
+            Resource: { 'Fn::GetAtt': [Match.stringLikeRegexp('^StorageBucket'), 'Arn'] },
+            Condition: {
+              StringLike: {
+                's3:prefix': 'pgdump/*'
+              }
+            }
+          }
+        ]
+      }
+    });
+  });
+
   it('locks GitHub Actions OIDC role dci-tailor-deploy strictly to production/staging environments and SSH-only SSM sessions', () => {
     const template = synthTemplate();
 

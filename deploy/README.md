@@ -58,6 +58,7 @@ VOLUME_ID=$(aws ec2 describe-instances --region us-west-2 \
 Synthesize, test, and deploy `dci-tailor-infra`. This provisions:
 - Production encrypted S3 bucket `dci-tailor-storage-724654236968`, SSM parameter `/dci-tailor/storage-bucket`, and scoped IAM user `dci-tailor-storage` (with an explicit `Deny` on `pgdump/*` so web containers can never read or delete database backups).
 - Dedicated staging encrypted S3 bucket `dci-tailor-staging-storage-724654236968` (14-day whole-bucket lifecycle expiration), SSM parameter `/dci-tailor/staging/storage-bucket`, and isolated IAM user `dci-tailor-staging-storage`.
+- Host backup inline policy `dci-tailor-host-backup` attached to `glazecalc-instance` (`ssm:GetParameter` on `/dci-tailor/storage-bucket` and `s3:PutObject`/`GetObject`/`ListBucket` on `pgdump/*`).
 - GitHub Actions OIDC role `dci-tailor-deploy` restricted strictly to the `production` and `staging` GitHub Environments and SSH-over-SSM sessions on `app=glazecalc`.
 
 ```bash
@@ -69,7 +70,7 @@ npx cdk diff
 npx cdk deploy
 ```
 
-Also grant the EC2 instance role (`glazecalc-instance`) permission to read `/dci-tailor/storage-bucket` and upload `s3://dci-tailor-storage-724654236968/pgdump/*` (or configure `/root/.aws/credentials` for `backup-postgres.sh`), and create separate access keys for `dci-tailor-storage` (prod) and `dci-tailor-staging-storage` (staging) to store in SSM below.
+Create separate access keys for `dci-tailor-storage` (prod) and `dci-tailor-staging-storage` (staging) to store in SSM below.
 
 ---
 
