@@ -71,3 +71,7 @@ build-iPhoneSimulator/
 
 /app/assets/builds/*
 !/app/assets/builds/.keep
+
+# AWS CDK synthesized templates
+/cdk.out/
+/deploy/cdk/cdk.out/

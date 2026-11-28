@@ -20,6 +20,7 @@ export interface DciTailorSettings {
   readonly stagingDomain: string;
   readonly repository: string;
   readonly hostAppTagValue: string;
+  readonly hostInstanceRoleName: string;
 }
 
 export const DCI_TAILOR_DEFAULTS: DciTailorSettings = {
@@ -28,7 +29,8 @@ export const DCI_TAILOR_DEFAULTS: DciTailorSettings = {
   domain: 'dci-tailor.glazecalcapp.com',
   stagingDomain: 'dci-tailor-staging.glazecalcapp.com',
   repository: 'AaronFilson/detective-ceramic-ingredient-tailor',
-  hostAppTagValue: 'glazecalc'
+  hostAppTagValue: 'glazecalc',
+  hostInstanceRoleName: 'glazecalc-instance'
 };
 
 const PATTERNS: Record<keyof DciTailorSettings, RegExp> = {
@@ -37,7 +39,8 @@ const PATTERNS: Record<keyof DciTailorSettings, RegExp> = {
   domain: /^([a-z0-9-]+\.)+[a-z]{2,}$/,
   stagingDomain: /^([a-z0-9-]+\.)+[a-z]{2,}$/,
   repository: /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/,
-  hostAppTagValue: /^[A-Za-z0-9_.-]+$/
+  hostAppTagValue: /^[A-Za-z0-9_.-]+$/,
+  hostInstanceRoleName: /^[A-Za-z0-9+=,.@_-]+$/
 };
 
 export function readDciTailorSettings(node: Node): DciTailorSettings {
@@ -57,7 +60,8 @@ export function readDciTailorSettings(node: Node): DciTailorSettings {
     domain: read('domain'),
     stagingDomain: read('stagingDomain'),
     repository: read('repository'),
-    hostAppTagValue: read('hostAppTagValue')
+    hostAppTagValue: read('hostAppTagValue'),
+    hostInstanceRoleName: read('hostInstanceRoleName')
   };
 }
 
@@ -75,13 +79,14 @@ export class DciTailorStack extends Stack {
   readonly stagingStorageBucket: Bucket;
   readonly stagingStorageUser: User;
   readonly stagingBucketParameter: StringParameter;
+  readonly hostBackupPolicy: Policy;
   readonly deployRole: Role;
 
   constructor(scope: Construct, id: string, props: DciTailorStackProps = {}) {
     super(scope, id, props);
 
     const settings = props.settings ?? readDciTailorSettings(this.node);
-    const { account, region, domain, stagingDomain, repository, hostAppTagValue } = settings;
+    const { account, region, domain, stagingDomain, repository, hostAppTagValue, hostInstanceRoleName } = settings;
 
     // 1. Private encrypted S3 bucket for production ActiveStorage photos/variants and nightly PostGIS dumps.
     this.storageBucket = new Bucket(this, 'StorageBucket', {
@@ -198,7 +203,37 @@ export class DciTailorStack extends Stack {
       stringValue: this.stagingStorageBucket.bucketName
     });
 
-    // 5. GitHub Actions OIDC deploy role referencing the account's existing GitHub OIDC provider
+    // 5. Least-privilege backup/restore policy attached to the shared EC2 instance role (`glazecalc-instance`)
+    //    so host-level `backup-postgres.sh` and `pg_restore` can read `/dci-tailor/storage-bucket` and `pgdump/*`.
+    const hostInstanceRole = Role.fromRoleName(this, 'HostInstanceRole', hostInstanceRoleName);
+    this.hostBackupPolicy = new Policy(this, 'HostBackupPolicy', {
+      policyName: 'dci-tailor-host-backup',
+      roles: [hostInstanceRole],
+      statements: [
+        new PolicyStatement({
+          sid: 'ReadStorageBucketParameter',
+          actions: ['ssm:GetParameter'],
+          resources: [this.bucketParameter.parameterArn]
+        }),
+        new PolicyStatement({
+          sid: 'WriteAndRestorePgdumpBackups',
+          actions: ['s3:PutObject', 's3:GetObject'],
+          resources: [this.storageBucket.arnForObjects('pgdump/*')]
+        }),
+        new PolicyStatement({
+          sid: 'ListPgdumpBackups',
+          actions: ['s3:ListBucket'],
+          resources: [this.storageBucket.bucketArn],
+          conditions: {
+            StringLike: {
+              's3:prefix': 'pgdump/*'
+            }
+          }
+        })
+      ]
+    });
+
+    // 6. GitHub Actions OIDC deploy role referencing the account's existing GitHub OIDC provider
     //    (created by glazecalc-access), restricted strictly to the production and staging GitHub Environments.
     const githubOidc = OpenIdConnectProvider.fromOpenIdConnectProviderArn(
       this,
