@@ -28,7 +28,7 @@ export const DCI_TAILOR_DEFAULTS: DciTailorSettings = {
   region: 'us-west-2',
   domain: 'dci-tailor.glazecalcapp.com',
   stagingDomain: 'dci-tailor-staging.glazecalcapp.com',
-  repository: 'AaronFilson/detective-ceramic-ingredient-tailor',
+  repository: 'AaronFilson@14099435/detective-ceramic-ingredient-tailor@1473991730',
   hostAppTagValue: 'glazecalc',
   hostInstanceRoleName: 'glazecalc-instance'
 };
@@ -38,7 +38,7 @@ const PATTERNS: Record<keyof DciTailorSettings, RegExp> = {
   region: /^[a-z]{2}(-[a-z]+)+-\d$/,
   domain: /^([a-z0-9-]+\.)+[a-z]{2,}$/,
   stagingDomain: /^([a-z0-9-]+\.)+[a-z]{2,}$/,
-  repository: /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/,
+  repository: /^[A-Za-z0-9_.-]+(@\d+)?\/[A-Za-z0-9_.-]+(@\d+)?$/,
   hostAppTagValue: /^[A-Za-z0-9_.-]+$/,
   hostInstanceRoleName: /^[A-Za-z0-9+=,.@_-]+$/
 };
