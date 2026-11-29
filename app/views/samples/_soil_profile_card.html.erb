@@ -15,16 +15,7 @@
       show_soilgrids_cols = is_soilgrids && horizons.none? { |h| h["plasticity_index"].present? || h["caco3_pct"].present? }
 
       cec_val = soil_profile.cec.present? ? soil_profile.cec.to_f : nil
-      cec_hint =
-        if cec_val.nil?
-          nil
-        elsif cec_val < 15.0
-          { label: "Kaolinitic", classes: "bg-sky-50 text-sky-900 border-sky-200" }
-        elsif cec_val <= 40.0
-          { label: "Illitic", classes: "bg-stone-100 text-stone-800 border-stone-300" }
-        else
-          { label: "Smectitic · High Shrinkage", classes: "bg-amber-100 text-amber-950 border-amber-300" }
-        end
+      cec_hint = soil_clay_activity_hint(soil_profile)
 
       ph_val = soil_profile.soil_ph.present? ? soil_profile.soil_ph.to_f : nil
       ph_hint =
@@ -86,8 +77,8 @@
             </span>
           <% end %>
 
-          <% if cec_val.present? %>
-            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border <%= cec_hint[:classes] %>">
+          <% if cec_val.present? && cec_hint.present? %>
+            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border <%= cec_hint[:classes] %>" title="<%= cec_hint[:tooltip] %>">
               <span class="font-semibold">CEC</span>
               <span class="font-mono font-bold tabular-nums"><%= number_with_precision(cec_val, precision: 1, strip_insignificant_zeros: true) %> cmol/kg</span>
               <span class="font-medium">· <%= cec_hint[:label] %></span>

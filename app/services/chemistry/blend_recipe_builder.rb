@@ -436,7 +436,7 @@ module Chemistry
 
       if candidate.coe_report.present?
         parts << format(
-          "Predicted COE: %.2f x10^-7/C (%s).",
+          "Predicted COE: %.2f x10^-6/C (%s).",
           candidate.coe_report.coe,
           candidate.coe_report.risk_label
         )

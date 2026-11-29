@@ -136,7 +136,7 @@ class PrintSheetsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Whiting (CaCO3)"
     assert_includes response.body, "Ferro Frit 3134"
     assert_includes response.body, "Predicted Optimal Seger UMF"
-    assert_includes response.body, "×10⁻⁷ /°C"
+    assert_includes response.body, "×10⁻⁶ /°C"
     assert_includes response.body, "T01"
   end
 

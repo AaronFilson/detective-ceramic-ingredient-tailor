@@ -71,20 +71,25 @@ class AtlasController < ApplicationController
     trace_ppm = @assay.trace_elements_ppm.is_a?(Hash) ? @assay.trace_elements_ppm : {}
     umf = Chemistry::UmfCalculator.call(normalized_oxides, minor_oxides: minor_oxides)
 
+    fork_log = [
+      "Imported from DCI Tailor Spatial Atlas (#{source_badge_label(@assay.source)}, ReferenceAssay ##{@assay.id}).",
+      (@assay.fuzzed_coordinates? ? "Coordinates reflect ~2 km privacy-fuzzed regional dig zone." : "Coordinates reflect published reference location.")
+    ]
+    if @assay.raw_metadata.is_a?(Hash) && @assay.raw_metadata["sio2_estimated"] == true
+      fork_log << "Note: Reference SiO2 was stoichiometrically reconstructed from quantitative Rietveld XRD mineralogy and oxide mass balance (4-acid digestion omits Si)."
+    end
+
     UserSample.transaction do
       sample.save!
       sample.assay_results.create!(
-        source_type: @assay.source == "community_verified_icpms" ? :verified_lab_icpms : :verified_lab_xrf,
+        source_type: icpms_reference_assay?(@assay) ? :verified_lab_icpms : :verified_lab_xrf,
         oxides: normalized_oxides,
         minor_oxides: minor_oxides,
         trace_elements_ppm: trace_ppm,
         umf_formula: umf,
         confidence_score: @assay.community_contributed? ? 0.95 : 0.92,
         promoted_to_reference: false,
-        reasoning_log: [
-          "Imported from DCI Tailor Spatial Atlas (#{source_badge_label(@assay.source)}, ReferenceAssay ##{@assay.id}).",
-          (@assay.fuzzed_coordinates? ? "Coordinates reflect ~2 km privacy-fuzzed regional dig zone." : "Coordinates reflect published reference location.")
-        ]
+        reasoning_log: fork_log
       )
     end
 
@@ -113,6 +118,13 @@ class AtlasController < ApplicationController
   end
 
   private
+
+  def icpms_reference_assay?(assay)
+    return true if %w[community_verified_icpms usgs_ds801].include?(assay.source.to_s)
+
+    meta = assay.raw_metadata.is_a?(Hash) ? assay.raw_metadata : {}
+    meta.values_at("analysis_method", "method", "analytical_method").compact.any? { |m| m.to_s.match?(/icp/i) }
+  end
 
   def apply_filters(scope)
     rel = case @scope_filter

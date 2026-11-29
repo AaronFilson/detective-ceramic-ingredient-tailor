@@ -28,6 +28,8 @@ module Lab
     CONFIDENCE_WITHOUT_LOI = 0.82
     SIGNIFICANT_MINOR_PPM = 500.0
     SIGNIFICANT_MINOR_OXIDE_PCT = 0.05
+    MIN_APPARENT_LOI_PCT = -2.5
+    MAX_FERROUS_MASS_GAIN_RATIO = 1.025
 
     MAJOR_ELEMENTS = CeramicOxides::ELEMENT_TO_OXIDE_FACTORS.keys.freeze
     TRACE_ELEMENTS = CeramicOxides::TRACE_ELEMENT_KEYS.freeze
@@ -40,7 +42,9 @@ module Lab
       "fe2o3t" => "Fe2O3T",
       "fe2o3tot" => "Fe2O3T",
       "fe2o3total" => "Fe2O3T",
-      "feot" => "FeO",
+      "feot" => "FeOT",
+      "feotot" => "FeOT",
+      "feototal" => "FeOT",
       "feo" => "FeO"
     ).freeze
 
@@ -84,9 +88,11 @@ module Lab
       fired = Float(fired_weight_g)
       raise ArgumentError, "Dry weight must be a positive number." unless dry.finite? && dry.positive?
       raise ArgumentError, "Fired weight must be a non-negative number." unless fired.finite? && fired >= 0.0
-      raise ArgumentError, "Fired weight cannot exceed dry weight." if fired > dry
+      if fired > (dry * MAX_FERROUS_MASS_GAIN_RATIO)
+        raise ArgumentError, "Fired weight cannot exceed dry weight by more than 2.5% (ferrous FeO oxidation limit)."
+      end
 
-      (((dry - fired) / dry) * 100.0).clamp(0.0, 99.9).round(2)
+      (((dry - fired) / dry) * 100.0).clamp(MIN_APPARENT_LOI_PCT, 99.9).round(2)
     rescue ArgumentError, TypeError => e
       raise ArgumentError, e.message
     end
@@ -150,11 +156,12 @@ module Lab
       end
 
       effective_loi = if @loi_measured
-        loi_from_input
-      elsif !csv_loi.nil? && csv_loi >= 0.0
+        [ loi_from_input.to_f, 0.0 ].max
+      elsif !csv_loi.nil? && csv_loi >= MIN_APPARENT_LOI_PCT
         @loi_measured = true
         @loi_source = :csv
-        @measured_loi_pct = csv_loi.clamp(0.0, 99.9).round(2)
+        @measured_loi_pct = csv_loi.clamp(MIN_APPARENT_LOI_PCT, 99.9).round(2)
+        [ @measured_loi_pct, 0.0 ].max
       else
         0.0
       end
@@ -289,8 +296,8 @@ module Lab
           @errors << "Fired weight (g) must be a non-negative number."
           return nil
         end
-        if fired > dry
-          @errors << "Fired weight cannot exceed dry weight for kiln LOI calculation."
+        if fired > (dry * MAX_FERROUS_MASS_GAIN_RATIO)
+          @errors << "Fired weight cannot exceed dry weight by more than 2.5% (ferrous FeO oxidation limit) for kiln LOI calculation."
           return nil
         end
 
@@ -301,14 +308,14 @@ module Lab
         @measured_loi_pct = self.class.calculate_kiln_loi(dry_weight_g: dry, fired_weight_g: fired)
       elsif direct_str.present?
         val = parse_strict_float(direct_str.sub(/%\z/, "").strip)
-        if val.nil? || val.negative? || val >= 100.0
-          @errors << "Measured LOI (%) must be a number between 0 and 99.9."
+        if val.nil? || val < MIN_APPARENT_LOI_PCT || val >= 100.0
+          @errors << "Measured LOI (%) must be a number between #{MIN_APPARENT_LOI_PCT} and 99.9."
           return nil
         end
 
         @loi_measured = true
         @loi_source = :direct_loi
-        @measured_loi_pct = val.clamp(0.0, 99.9).round(2)
+        @measured_loi_pct = val.clamp(MIN_APPARENT_LOI_PCT, 99.9).round(2)
       end
     end
 
@@ -412,8 +419,9 @@ module Lab
           next unless spec[:kind] == :element || spec[:kind] == :oxide
 
           raw_cell = row[idx]
-          num = parse_csv_float(raw_cell)
+          num = parse_csv_float(raw_cell, allow_negative: spec[:key] == "LOI")
           next if num.nil?
+          next if spec[:key] == "LOI" && num < MIN_APPARENT_LOI_PCT
 
           unit = spec[:unit] != :unknown ? spec[:unit] : (unit_row_overrides[idx] || row_unit_override || :unknown)
           entry = { value: num, unit: unit }
@@ -450,8 +458,8 @@ module Lab
         val_idx = nil
         num = nil
         row[1..].each_with_index do |cell, offset|
-          parsed = parse_csv_float(cell)
-          if parsed
+          parsed = parse_csv_float(cell, allow_negative: spec[:key] == "LOI")
+          if parsed && (spec[:key] != "LOI" || parsed >= MIN_APPARENT_LOI_PCT)
             num = parsed
             val_idx = offset + 1
             break
@@ -489,6 +497,8 @@ module Lab
 
       cleaned = spaced
         .gsub("*", "t")
+        .gsub(/\bfe2o3\s*(?:\(\s*t(?:ot(?:al)?)?\s*\)|total|tot)\b/i, "fe2o3t")
+        .gsub(/\bfeo\s*(?:\(\s*t(?:ot(?:al)?)?\s*\)|total|tot)\b/i, "feot")
         .gsub(/\([^)]*\)/, " ")
         .gsub(/\[[^\]]*\]/, " ")
         .gsub("%", " ")
@@ -537,7 +547,7 @@ module Lab
 
     def has_positive_major_signal?(elements, oxides)
       major_el_pos = MAJOR_ELEMENTS.any? { |el| elements[el] && elements[el][:value].positive? }
-      major_ox_pos = (FIRED_MAJOR_OXIDES + %w[Fe2O3T FeO]).any? { |ox| oxides[ox] && oxides[ox][:value].positive? }
+      major_ox_pos = (FIRED_MAJOR_OXIDES + %w[Fe2O3T FeOT FeO]).any? { |ox| oxides[ox] && oxides[ox][:value].positive? }
       major_el_pos || major_ox_pos
     end
 
@@ -559,6 +569,7 @@ module Lab
 
       # 1. Direct oxides (when instrument exports in oxide mode)
       fe2o3_total = nil
+      feot_total = nil
       fe2o3_ferric = nil
       feo_val = nil
 
@@ -571,6 +582,8 @@ module Lab
           csv_loi = pct
         when "Fe2O3T"
           fe2o3_total = pct
+        when "FeOT"
+          feot_total = pct
         when "Fe2O3"
           fe2o3_ferric = pct
         when "FeO"
@@ -585,6 +598,8 @@ module Lab
 
       if !fe2o3_total.nil?
         major_oxides["Fe2O3"] = fe2o3_total
+      elsif !feot_total.nil?
+        major_oxides["Fe2O3"] = feot_total * CeramicOxides::FEO_TO_FE2O3_FACTOR
       elsif !fe2o3_ferric.nil? || !feo_val.nil?
         major_oxides["Fe2O3"] = (fe2o3_ferric || 0.0) + ((feo_val || 0.0) * CeramicOxides::FEO_TO_FE2O3_FACTOR)
       end
@@ -653,7 +668,7 @@ module Lab
       end
     end
 
-    def parse_csv_float(raw_val)
+    def parse_csv_float(raw_val, allow_negative: false)
       return nil if raw_val.nil?
 
       str = raw_val.to_s.strip.sub(/%\z/, "").strip
@@ -661,7 +676,8 @@ module Lab
       return nil if str.start_with?("<", ">")
 
       val = Float(str)
-      return nil if val.nan? || val.infinite? || val.negative?
+      return nil if val.nan? || val.infinite?
+      return nil if !allow_negative && val.negative?
 
       val
     rescue ArgumentError, TypeError
@@ -684,15 +700,19 @@ module Lab
 
       entries << "Handheld pXRF CSV imported#{qualifier} — elemental readings converted to canonical oxides and normalized to 100.00% wt basis."
 
-      case @loi_source
-      when :kiln_weights
-        entries << "Studio kiln LOI calculated from weights: (#{format('%.2f', @dry_weight_g)} g dry − #{format('%.2f', @fired_weight_g)} g fired) / #{format('%.2f', @dry_weight_g)} g = #{format('%.2f', effective_loi)}% LOI (confidence 90%)."
-      when :direct_loi
-        entries << "Applied studio-measured LOI of #{format('%.2f', effective_loi)}% (confidence 90%)."
-      when :csv
-        entries << "Applied CSV-reported LOI of #{format('%.2f', effective_loi)}% (confidence 90%)."
+      if @loi_measured && @measured_loi_pct.to_f.negative?
+        entries << "Gravimetric LOI is negative (#{format('%.2f', @measured_loi_pct)}%) due to ferrous iron oxidation (2FeO + ½O2 → Fe2O3 mass gain during ignition; Lechler & Desilets, 1987) — clamped volatile LOI to 0.00% for 100% oxide closure (confidence 90%)."
       else
-        entries << "No studio kiln LOI supplied — normalized on anhydrous 0.00% LOI basis (confidence 82%; pXRF cannot detect LOI, Li2O, or B2O3)."
+        case @loi_source
+        when :kiln_weights
+          entries << "Studio kiln LOI calculated from weights: (#{format('%.2f', @dry_weight_g)} g dry − #{format('%.2f', @fired_weight_g)} g fired) / #{format('%.2f', @dry_weight_g)} g = #{format('%.2f', effective_loi)}% LOI (confidence 90%)."
+        when :direct_loi
+          entries << "Applied studio-measured LOI of #{format('%.2f', effective_loi)}% (confidence 90%)."
+        when :csv
+          entries << "Applied CSV-reported LOI of #{format('%.2f', effective_loi)}% (confidence 90%)."
+        else
+          entries << "No studio kiln LOI supplied — normalized on anhydrous 0.00% LOI basis (confidence 82%; pXRF cannot detect LOI, Li2O, or B2O3)."
+        end
       end
 
       if minor_oxides.any? || trace_ppm.any?

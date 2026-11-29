@@ -88,7 +88,7 @@ export default class extends Controller {
     if (this.hasCoeTarget) {
       if (data.coe && data.coe !== "—") {
         const riskSuffix = data.coeRisk ? ` (${data.coeRisk})` : ""
-        this.coeTarget.textContent = `${data.coe} ×10⁻⁷ /°C${riskSuffix}`
+        this.coeTarget.textContent = `${data.coe} ×10⁻⁶ /°C${riskSuffix}`
       } else {
         this.coeTarget.textContent = "—"
       }

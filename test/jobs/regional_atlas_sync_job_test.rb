@@ -8,7 +8,7 @@ class RegionalAtlasSyncJobTest < ActiveJob::TestCase
   MRDS_URL = "https://mrdata.usgs.gov/services/mrds"
   SCIENCEBASE_CATALOG_PATTERN = %r{\Ahttps://www\.sciencebase\.gov/catalog/items}
   SCIENCEBASE_CSV_URL = "https://www.sciencebase.gov/catalog/file/get/pnw-1?name=pnw_ngdb.csv"
-  GEOROC_SAMPLES_URL = "https://api-test.georoc.eu/api/v1/queries/samples"
+  GEOROC_SAMPLES_URL = "https://api.georoc.eu/api/v1/queries/samples"
 
   setup do
     WebMock.reset!

@@ -19,13 +19,17 @@ module Lab
     VALID_SOURCE_TYPES = %w[verified_lab_xrf verified_lab_icpms].freeze
     VERIFIED_CONFIDENCE_SCORE = 0.98
     FIRED_OXIDES = (CeramicOxides::KEYS - [ "LOI" ]).freeze
+    MIN_APPARENT_LOI_PCT = -2.5
+    MINOR_OXIDE_MIN_WT_PCT = 0.01
+    FLUORINE_BARE_WT_PCT_MAX = 10.0
 
     OXIDE_PATTERNS = {
       "SiO2"   => /\Asio2(?:_(?:wt_?pct|wt|pct|percent|fus|xrf|icp|icpms|oes|aes|tot|total))*\z/,
       "Al2O3"  => /\Aal2o3(?:_(?:wt_?pct|wt|pct|percent|fus|xrf|icp|icpms|oes|aes|tot|total))*\z/,
       "Fe2O3T" => /\Afe2o3(?:_?t|_?tot(?:al)?)(?:_(?:wt_?pct|wt|pct|percent|fus|xrf|icp|icpms|oes|aes))*\z/,
+      "FeOT"   => /\Afeo(?:_?t|_?tot(?:al)?)(?:_(?:wt_?pct|wt|pct|percent|fus|xrf|icp|icpms|oes|aes))*\z/,
       "Fe2O3"  => /\Afe2o3(?:_(?:wt_?pct|wt|pct|percent|fus|xrf|icp|icpms|oes|aes))*\z/,
-      "FeO"    => /\Afeo(?:_?t|_?tot(?:al)?)?(?:_(?:wt_?pct|wt|pct|percent|fus|xrf|icp|icpms|oes|aes))*\z/,
+      "FeO"    => /\Afeo(?:_(?:wt_?pct|wt|pct|percent|fus|xrf|icp|icpms|oes|aes))*\z/,
       "CaO"    => /\Acao(?:_(?:wt_?pct|wt|pct|percent|fus|xrf|icp|icpms|oes|aes|tot|total))*\z/,
       "MgO"    => /\Amgo(?:_(?:wt_?pct|wt|pct|percent|fus|xrf|icp|icpms|oes|aes|tot|total))*\z/,
       "Na2O"   => /\Ana2o(?:_(?:wt_?pct|wt|pct|percent|fus|xrf|icp|icpms|oes|aes|tot|total))*\z/,
@@ -34,6 +38,24 @@ module Lab
       "P2O5"   => /\Ap2o5(?:_(?:wt_?pct|wt|pct|percent|fus|xrf|icp|icpms|oes|aes|tot|total))*\z/,
       "MnO"    => /\Amno(?:_(?:wt_?pct|wt|pct|percent|fus|xrf|icp|icpms|oes|aes|tot|total))*\z/,
       "LOI"    => /\A(?:loi|loss_on_ignition)(?:_(?:loi|wt_?pct|wt|pct|percent|\d+c?))*\z/
+    }.freeze
+
+    MINOR_OXIDE_PATTERNS = {
+      "Li2O"  => /\Ali2o(?:_(?:wt_?pct|wt|pct|percent|fus|xrf|icp|icpms|oes|aes|tot|total))*\z/,
+      "B2O3"  => /\Ab2o3(?:_(?:wt_?pct|wt|pct|percent|fus|xrf|icp|icpms|oes|aes|tot|total))*\z/,
+      "SrO"   => /\Asro(?:_(?:wt_?pct|wt|pct|percent|fus|xrf|icp|icpms|oes|aes|tot|total))*\z/,
+      "BaO"   => /\Abao(?:_(?:wt_?pct|wt|pct|percent|fus|xrf|icp|icpms|oes|aes|tot|total))*\z/,
+      "ZnO"   => /\Azno(?:_(?:wt_?pct|wt|pct|percent|fus|xrf|icp|icpms|oes|aes|tot|total))*\z/,
+      "ZrO2"  => /\Azro2(?:_(?:wt_?pct|wt|pct|percent|fus|xrf|icp|icpms|oes|aes|tot|total))*\z/,
+      "SnO2"  => /\Asno2(?:_(?:wt_?pct|wt|pct|percent|fus|xrf|icp|icpms|oes|aes|tot|total))*\z/,
+      "Cr2O3" => /\Acr2o3(?:_(?:wt_?pct|wt|pct|percent|fus|xrf|icp|icpms|oes|aes|tot|total))*\z/,
+      "CuO"   => /\Acuo(?:_(?:wt_?pct|wt|pct|percent|fus|xrf|icp|icpms|oes|aes|tot|total))*\z/,
+      "CoO"   => /\Acoo(?:_(?:wt_?pct|wt|pct|percent|fus|xrf|icp|icpms|oes|aes|tot|total))*\z/,
+      "NiO"   => /\Anio(?:_(?:wt_?pct|wt|pct|percent|fus|xrf|icp|icpms|oes|aes|tot|total))*\z/,
+      "V2O5"  => /\Av2o5(?:_(?:wt_?pct|wt|pct|percent|fus|xrf|icp|icpms|oes|aes|tot|total))*\z/,
+      "CeO2"  => /\Aceo2(?:_(?:wt_?pct|wt|pct|percent|fus|xrf|icp|icpms|oes|aes|tot|total))*\z/,
+      "Pr2O3" => /\Apr2o3(?:_(?:wt_?pct|wt|pct|percent|fus|xrf|icp|icpms|oes|aes|tot|total))*\z/,
+      "SO3"   => /\Aso3(?:_(?:wt_?pct|wt|pct|percent|fus|xrf|icp|icpms|oes|aes|tot|total))*\z/
     }.freeze
 
     VOLATILE_KEYS = %w[h2o_plus h2o_minus h2o_tot h2o co2].freeze
@@ -155,6 +177,9 @@ module Lab
       @promoted_by_user = promoted_by_user
       @errors = []
       @feo_converted = false
+      @negative_apparent_loi = nil
+      @extracted_minor_oxides = {}
+      @extracted_trace_ppm = {}
       @input_mode = nil
     end
 
@@ -169,7 +194,7 @@ module Lab
       return failure_result if @errors.any?
 
       normalized = Exporters::GlazecalcMaterialSerializer.normalize_oxides(raw_oxides)
-      umf = Chemistry::UmfCalculator.call(normalized)
+      umf = Chemistry::UmfCalculator.call(normalized, minor_oxides: @extracted_minor_oxides)
       heuristic_assay = @user_sample.latest_heuristic_assay_result
 
       assay_result = nil
@@ -180,6 +205,8 @@ module Lab
         assay_result = @user_sample.assay_results.build(
           source_type: @source_type,
           oxides: normalized,
+          minor_oxides: @extracted_minor_oxides,
+          trace_elements_ppm: @extracted_trace_ppm,
           oxide_ranges: {},
           umf_formula: umf,
           confidence_score: VERIFIED_CONFIDENCE_SCORE,
@@ -310,9 +337,10 @@ module Lab
           next
         end
 
-        num = parse_strict_non_negative_float(str)
-        if num.nil?
-          @errors << "#{raw_key} must be a non-negative number."
+        is_loi_key = key.match?(OXIDE_PATTERNS["LOI"])
+        num = is_loi_key ? parse_strict_float(str) : parse_strict_non_negative_float(str)
+        if num.nil? || (is_loi_key && num < MIN_APPARENT_LOI_PCT)
+          @errors << (is_loi_key ? "#{raw_key} must be between #{MIN_APPARENT_LOI_PCT} and 99.9." : "#{raw_key} must be a non-negative number.")
         else
           canonical_map[key] = num
         end
@@ -369,6 +397,7 @@ module Lab
 
       headers = rows[header_idx].map { |cell| canonicalize_header(cell) }
       data_rows = rows[(header_idx + 1)..] || []
+      unit_row = data_rows.find { |r| r.first.to_s.strip.match?(/\Aunit(?:\s+symbol|s)?\b/i) }
 
       data_rows.each do |row|
         first_cell = row.first.to_s.strip
@@ -379,8 +408,9 @@ module Lab
           next if key.nil? || key.empty?
           next if idx >= row.length
 
-          if !row_map.key?(key) || row_map[key].to_s.strip.empty?
-            row_map[key] = row[idx]
+          effective_key = qualify_key_with_unit(key, unit_row && idx < unit_row.length ? unit_row[idx] : nil)
+          if !row_map.key?(effective_key) || row_map[effective_key].to_s.strip.empty?
+            row_map[effective_key] = row[idx]
           end
         end
 
@@ -394,6 +424,7 @@ module Lab
 
     def parse_vertical_csv(rows)
       value_col_idx = detect_vertical_value_column(rows)
+      unit_col_idx = detect_vertical_unit_column(rows)
       kv_map = {}
 
       rows.each do |row|
@@ -401,16 +432,33 @@ module Lab
 
         label_key = canonicalize_header(row[0])
         next if label_key.nil? || label_key.empty?
-        next unless recognized_oxide_or_volatile?(label_key)
-        next if kv_map.key?(label_key)
+        unit_cell = unit_col_idx && unit_col_idx < row.length ? row[unit_col_idx] : nil
+        effective_key = qualify_key_with_unit(label_key, unit_cell)
+        next unless recognized_oxide_or_volatile?(effective_key)
+        next if kv_map.key?(effective_key)
 
-        raw_val = extract_vertical_row_value(row, value_col_idx)
-        kv_map[label_key] = raw_val unless raw_val.nil?
+        raw_val = extract_vertical_row_value(row, value_col_idx, allow_negative: effective_key.match?(OXIDE_PATTERNS["LOI"]))
+        kv_map[effective_key] = raw_val unless raw_val.nil?
       end
 
       return {} if kv_map.empty?
 
       resolve_oxide_map(kv_map)
+    end
+
+    def detect_vertical_unit_column(rows)
+      rows.each do |row|
+        next if row.length < 2
+
+        first = row[0].to_s.strip
+        next unless first.match?(/\A(?:oxide|analyte|component|constituent|element|parameter)/i)
+
+        row[1..].each_with_index do |cell, offset|
+          return offset + 1 if cell.to_s.strip.match?(/\Aunit(?:\s+symbol|s)?\z/i)
+        end
+      end
+
+      nil
     end
 
     def detect_vertical_value_column(rows)
@@ -430,13 +478,13 @@ module Lab
       nil
     end
 
-    def extract_vertical_row_value(row, preferred_idx)
+    def extract_vertical_row_value(row, preferred_idx, allow_negative: false)
       if preferred_idx
         return preferred_idx < row.length ? row[preferred_idx] : nil
       end
 
       row[1..].each do |cell|
-        return cell if parse_csv_float(cell)
+        return cell if parse_csv_float(cell, allow_negative: allow_negative)
       end
 
       nil
@@ -445,22 +493,36 @@ module Lab
     def resolve_oxide_map(normalized_map)
       direct = {}
       fe2o3_total = nil
+      feot_total = nil
       fe2o3_ferric = nil
       feo_val = nil
+      @negative_apparent_loi = nil
 
       normalized_map.each do |key, raw_val|
-        val = raw_val.is_a?(Numeric) ? raw_val.to_f : parse_csv_float(raw_val)
+        is_loi_key = key.match?(OXIDE_PATTERNS["LOI"])
+        val = raw_val.is_a?(Numeric) ? raw_val.to_f : parse_csv_float(raw_val, allow_negative: is_loi_key)
         next if val.nil?
 
-        if key.match?(OXIDE_PATTERNS["Fe2O3T"])
+        if is_loi_key
+          next if val < MIN_APPARENT_LOI_PCT
+
+          if val.negative?
+            @negative_apparent_loi ||= val.round(2)
+            direct["LOI"] ||= 0.0
+          else
+            direct["LOI"] ||= val
+          end
+        elsif key.match?(OXIDE_PATTERNS["Fe2O3T"])
           fe2o3_total ||= val
+        elsif key.match?(OXIDE_PATTERNS["FeOT"])
+          feot_total ||= val
         elsif key.match?(OXIDE_PATTERNS["Fe2O3"])
           fe2o3_ferric ||= val
         elsif key.match?(OXIDE_PATTERNS["FeO"])
           feo_val ||= val
         else
           OXIDE_PATTERNS.each do |oxide, pattern|
-            next if oxide == "Fe2O3T" || oxide == "Fe2O3" || oxide == "FeO"
+            next if %w[Fe2O3T FeOT Fe2O3 FeO LOI].include?(oxide)
 
             if key.match?(pattern)
               direct[oxide] ||= val
@@ -472,6 +534,9 @@ module Lab
 
       if !fe2o3_total.nil?
         direct["Fe2O3"] = fe2o3_total
+      elsif !feot_total.nil?
+        @feo_converted = true if feot_total.positive?
+        direct["Fe2O3"] = feot_total * CeramicOxides::FEO_TO_FE2O3_FACTOR
       elsif !fe2o3_ferric.nil? || !feo_val.nil?
         @feo_converted = true if feo_val.to_f.positive?
         direct["Fe2O3"] = (fe2o3_ferric || 0.0) + ((feo_val || 0.0) * CeramicOxides::FEO_TO_FE2O3_FACTOR)
@@ -488,16 +553,111 @@ module Lab
         direct[oxide] = el_wt_pct * spec[:factor]
       end
 
-      # Fallback LOI from H2O+/H2O-/CO2 volatiles when LOI is omitted
+      # Fallback LOI from structural water (H2O+ > H2O_tot > H2O > H2O-) + CO2 without double-counting water
       if direct["LOI"].nil?
-        volatiles = VOLATILE_KEYS.filter_map do |vk|
+        vol = VOLATILE_KEYS.each_with_object({}) do |vk, acc|
           raw = normalized_map[vk]
-          raw.is_a?(Numeric) ? raw.to_f : parse_csv_float(raw)
+          parsed = raw.is_a?(Numeric) ? raw.to_f : parse_csv_float(raw)
+          acc[vk] = parsed unless parsed.nil?
         end
-        direct["LOI"] = volatiles.sum if volatiles.any?
+        water = vol["h2o_plus"] || vol["h2o_tot"] || vol["h2o"] || vol["h2o_minus"]
+        co2 = vol["co2"]
+        direct["LOI"] = (water || 0.0) + (co2 || 0.0) if !water.nil? || !co2.nil?
       end
 
+      extract_minor_and_trace_chemistry!(normalized_map)
       direct
+    end
+
+    def extract_minor_and_trace_chemistry!(normalized_map)
+      traces = {}
+      CeramicOxides::TRACE_ELEMENT_KEYS.each do |element|
+        ppm = extract_trace_element_ppm(normalized_map, element)
+        traces[element] = ppm.round(2) if ppm&.positive?
+      end
+
+      minors = {}
+      normalized_map.each do |key, raw_val|
+        val = raw_val.is_a?(Numeric) ? raw_val.to_f : parse_csv_float(raw_val)
+        next if val.nil? || !val.positive?
+
+        MINOR_OXIDE_PATTERNS.each do |oxide, pattern|
+          if key.match?(pattern)
+            minors[oxide] ||= val.round(4)
+            break
+          end
+        end
+      end
+
+      f_pct_pattern = /\Af(?:_(?:icp|icpms|icp_ms|icp_oes|oes|aes|xrf|ms|fus|tot|total))*_(?:wt_?pct|wt|pct|percent)\z/
+      normalized_map.each do |key, raw_val|
+        next unless key.match?(f_pct_pattern)
+
+        val = raw_val.is_a?(Numeric) ? raw_val.to_f : parse_csv_float(raw_val)
+        if val&.positive?
+          minors["F"] ||= val.round(4)
+          break
+        end
+      end
+
+      CeramicOxides::MINOR_ELEMENT_TO_OXIDE_FACTORS.each do |element, spec|
+        oxide = spec[:oxide]
+        if minors.key?(oxide)
+          traces[element] ||= ((minors[oxide] / spec[:factor]) * 10_000.0).round(2)
+          next
+        end
+
+        ppm = traces[element]
+        next if ppm.nil? || !ppm.positive?
+
+        oxide_wt_pct = (ppm / 10_000.0) * spec[:factor]
+        minors[oxide] = oxide_wt_pct.round(4) if oxide_wt_pct >= MINOR_OXIDE_MIN_WT_PCT
+      end
+
+      @extracted_trace_ppm = traces
+      @extracted_minor_oxides = minors
+    end
+
+    def extract_trace_element_ppm(normalized_map, element)
+      el = element.downcase
+      ppm_pattern = /\A#{el}(?:_(?:icp|icpms|icp_ms|icp_oes|oes|aes|xrf|ms|fus|la|inaa|aas|tot|total))*_ppm\z/
+      ppb_pattern = /\A#{el}(?:_(?:icp|icpms|icp_ms|icp_oes|oes|aes|xrf|ms|fus|tot|total))*_ppb\z/
+      pct_pattern = /\A#{el}(?:_(?:icp|icpms|icp_ms|icp_oes|oes|aes|xrf|ms|fus|tot|total))*_(?:wt_?pct|wt|pct|percent)\z/
+      bare_pattern = /\A#{el}\z/
+
+      normalized_map.each do |key, raw_val|
+        next unless key.match?(ppm_pattern)
+
+        val = raw_val.is_a?(Numeric) ? raw_val.to_f : parse_csv_float(raw_val)
+        return val unless val.nil?
+      end
+
+      normalized_map.each do |key, raw_val|
+        next unless key.match?(ppb_pattern)
+
+        val = raw_val.is_a?(Numeric) ? raw_val.to_f : parse_csv_float(raw_val)
+        return val / 1000.0 unless val.nil?
+      end
+
+      normalized_map.each do |key, raw_val|
+        next unless key.match?(pct_pattern)
+
+        val = raw_val.is_a?(Numeric) ? raw_val.to_f : parse_csv_float(raw_val)
+        return val * 10_000.0 unless val.nil?
+      end
+
+      normalized_map.each do |key, raw_val|
+        next unless key.match?(bare_pattern)
+
+        val = raw_val.is_a?(Numeric) ? raw_val.to_f : parse_csv_float(raw_val)
+        next if val.nil?
+
+        return val * 10_000.0 if element == "F" && val <= FLUORINE_BARE_WT_PCT_MAX
+
+        return val
+      end
+
+      nil
     end
 
     def extract_element_wt_pct(normalized_map, element)
@@ -550,6 +710,26 @@ module Lab
         .gsub(/\A_+|_+\z/, "")
     end
 
+    def qualify_key_with_unit(key, unit_cell)
+      return key if key.nil? || unit_cell.nil?
+
+      unit_str = unit_cell.to_s.strip.downcase
+      return key if unit_str.empty?
+
+      bare_elements = (CeramicOxides::ELEMENT_TO_OXIDE_FACTORS.keys + CeramicOxides::TRACE_ELEMENT_KEYS).map(&:downcase).uniq
+      return key unless bare_elements.include?(key)
+
+      if unit_str.match?(/\A(?:ppm|mg\/kg|ug\/g|µg\/g)\z/)
+        "#{key}_ppm"
+      elsif unit_str == "ppb"
+        "#{key}_ppb"
+      elsif unit_str == "%" || unit_str.match?(/\A(?:wt\s*%|wt\s*pct|pct|percent)\z/)
+        "#{key}_pct"
+      else
+        key
+      end
+    end
+
     def match_oxide_key(canonical_key)
       return nil if canonical_key.nil? || canonical_key.empty?
 
@@ -560,10 +740,17 @@ module Lab
     end
 
     def recognized_oxide_or_volatile?(canonical_key)
-      match_oxide_key(canonical_key).present? || VOLATILE_KEYS.include?(canonical_key)
+      return true if match_oxide_key(canonical_key).present? || VOLATILE_KEYS.include?(canonical_key)
+      return true if MINOR_OXIDE_PATTERNS.any? { |_, pattern| canonical_key.match?(pattern) }
+
+      all_elements = (CeramicOxides::ELEMENT_TO_OXIDE_FACTORS.keys + CeramicOxides::TRACE_ELEMENT_KEYS).map(&:downcase).uniq
+      all_elements.any? do |el|
+        canonical_key == el ||
+          canonical_key.match?(/\A#{el}(?:_(?:icp|icpms|icp_ms|icp_oes|oes|aes|xrf|ms|fus|la|inaa|aas|tot|total))*_(?:ppm|ppb|wt_?pct|wt|pct|percent)\z/)
+      end
     end
 
-    def parse_csv_float(raw_val)
+    def parse_csv_float(raw_val, allow_negative: false)
       return nil if raw_val.nil?
 
       str = raw_val.to_s.strip.sub(/%\z/, "").strip
@@ -571,7 +758,18 @@ module Lab
       return nil if str.start_with?("<", ">")
 
       val = Float(str)
-      return nil if val.nan? || val.infinite? || val.negative?
+      return nil if val.nan? || val.infinite?
+      return nil if !allow_negative && val.negative?
+
+      val
+    rescue ArgumentError, TypeError
+      nil
+    end
+
+    def parse_strict_float(str)
+      cleaned = str.sub(/%\z/, "").strip
+      val = Float(cleaned)
+      return nil if val.nan? || val.infinite?
 
       val
     rescue ArgumentError, TypeError
@@ -579,13 +777,10 @@ module Lab
     end
 
     def parse_strict_non_negative_float(str)
-      cleaned = str.sub(/%\z/, "").strip
-      val = Float(cleaned)
-      return nil if val.nan? || val.infinite? || val.negative?
+      val = parse_strict_float(str)
+      return nil if val.nil? || val.negative?
 
       val
-    rescue ArgumentError, TypeError
-      nil
     end
 
     def build_reasoning_log(comparison)
@@ -599,6 +794,15 @@ module Lab
 
       if @feo_converted
         entries << "Converted ferrous iron (FeO/FeOT) to Fe2O3 using stoichiometric factor #{CeramicOxides::FEO_TO_FE2O3_FACTOR}."
+      end
+
+      if !@negative_apparent_loi.nil?
+        entries << "Gravimetric LOI is negative (#{format('%.2f', @negative_apparent_loi)}%) due to ferrous iron oxidation (2FeO + ½O2 → Fe2O3 mass gain during ignition; Lechler & Desilets, 1987) — clamped volatile LOI to 0.00% for 100% oxide closure."
+      end
+
+      if @extracted_minor_oxides.any? || @extracted_trace_ppm.any?
+        minor_note = @extracted_minor_oxides.any? ? "#{@extracted_minor_oxides.size} minor oxides (#{@extracted_minor_oxides.keys.join(', ')})" : "0 minor oxides >= 0.01 wt%"
+        entries << "Captured #{@extracted_trace_ppm.size} trace elements in ppm and #{minor_note}."
       end
 
       if comparison.present?
@@ -624,10 +828,13 @@ module Lab
         coordinate_privacy: @coordinate_privacy,
         promoted_by_user: @promoted_by_user,
         oxides: normalized_oxides,
+        minor_oxides: @extracted_minor_oxides,
+        trace_elements_ppm: @extracted_trace_ppm,
         raw_metadata: {
           "sample_title" => @user_sample.title,
           "lab_name" => @lab_name,
           "lab_report_ref" => @lab_report_ref,
+          "apparent_loi_pct" => @negative_apparent_loi,
           "geologic_unit" => @user_sample.geologic_unit&.name,
           "coordinate_privacy" => @coordinate_privacy
         }.compact

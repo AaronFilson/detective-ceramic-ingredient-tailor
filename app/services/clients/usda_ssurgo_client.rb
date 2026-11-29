@@ -114,6 +114,7 @@ module Clients
 
     def find_cached_profile(lat, lng)
       SoilProfile
+        .where(source: "usda_ssurgo")
         .within_radius(lat, lng, CACHE_RADIUS_METERS)
         .ordered_by_distance(lat, lng)
         .first

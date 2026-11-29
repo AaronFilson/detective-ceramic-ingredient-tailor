@@ -5,6 +5,14 @@ module Ingestion
     HEADER_HINT_PATTERN = /\b(?:sample[\s_-]?name|sample[\s_-]?id|sio2|al2o3|latitude)\b/i
     FOOTER_START_PATTERN = /\A\s*"?(?:references\s*:|download(?:ed)?\s+from\s+georoc|abbreviations?\s*:|criteria\s*:)/i
 
+    POINT_LATITUDE_KEYS = %w[latitude lat lat_dd lat_wgs84 dec_lat latitude_dd y].freeze
+    MIN_LATITUDE_KEYS = %w[latitude_min lat_min].freeze
+    MAX_LATITUDE_KEYS = %w[latitude_max lat_max].freeze
+
+    POINT_LONGITUDE_KEYS = %w[longitude lng lon long lon_dd lng_dd long_dd lon_wgs84 dec_long dec_lon longitude_dd x].freeze
+    MIN_LONGITUDE_KEYS = %w[longitude_min lon_min lng_min].freeze
+    MAX_LONGITUDE_KEYS = %w[longitude_max lon_max lng_max].freeze
+
     protected
 
     def default_source
@@ -16,7 +24,7 @@ module Ingestion
     end
 
     def external_id_keys
-      %w[sample_name sample_id igsn unique_id external_id id]
+      %w[igsn unique_id external_id sample_id sample_name id]
     end
 
     def rock_type_keys
@@ -24,11 +32,39 @@ module Ingestion
     end
 
     def latitude_keys
-      %w[latitude_min lat_min latitude lat lat_dd lat_wgs84 dec_lat latitude_dd latitude_max lat_max y]
+      POINT_LATITUDE_KEYS + MIN_LATITUDE_KEYS + MAX_LATITUDE_KEYS
     end
 
     def longitude_keys
-      %w[longitude_min lon_min lng_min longitude lng lon long lon_dd lng_dd long_dd lon_wgs84 dec_long dec_lon longitude_dd longitude_max lon_max lng_max x]
+      POINT_LONGITUDE_KEYS + MIN_LONGITUDE_KEYS + MAX_LONGITUDE_KEYS
+    end
+
+    def extract_coordinate(normalized_row, candidate_keys, range)
+      if candidate_keys.equal?(latitude_keys) || candidate_keys == latitude_keys
+        point = super(normalized_row, POINT_LATITUDE_KEYS, range)
+        return point unless point.nil?
+
+        min_v = super(normalized_row, MIN_LATITUDE_KEYS, range)
+        max_v = super(normalized_row, MAX_LATITUDE_KEYS, range)
+        if !min_v.nil? && !max_v.nil?
+          mid = ((min_v + max_v) / 2.0).round(6)
+          return mid if range.cover?(mid)
+        end
+        return min_v || max_v
+      elsif candidate_keys.equal?(longitude_keys) || candidate_keys == longitude_keys
+        point = super(normalized_row, POINT_LONGITUDE_KEYS, range)
+        return point unless point.nil?
+
+        min_v = super(normalized_row, MIN_LONGITUDE_KEYS, range)
+        max_v = super(normalized_row, MAX_LONGITUDE_KEYS, range)
+        if !min_v.nil? && !max_v.nil?
+          mid = ((min_v + max_v) / 2.0).round(6)
+          return mid if range.cover?(mid)
+        end
+        return min_v || max_v
+      end
+
+      super
     end
 
     def strip_preamble(content)

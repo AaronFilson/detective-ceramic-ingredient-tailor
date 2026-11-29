@@ -92,6 +92,8 @@ module Clients
         return "Sandy Clay" if sa >= 45.0
 
         "Clay"
+      elsif c >= 35.0 && sa >= 45.0
+        "Sandy Clay"
       elsif c >= 27.0
         return "Silty Clay Loam" if sa <= 20.0
         return "Sandy Clay Loam" if sa > 45.0

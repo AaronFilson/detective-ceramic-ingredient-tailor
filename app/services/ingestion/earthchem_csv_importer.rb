@@ -11,7 +11,7 @@ module Ingestion
     end
 
     def external_id_keys
-      %w[sample_id igsn specimen_id anal_id external_id lab_id id]
+      %w[igsn sample_id specimen_id anal_id external_id lab_id id]
     end
 
     def rock_type_keys

@@ -612,6 +612,8 @@ module Inference
       profile = @user_sample.soil_profile
       return unless profile
 
+      soil_source_label = profile.source.to_s == "isric_soilgrids" ? "ISRIC SoilGrids v2 horizon prior" : "USDA SSURGO soil horizon prior"
+
       caco3 = profile.max_caco3_pct.to_f
       if caco3 >= SOIL_CACO3_THRESHOLD_PCT
         cao_base = [ caco3 * SOIL_CACO3_CAO_RATIO, SOIL_CACO3_MAX_CAO_BASE ].min
@@ -626,8 +628,8 @@ module Inference
         nudge_oxide_range!(oxide_ranges, "LOI", delta_loi)
 
         @reasoning_log << format(
-          "USDA SSURGO soil horizon prior (%s): measured %.1f%% CaCO3 — nudged CaO (+%.2f%%) and LOI (+%.2f%%) toward carbonate-bearing soil prior.",
-          profile.summary_label, caco3, delta_cao, delta_loi
+          "%s (%s): measured %.1f%% CaCO3 — nudged CaO (+%.2f%%) and LOI (+%.2f%%) toward carbonate-bearing soil prior.",
+          soil_source_label, profile.summary_label, caco3, delta_cao, delta_loi
         )
       end
 
@@ -649,8 +651,8 @@ module Inference
         pi_desc = profile.max_plasticity_index.present? ? ", Plasticity Index #{format("%.1f", profile.max_plasticity_index.to_f)}" : ""
 
         @reasoning_log << format(
-          "USDA SSURGO soil horizon prior (%s): %s measured %.1f%% clay%s — gently reinforced clay aluminosilicate Al2O3 (+%.2f%%) and LOI (+%.2f%%).",
-          profile.summary_label, hz_desc, clay_pct, pi_desc, SOIL_CLAY_AL2O3_BOOST, SOIL_CLAY_LOI_BOOST
+          "%s (%s): %s measured %.1f%% clay%s — gently reinforced clay aluminosilicate Al2O3 (+%.2f%%) and LOI (+%.2f%%).",
+          soil_source_label, profile.summary_label, hz_desc, clay_pct, pi_desc, SOIL_CLAY_AL2O3_BOOST, SOIL_CLAY_LOI_BOOST
         )
       end
     end

@@ -72,7 +72,7 @@
         <div class="flex items-center gap-2 flex-wrap">
           <% if coe_report.present? %>
             <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-mono font-semibold border <%= coe_report.badge_classes %>" title="<%= coe_report.guidance %>">
-              <%= format("%.1f", coe_report.coe) %> ×10⁻⁷ · <%= coe_report.risk_label %>
+              <%= format("%.1f", coe_report.coe) %> ×10⁻⁶ · <%= coe_report.risk_label %>
             </span>
           <% end %>
           <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border <%= zone_badge_for.call(optimal.stull_zone) %>">
@@ -218,10 +218,10 @@
               <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div class="flex items-center gap-2">
                   <span class="font-bold uppercase tracking-wider text-[10px] text-stone-600">
-                    Thermal Expansion (Appen / English-Turner COE)
+                    Thermal Expansion (English-Turner / Mayer-Havas COE)
                   </span>
                   <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold border <%= coe_report.badge_classes %>">
-                    <%= format("%.2f", coe_report.coe) %> ×10⁻⁷ /°C · <%= coe_report.risk_label %>
+                    <%= format("%.2f", coe_report.coe) %> ×10⁻⁶ /°C · <%= coe_report.risk_label %>
                   </span>
                 </div>
                 <% if coe_report.top_contributors.any? %>

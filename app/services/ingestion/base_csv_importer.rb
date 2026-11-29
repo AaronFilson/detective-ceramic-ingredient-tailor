@@ -8,9 +8,10 @@ module Ingestion
     OXIDE_PATTERNS = {
       "SiO2"   => /\Asio2(?:_(?:wt_?pct|wt|pct|percent|xrf|icp|icpms|oes|aes|tot|total))*\z/,
       "Al2O3"  => /\Aal2o3(?:_(?:wt_?pct|wt|pct|percent|xrf|icp|icpms|oes|aes|tot|total))*\z/,
-      "Fe2O3T" => /\Afe2o3(?:t|_?tot(?:al)?)(?:_(?:wt_?pct|wt|pct|percent|xrf|icp|icpms|oes|aes))*\z/,
+      "Fe2O3T" => /\Afe2o3(?:_?t|_?tot(?:al)?)(?:_(?:wt_?pct|wt|pct|percent|xrf|icp|icpms|oes|aes))*\z/,
+      "FeOT"   => /\Afeo(?:_?t|_?tot(?:al)?)(?:_(?:wt_?pct|wt|pct|percent|xrf|icp|icpms|oes|aes))*\z/,
       "Fe2O3"  => /\Afe2o3(?:_(?:wt_?pct|wt|pct|percent|xrf|icp|icpms|oes|aes))*\z/,
-      "FeO"    => /\Afeo(?:t|_?tot(?:al)?)?(?:_(?:wt_?pct|wt|pct|percent|xrf|icp|icpms|oes|aes))*\z/,
+      "FeO"    => /\Afeo(?:_(?:wt_?pct|wt|pct|percent|xrf|icp|icpms|oes|aes))*\z/,
       "CaO"    => /\Acao(?:_(?:wt_?pct|wt|pct|percent|xrf|icp|icpms|oes|aes|tot|total))*\z/,
       "MgO"    => /\Amgo(?:_(?:wt_?pct|wt|pct|percent|xrf|icp|icpms|oes|aes|tot|total))*\z/,
       "Na2O"   => /\Ana2o(?:_(?:wt_?pct|wt|pct|percent|xrf|icp|icpms|oes|aes|tot|total))*\z/,
@@ -41,10 +42,12 @@ module Ingestion
 
     MINOR_OXIDE_MIN_WT_PCT = 0.01
     FLUORINE_BARE_WT_PCT_MAX = 10.0
+    MIN_APPARENT_LOI_PCT = -2.5
+    BARE_MAJOR_ELEMENTS = %w[si al fe ca mg na k ti p mn].freeze
 
     VOLATILE_KEYS = %w[h2o_plus h2o_minus h2o_tot h2o co2].freeze
-    VOLATILE_PATTERNS = VOLATILE_KEYS.map do |vk|
-      /\A#{vk}(?:_(?:wt_?pct|wt|pct|percent))*\z/
+    VOLATILE_KEY_PATTERNS = VOLATILE_KEYS.to_h do |vk|
+      [ vk, /\A#{vk}(?:_(?:wt_?pct|wt|pct|percent))*\z/ ]
     end.freeze
 
     LATITUDE_KEYS = %w[latitude lat lat_dd lat_wgs84 dec_lat latitude_dd y].freeze
@@ -102,7 +105,7 @@ module Ingestion
     end
 
     def external_id_keys
-      %w[external_id sample_id lab_id field_id id]
+      %w[igsn external_id sample_id lab_id field_id id]
     end
 
     def rock_type_keys
@@ -220,7 +223,7 @@ module Ingestion
         return nil
       end
 
-      raw_oxides = extract_oxides(normalized_row)
+      raw_oxides, apparent_loi = extract_oxides_with_apparent_loi(normalized_row)
       if raw_oxides["SiO2"].nil? || !raw_oxides["SiO2"].positive? ||
           raw_oxides["Al2O3"].nil? || !raw_oxides["Al2O3"].positive?
         errors << { row: row_num, reason: "Missing valid numeric SiO2 or Al2O3" }
@@ -238,6 +241,8 @@ module Ingestion
       trace_elements_ppm = extract_trace_elements_ppm(normalized_row)
       minor_oxides = extract_minor_oxides(normalized_row, trace_elements_ppm)
       external_id = extract_external_id(normalized_row, lat, lng, rock_type, normalized_oxides)
+      raw_metadata = build_raw_metadata(row)
+      raw_metadata["apparent_loi_pct"] = apparent_loi if apparent_loi&.negative?
 
       {
         source: @source,
@@ -248,7 +253,7 @@ module Ingestion
         oxides: normalized_oxides,
         minor_oxides: minor_oxides,
         trace_elements_ppm: trace_elements_ppm,
-        raw_metadata: build_raw_metadata(row)
+        raw_metadata: raw_metadata
       }
     end
 
@@ -273,6 +278,7 @@ module Ingestion
         .to_s
         .sub(/\A\uFEFF/, "")
         .strip
+        .gsub("*", "_t")
         .gsub("+", "_plus")
         .gsub(/h2o\s*-/i, "h2o_minus")
         .gsub("%", "_pct")
@@ -306,25 +312,43 @@ module Ingestion
     end
 
     def extract_oxides(normalized_row)
+      extract_oxides_with_apparent_loi(normalized_row).first
+    end
+
+    def extract_oxides_with_apparent_loi(normalized_row)
       direct = {}
       fe2o3_total = nil
+      feot_total = nil
       fe2o3_ferric = nil
       feo_val = nil
+      apparent_loi = nil
 
       # Pass 1: Direct oxide weight% columns
       normalized_row.each do |key, raw_val|
-        val = parse_float(raw_val, allow_negative: false)
+        is_loi_key = key.match?(OXIDE_PATTERNS["LOI"])
+        val = parse_float(raw_val, allow_negative: is_loi_key)
         next if val.nil?
 
-        if key.match?(OXIDE_PATTERNS["Fe2O3T"])
+        if is_loi_key
+          next if val < MIN_APPARENT_LOI_PCT
+
+          if val.negative?
+            apparent_loi ||= val.round(2)
+            direct["LOI"] ||= 0.0
+          else
+            direct["LOI"] ||= val
+          end
+        elsif key.match?(OXIDE_PATTERNS["Fe2O3T"])
           fe2o3_total ||= val
+        elsif key.match?(OXIDE_PATTERNS["FeOT"])
+          feot_total ||= val
         elsif key.match?(OXIDE_PATTERNS["Fe2O3"])
           fe2o3_ferric ||= val
         elsif key.match?(OXIDE_PATTERNS["FeO"])
           feo_val ||= val
         else
           OXIDE_PATTERNS.each do |oxide, pattern|
-            next if oxide == "Fe2O3T" || oxide == "Fe2O3" || oxide == "FeO"
+            next if %w[Fe2O3T FeOT Fe2O3 FeO LOI].include?(oxide)
 
             if key.match?(pattern)
               direct[oxide] ||= val
@@ -334,9 +358,12 @@ module Ingestion
         end
       end
 
-      # Resolve iron oxide hierarchy: Fe2O3T > Fe2O3 + FeO*1.1113 > FeO*1.1113
+      # Resolve iron oxide hierarchy without double-counting:
+      # Fe2O3T > FeOT * 1.1113 > Fe2O3 (ferric) + FeO (ferrous) * 1.1113
       if !fe2o3_total.nil?
         direct["Fe2O3"] = fe2o3_total
+      elsif !feot_total.nil?
+        direct["Fe2O3"] = feot_total * CeramicOxides::FEO_TO_FE2O3_FACTOR
       elsif !fe2o3_ferric.nil? || !feo_val.nil?
         direct["Fe2O3"] = (fe2o3_ferric || 0.0) + ((feo_val || 0.0) * CeramicOxides::FEO_TO_FE2O3_FACTOR)
       end
@@ -352,25 +379,26 @@ module Ingestion
         direct[oxide] = el_wt_pct * spec[:factor]
       end
 
-      # Pass 3: Fallback LOI from H2O+/H2O-/CO2 if LOI was not explicitly provided
+      # Pass 3: Fallback LOI from structural water (H2O+ > H2O_tot > H2O > H2O-) + CO2 without double-counting water
       if direct["LOI"].nil?
-        volatiles = VOLATILE_PATTERNS.filter_map do |pattern|
-          matched_val = nil
+        vol = {}
+        VOLATILE_KEY_PATTERNS.each do |vk, pattern|
           normalized_row.each do |key, raw_val|
             next unless key.match?(pattern)
 
             val = parse_float(raw_val, allow_negative: false)
             unless val.nil?
-              matched_val = val
+              vol[vk] = val
               break
             end
           end
-          matched_val
         end
-        direct["LOI"] = volatiles.sum if volatiles.any?
+        water = vol["h2o_plus"] || vol["h2o_tot"] || vol["h2o"] || vol["h2o_minus"]
+        co2 = vol["co2"]
+        direct["LOI"] = (water || 0.0) + (co2 || 0.0) if !water.nil? || !co2.nil?
       end
 
-      direct
+      [ direct, apparent_loi ]
     end
 
     def extract_trace_elements_ppm(normalized_row)
@@ -504,11 +532,25 @@ module Ingestion
         val = parse_float(raw_val, allow_negative: false)
         next if val.nil?
 
-        # Bare element column: > 100 indicates ppm; <= 100 indicates wt%
-        return val > 100.0 ? (val / 10_000.0) : val
+        return bare_element_in_ppm?(normalized_row, element, val) ? (val / 10_000.0) : val
       end
 
       nil
+    end
+
+    def bare_element_in_ppm?(normalized_row, element, val)
+      return true if val > 100.0
+
+      bare_vals = BARE_MAJOR_ELEMENTS.filter_map do |maj|
+        parse_float(normalized_row[maj], allow_negative: false) if normalized_row.key?(maj)
+      end
+      return true if bare_vals.any? { |v| v > 100.0 } || bare_vals.sum > 105.0
+
+      has_bare_si_or_al = !parse_float(normalized_row["si"], allow_negative: false).nil? ||
+        !parse_float(normalized_row["al"], allow_negative: false).nil?
+      return true if !has_bare_si_or_al && %w[Mn P Ti].include?(element) && val > 5.0
+
+      false
     end
 
     def extract_rock_type(normalized_row)

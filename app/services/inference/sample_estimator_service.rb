@@ -2,6 +2,9 @@
 
 module Inference
   class SampleEstimatorService
+    # Heuristic estimates must remain strictly below verified lab assays (0.98).
+    MAX_HEURISTIC_CONFIDENCE = 0.95
+
     FallbackBaseline = Struct.new(
       :oxides,
       :oxide_ranges,
@@ -66,14 +69,14 @@ module Inference
         final_ranges = modified.oxide_ranges
         final_umf = compute_umf(final_oxides, final_minor_oxides, fallback_umf: modified.umf_formula)
         combined_log = base_log + Array(modified.reasoning_log).map(&:to_s)
-        final_confidence = (base_confidence + modified.confidence_adjustment.to_f).clamp(0.0, 1.0).round(3)
+        final_confidence = (base_confidence + modified.confidence_adjustment.to_f).clamp(0.0, MAX_HEURISTIC_CONFIDENCE).round(3)
       else
         raw_oxides = baseline.oxides.is_a?(Hash) && !baseline.oxides.empty? ? baseline.oxides : extract_medians(baseline.oxide_ranges)
         final_oxides = Inference::ObservationModifierService.normalize_exact_oxides(raw_oxides.transform_keys(&:to_s))
         final_ranges = baseline.oxide_ranges || {}
         final_umf = compute_umf(final_oxides, final_minor_oxides)
         combined_log = base_log
-        final_confidence = base_confidence.clamp(0.0, 1.0).round(3)
+        final_confidence = base_confidence.clamp(0.0, MAX_HEURISTIC_CONFIDENCE).round(3)
       end
 
       persist_assay_result(
@@ -116,7 +119,11 @@ module Inference
       return {} unless oxide_ranges.is_a?(Hash)
 
       oxide_ranges.transform_keys(&:to_s).transform_values do |entry|
-        entry.is_a?(Hash) ? (entry["median"] || entry[:median] || 0.0).to_f : entry.to_f
+        if entry.is_a?(Hash)
+          (entry["weighted_median"] || entry[:weighted_median] || entry["median"] || entry[:median] || 0.0).to_f
+        else
+          entry.to_f
+        end
       end
     end
 
