@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 class GeologicUnit < ApplicationRecord
-  IGNORED_LITHOLOGY_KEYS = %w[id lith_id unit_id prop proportion color colour descrip description].freeze
+  IGNORED_LITHOLOGY_KEYS = %w[id lith_id unit_id prop proportion color colour descrip description refs scale].freeze
+  QUATERNARY_MAX_MA = 2.58
 
   has_many :user_samples, dependent: :nullify
 
@@ -13,6 +14,21 @@ class GeologicUnit < ApplicationRecord
   # and "Major:{basalt,andesite}, Minor:{tuff}" formatted strings).
   def lithology_terms
     extract_terms(lithology).uniq
+  end
+
+  def quaternary_surficial?
+    return true if t_age_ma.present? && t_age_ma.to_f <= QUATERNARY_MAX_MA && (b_age_ma.nil? || b_age_ma.to_f <= 5.33)
+    return true if age.to_s.match?(/\b(?:quaternary|holocene|pleistocene)\b/i)
+
+    lithology_terms.any? { |t| t.match?(/\b(?:alluvi|glacial|till|drift|loess|surficial|unconsolidated|lacustrine)\w*\b/i) }
+  end
+
+  def pre_quaternary_bedrock?
+    return true if b_age_ma.present? && b_age_ma.to_f > QUATERNARY_MAX_MA && (t_age_ma.nil? || t_age_ma.to_f > QUATERNARY_MAX_MA)
+
+    lithology_terms.any? do |t|
+      t.match?(/\b(?:granit|granodiorit|basalt|andesit|rhyolit|dacit|gabbro|diorit|gneiss|schist|limestone|dolomit|marble|sandstone|quartzite|slate|pegmatit|syenit|peridotit|serpentinit|dunit)\w*\b/i)
+    end
   end
 
   private

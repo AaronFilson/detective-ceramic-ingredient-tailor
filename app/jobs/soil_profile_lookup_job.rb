@@ -21,6 +21,12 @@ class SoilProfileLookupJob < ApplicationJob
       Inference::SampleEstimatorService.call(sample)
     end
 
+    if sample.upstream_catchment.nil? &&
+        defined?(FluvialCatchmentLookupJob) &&
+        Clients::UsgsNldiClient.eligible_alluvial_sample?(sample)
+      FluvialCatchmentLookupJob.perform_later(sample.id)
+    end
+
     profile
   end
 end

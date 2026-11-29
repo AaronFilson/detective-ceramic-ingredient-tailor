@@ -89,6 +89,7 @@ class SamplesController < ApplicationController
 
     if @sample.save
       enqueue_soil_profile_lookup_if_needed(@sample)
+      enqueue_fluvial_catchment_lookup_if_needed(@sample)
       enqueue_mineral_occurrence_lookup_if_needed(@sample)
       self.class.estimate_sample(@sample)
       notice = "Sample \"#{@sample.title}\" saved and baseline assay calculated."
@@ -111,6 +112,10 @@ class SamplesController < ApplicationController
     exif_pin_note = apply_exif_gps_if_present!(@sample, new_photos)
 
     coords_changed = prev_coords != [ @sample.latitude, @sample.longitude ]
+    if coords_changed
+      @sample.upstream_catchment = nil
+      @sample.catchment_metadata = {}
+    end
     submitted_unit_id = attrs[:geologic_unit_id].presence&.to_i
     explicit_new_unit = submitted_unit_id.present? && submitted_unit_id != prev_unit_id
     assign_geologic_unit_if_needed!(@sample, force: coords_changed && !explicit_new_unit)
@@ -125,6 +130,7 @@ class SamplesController < ApplicationController
 
     if saved
       enqueue_soil_profile_lookup_if_needed(@sample)
+      enqueue_fluvial_catchment_lookup_if_needed(@sample)
       enqueue_mineral_occurrence_lookup_if_needed(@sample)
       @assay_result = self.class.estimate_sample(@sample, field_observation: @sample.latest_field_observation)
       notice = "Sample updated and chemical assay recalculated."
@@ -151,7 +157,7 @@ class SamplesController < ApplicationController
     @lookup_performed = @lat.present? && @lng.present?
 
     if @lookup_performed
-      @geologic_unit = self.class.lookup_geologic_unit(lat: @lat, lng: @lng)
+      @geologic_unit = self.class.lookup_geologic_unit(lat: @lat, lng: @lng, material_category: params[:material_category])
       @soil_profile = self.class.lookup_soil_profile(lat: @lat, lng: @lng)
       @nearby_assay_count = ReferenceAssay.publicly_visible.within_radius(@lat, @lng, 50_000).count
     else
@@ -163,10 +169,10 @@ class SamplesController < ApplicationController
     render :geologic_lookup, layout: !turbo_frame_request?
   end
 
-  def self.lookup_geologic_unit(lat:, lng:)
+  def self.lookup_geologic_unit(lat:, lng:, material_category: nil)
     return nil if lat.nil? || lng.nil?
 
-    Clients::MacrostratClient.lookup(lat: lat.to_f, lng: lng.to_f)
+    Clients::MacrostratClient.lookup(lat: lat.to_f, lng: lng.to_f, material_category: material_category)
   rescue StandardError => e
     Rails.logger.warn("[SamplesController] Geologic lookup failed (#{e.class}): #{e.message}")
     nil
@@ -313,7 +319,11 @@ class SamplesController < ApplicationController
     return if sample.latitude.nil? || sample.longitude.nil?
     return if sample.geologic_unit_id.present? && !force
 
-    unit = self.class.lookup_geologic_unit(lat: sample.latitude, lng: sample.longitude)
+    unit = self.class.lookup_geologic_unit(
+      lat: sample.latitude,
+      lng: sample.longitude,
+      material_category: sample.material_category
+    )
     if force
       sample.geologic_unit = unit
     elsif unit.present?
@@ -342,6 +352,16 @@ class SamplesController < ApplicationController
     SoilProfileLookupJob.perform_later(sample.id)
   rescue StandardError => e
     Rails.logger.warn("[SamplesController] Soil profile lookup job enqueue failed (#{e.class}): #{e.message}")
+  end
+
+  def enqueue_fluvial_catchment_lookup_if_needed(sample)
+    return unless defined?(FluvialCatchmentLookupJob) && defined?(Clients::UsgsNldiClient)
+    return if sample.upstream_catchment.present?
+    return unless Clients::UsgsNldiClient.eligible_alluvial_sample?(sample)
+
+    FluvialCatchmentLookupJob.perform_later(sample.id)
+  rescue StandardError => e
+    Rails.logger.warn("[SamplesController] Fluvial catchment lookup job enqueue failed (#{e.class}): #{e.message}")
   end
 
   def enqueue_mineral_occurrence_lookup_if_needed(sample)

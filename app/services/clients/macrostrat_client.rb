@@ -24,6 +24,12 @@ module Clients
     DEFAULT_OPEN_TIMEOUT = 5
     DEFAULT_TIMEOUT = 10
     DEFAULT_MAX_RETRIES = 2
+    MAP_SCALE_RANK = {
+      "large" => 0,
+      "medium" => 1,
+      "small" => 2,
+      "tiny" => 3
+    }.freeze
     RETRYABLE_STATUSES = [ 429, *(500..599) ].freeze
     RETRYABLE_EXCEPTIONS = [
       Faraday::TimeoutError,
@@ -35,12 +41,12 @@ module Clients
       SocketError
     ].freeze
 
-    def self.lookup(lat:, lng:, force_refresh: false, **options)
-      new(**options).lookup(lat: lat, lng: lng, force_refresh: force_refresh)
+    def self.lookup(lat:, lng:, force_refresh: false, material_category: nil, **options)
+      new(**options).lookup(lat: lat, lng: lng, force_refresh: force_refresh, material_category: material_category)
     end
 
-    def self.lookup!(lat:, lng:, force_refresh: false, **options)
-      new(**options).lookup!(lat: lat, lng: lng, force_refresh: force_refresh)
+    def self.lookup!(lat:, lng:, force_refresh: false, material_category: nil, **options)
+      new(**options).lookup!(lat: lat, lng: lng, force_refresh: force_refresh, material_category: material_category)
     end
 
     def initialize(
@@ -59,18 +65,18 @@ module Clients
       @logger = logger
     end
 
-    def lookup(lat:, lng:, force_refresh: false)
-      lookup!(lat: lat, lng: lng, force_refresh: force_refresh)
+    def lookup(lat:, lng:, force_refresh: false, material_category: nil)
+      lookup!(lat: lat, lng: lng, force_refresh: force_refresh, material_category: material_category)
     rescue Error => e
       @logger&.warn("[Clients::MacrostratClient] lookup failed for (#{lat}, #{lng}): #{e.message}")
       nil
     end
 
-    def lookup!(lat:, lng:, force_refresh: false)
+    def lookup!(lat:, lng:, force_refresh: false, material_category: nil)
       lat_f, lng_f = validate_coordinates!(lat, lng)
 
       unless force_refresh
-        cached = find_cached_unit(lat_f, lng_f)
+        cached = find_cached_unit(lat_f, lng_f, material_category: material_category)
         return cached if cached
       end
 
@@ -79,7 +85,7 @@ module Clients
 
       if covering.any?
         persisted = covering.map { |item| upsert_geologic_unit(item) }
-        return persisted.first
+        return select_best_unit(persisted, material_category)
       end
 
       return nil unless fallback
@@ -119,15 +125,36 @@ module Clients
       nil
     end
 
-    def find_cached_unit(lat, lng)
-      GeologicUnit
+    def find_cached_unit(lat, lng, material_category: nil)
+      units = GeologicUnit
         .where(
           "boundary IS NOT NULL AND ST_Covers(boundary, ST_SetSRID(ST_MakePoint(?, ?), 4326))",
           lng,
           lat
         )
-        .order(Arel.sql("ST_Area(boundary) ASC"), updated_at: :desc)
-        .first
+        .order(Arel.sql("ST_Area(boundary::geography) ASC"), updated_at: :desc)
+        .to_a
+      return nil if units.empty?
+
+      select_best_unit(units, material_category)
+    end
+
+    def select_best_unit(units, material_category)
+      return nil if units.empty?
+
+      cat = material_category.to_s
+      units.each_with_index.min_by do |unit, area_rank|
+        category_rank = case cat
+        when "wild_clay"
+          unit.quaternary_surficial? ? 0 : 1
+        when "crushed_rock"
+          unit.pre_quaternary_bedrock? ? 0 : 1
+        else
+          0
+        end
+        scale_rank = MAP_SCALE_RANK.fetch(unit.map_scale.to_s.downcase, 2)
+        [ category_rank, scale_rank, area_rank ]
+      end.first
     end
 
     def connection
@@ -288,9 +315,24 @@ module Clients
         name: present_string(props["name"]),
         strat_name: present_string(props["strat_name"]),
         age: extract_age(props),
+        map_scale: present_string(props["scale"])&.downcase,
+        b_age_ma: parse_age_ma(props["b_age"]),
+        t_age_ma: parse_age_ma(props["t_age"]),
+        source_id: parse_integer(props["source_id"]),
         lithology: build_lithology(props),
         boundary: decode_geometry(raw_geom)
       }
+    end
+
+    def parse_age_ma(value)
+      return nil if value.nil? || (value.is_a?(String) && value.strip.empty?)
+
+      num = Float(value)
+      return nil if num.nan? || num.infinite? || num.negative?
+
+      num.round(4)
+    rescue ArgumentError, TypeError
+      nil
     end
 
     def parse_integer(value)
@@ -326,12 +368,15 @@ module Clients
       liths = nil if liths.respond_to?(:empty?) && liths.empty?
       descrip = present_string(props["descrip"])
       color = present_string(props["color"])
+      refs = props["refs"]
+      refs = nil if refs.respond_to?(:empty?) && refs.empty?
 
       {
         "raw" => raw_lith,
         "liths" => liths,
         "descrip" => descrip,
-        "color" => color
+        "color" => color,
+        "refs" => refs
       }.compact
     end
 
@@ -419,6 +464,10 @@ module Clients
       unit.name = data[:name] if data[:name].present? || unit.new_record?
       unit.strat_name = data[:strat_name] if data[:strat_name].present? || unit.new_record?
       unit.age = data[:age] if data[:age].present? || unit.new_record?
+      unit.map_scale = data[:map_scale] if data[:map_scale].present? || unit.new_record?
+      unit.b_age_ma = data[:b_age_ma] if !data[:b_age_ma].nil? || unit.new_record?
+      unit.t_age_ma = data[:t_age_ma] if !data[:t_age_ma].nil? || unit.new_record?
+      unit.source_id = data[:source_id] if !data[:source_id].nil? || unit.new_record?
       unit.lithology = data[:lithology] if data[:lithology].present? || unit.new_record?
       unit.boundary = data[:boundary] if data[:boundary].present?
     end

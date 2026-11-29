@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_29_000020) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_29_000021) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "postgis"
@@ -105,6 +105,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_000020) do
     t.geometry "boundary", limit: {:srid=>4326, :type=>"geometry"}
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "map_scale"
+    t.decimal "b_age_ma", precision: 9, scale: 4
+    t.decimal "t_age_ma", precision: 9, scale: 4
+    t.integer "source_id"
     t.index ["boundary"], name: "index_geologic_units_on_boundary", using: :gist
     t.index ["macrostrat_id"], name: "index_geologic_units_on_macrostrat_id", unique: true
   end
@@ -183,6 +187,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_000020) do
     t.decimal "soil_ph", precision: 4, scale: 2
     t.decimal "cec", precision: 6, scale: 2
     t.decimal "organic_carbon", precision: 6, scale: 2
+    t.string "taxminalogy"
+    t.string "parent_material_kind"
+    t.string "parent_material_origin"
+    t.decimal "linear_extensibility_pct", precision: 5, scale: 2
     t.index ["location"], name: "index_soil_profiles_on_location", using: :gist
     t.index ["mukey"], name: "index_soil_profiles_on_mukey", unique: true
     t.index ["source"], name: "index_soil_profiles_on_source"
@@ -388,10 +396,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_000020) do
     t.datetime "updated_at", null: false
     t.bigint "soil_profile_id"
     t.string "guest_token"
+    t.geometry "upstream_catchment", limit: {:srid=>4326, :type=>"geometry"}
+    t.jsonb "catchment_metadata", default: {}, null: false
     t.index ["geologic_unit_id"], name: "index_user_samples_on_geologic_unit_id"
     t.index ["guest_token"], name: "index_user_samples_on_guest_token"
     t.index ["location"], name: "index_user_samples_on_location", using: :gist
     t.index ["soil_profile_id"], name: "index_user_samples_on_soil_profile_id"
+    t.index ["upstream_catchment"], name: "index_user_samples_on_upstream_catchment", using: :gist
     t.index ["user_id"], name: "index_user_samples_on_user_id"
   end
 

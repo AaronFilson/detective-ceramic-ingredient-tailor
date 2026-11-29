@@ -438,7 +438,7 @@ module Inference
         r_max = r_max.round(2)
         r_q3  = r_q3.round(2).clamp(new_median, r_max)
 
-        acc[key] = {
+        updated_entry = {
           "min"    => r_min,
           "q1"     => r_q1,
           "median" => new_median,
@@ -446,6 +446,8 @@ module Inference
           "max"    => r_max,
           "iqr"    => (r_q3 - r_q1).round(2)
         }
+        updated_entry["rb_p50_ppm"] = base["rb_p50_ppm"] if base["rb_p50_ppm"].present?
+        acc[key] = updated_entry
       end
     end
 
@@ -458,7 +460,9 @@ module Inference
           h = entry.transform_keys(&:to_s)
           raw_min = h["min"]&.to_f
           raw_max = h["max"]&.to_f
-          median = if !h["weighted_median"].nil?
+          median = if !h["coda_center"].nil?
+            h["coda_center"].to_f
+          elsif !h["weighted_median"].nil?
             h["weighted_median"].to_f
           elsif !h["median"].nil?
             h["median"].to_f
@@ -467,6 +471,7 @@ module Inference
           else
             (h["value"] || 0.0).to_f
           end
+          rb_p50 = h["rb_p50_ppm"]&.to_f
           median = [ median, 0.0 ].max
 
           min_val = raw_min ? [ raw_min, 0.0 ].max : median
@@ -479,7 +484,7 @@ module Inference
           q1_val = q1_val.clamp(min_val, median)
           q3_val = q3_val.clamp(median, max_val)
 
-          {
+          parsed_entry = {
             "min"    => min_val,
             "q1"     => q1_val,
             "median" => median,
@@ -487,6 +492,8 @@ module Inference
             "max"    => max_val,
             "iqr"    => (q3_val - q1_val).round(4)
           }
+          parsed_entry["rb_p50_ppm"] = rb_p50 if rb_p50&.positive?
+          parsed_entry
         elsif entry.is_a?(Numeric)
           val = [ entry.to_f, 0.0 ].max
           { "min" => val, "q1" => val, "median" => val, "q3" => val, "max" => val, "iqr" => 0.0 }

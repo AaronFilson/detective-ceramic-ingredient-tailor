@@ -11,7 +11,12 @@
       best_horizon = soil_profile.clay_rich_horizon
       horizons = Array(soil_profile.horizons).select { |h| h.is_a?(Hash) }
       high_carbonate = soil_profile.max_caco3_pct.to_f >= 2.0 || horizons.any? { |h| h["caco3_pct"].to_f >= 2.0 }
-      has_chemistry_badges = soil_profile.soil_ph.present? || soil_profile.cec.present? || soil_profile.organic_carbon.present?
+      has_chemistry_badges = soil_profile.soil_ph.present? ||
+        soil_profile.cec.present? ||
+        soil_profile.organic_carbon.present? ||
+        soil_profile.taxminalogy.present? ||
+        soil_profile.parent_material_kind.present? ||
+        soil_profile.linear_extensibility_pct.present?
       show_soilgrids_cols = is_soilgrids && horizons.none? { |h| h["plasticity_index"].present? || h["caco3_pct"].present? }
 
       cec_val = soil_profile.cec.present? ? soil_profile.cec.to_f : nil
@@ -89,6 +94,29 @@
             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-[#D6C7B2] text-stone-800">
               <span class="font-semibold text-stone-500">Organic C</span>
               <span class="font-mono font-bold tabular-nums"><%= number_with_precision(soil_profile.organic_carbon.to_f, precision: 1, strip_insignificant_zeros: true) %> g/kg</span>
+            </span>
+          <% end %>
+
+          <% if soil_profile.taxminalogy.present? %>
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-[#D6C7B2] text-stone-800" title="USDA Soil Taxonomy mineralogy family class">
+              <span class="font-semibold text-stone-500">Mineralogy</span>
+              <span class="font-medium capitalize"><%= soil_profile.taxminalogy %></span>
+            </span>
+          <% end %>
+
+          <% if soil_profile.linear_extensibility_pct.present? %>
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-[#D6C7B2] text-stone-800" title="USDA Linear Extensibility Percent (shrink-swell potential)">
+              <span class="font-semibold text-stone-500">LEP</span>
+              <span class="font-mono font-bold tabular-nums"><%= number_with_precision(soil_profile.linear_extensibility_pct.to_f, precision: 1, strip_insignificant_zeros: true) %>%</span>
+            </span>
+          <% end %>
+
+          <% if soil_profile.parent_material_kind.present? %>
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-[#D6C7B2] text-stone-800" title="USDA SSURGO parent material (copm)">
+              <span class="font-semibold text-stone-500">Parent</span>
+              <span class="font-medium capitalize">
+                <%= soil_profile.parent_material_kind %><%= soil_profile.parent_material_origin.present? ? " (#{soil_profile.parent_material_origin})" : "" %>
+              </span>
             </span>
           <% end %>
         </div>

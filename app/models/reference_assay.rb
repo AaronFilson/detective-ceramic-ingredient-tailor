@@ -28,6 +28,17 @@ class ReferenceAssay < ApplicationRecord
   scope :authoritative_reference, -> { where.not("reference_assays.source LIKE ?", "#{COMMUNITY_SOURCE_PREFIX}%") }
   scope :by_source, ->(source) { where(source: source) }
   scope :by_rock_type, ->(rock_type) { where(rock_type: rock_type) }
+  scope :within_polygon, ->(geometry) {
+    if geometry.present?
+      wkt = geometry.respond_to?(:as_text) ? geometry.as_text : geometry.to_s
+      where(
+        "reference_assays.location IS NOT NULL AND ST_Covers(ST_GeomFromText(?, 4326), reference_assays.location::geometry)",
+        wkt
+      )
+    else
+      none
+    end
+  }
 
   def self.fuzz_coordinates(lat, lng, seed_key: nil)
     lat_f = Float(lat)
