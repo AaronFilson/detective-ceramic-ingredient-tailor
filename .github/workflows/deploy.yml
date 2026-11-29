@@ -39,22 +39,22 @@ jobs:
           echo "::error::Production deployments must be dispatched from refs/heads/main (got ${{ github.ref }})."
           exit 1
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Sign in to GitHub Container Registry
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push ARM64 production image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           target: production
@@ -82,7 +82,7 @@ jobs:
       packages: read
       id-token: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -93,14 +93,14 @@ jobs:
           bundler-cache: true
 
       - name: Configure AWS OIDC credentials
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN || 'arn:aws:iam::724654236968:role/dci-tailor-deploy' }}
           aws-region: ${{ vars.AWS_REGION || 'us-west-2' }}
 
       - name: Install AWS Session Manager Plugin
         env:
-          SSM_PLUGIN_VERSION: ${{ vars.SSM_PLUGIN_VERSION || '1.2.694.0' }}
+          SSM_PLUGIN_VERSION: ${{ vars.SSM_PLUGIN_VERSION || 'latest' }}
         run: |
           curl -fsSL "https://s3.amazonaws.com/session-manager-downloads/plugin/${SSM_PLUGIN_VERSION}/ubuntu_64bit/session-manager-plugin.deb" -o /tmp/session-manager-plugin.deb
           dpkg-deb --info /tmp/session-manager-plugin.deb >/dev/null
@@ -156,4 +156,14 @@ jobs:
             bundle exec kamal setup --skip-push --version "$VERSION"
           else
             bundle exec kamal deploy --skip-push --version "$VERSION"
+          fi
+
+      - name: Run post-deploy live HTTPS smoke checks
+        env:
+          DESTINATION: ${{ inputs.destination }}
+        run: |
+          if [ "$DESTINATION" = "staging" ]; then
+            ./script/live-smoke-check.sh --staging https://dci-tailor-staging.glazecalcapp.com
+          else
+            ./script/live-smoke-check.sh https://dci-tailor.glazecalcapp.com
           fi

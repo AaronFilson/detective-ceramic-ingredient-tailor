@@ -6,14 +6,26 @@ class ReferenceAssay < ApplicationRecord
   include Geolocatable
 
   COORDINATE_PRIVACY_MODES = %w[exact fuzzed_2km].freeze
+  COMMUNITY_SOURCE_PREFIX = "community_"
   KM_PER_DEGREE_LAT = 111.1949266
 
+  enum :moderation_status, {
+    approved: 0,
+    flagged: 1,
+    hidden: 2
+  }, default: :approved
+
   belongs_to :promoted_by_user, class_name: "User", optional: true
+  belongs_to :flagged_by_user, class_name: "User", optional: true
+  belongs_to :moderated_by_user, class_name: "User", optional: true
 
   validates :source, presence: true
   validates :external_id, uniqueness: { scope: :source }, allow_nil: true
   validates :coordinate_privacy, inclusion: { in: COORDINATE_PRIVACY_MODES }
 
+  scope :publicly_visible, -> { where.not(moderation_status: :hidden) }
+  scope :community_contributed, -> { where("reference_assays.source LIKE ?", "#{COMMUNITY_SOURCE_PREFIX}%") }
+  scope :authoritative_reference, -> { where.not("reference_assays.source LIKE ?", "#{COMMUNITY_SOURCE_PREFIX}%") }
   scope :by_source, ->(source) { where(source: source) }
   scope :by_rock_type, ->(rock_type) { where(rock_type: rock_type) }
 
@@ -51,5 +63,23 @@ class ReferenceAssay < ApplicationRecord
   def oxide_value(key)
     val = oxides[key.to_s]
     val.nil? ? nil : val.to_f
+  end
+
+  def community_contributed?
+    source.to_s.start_with?(COMMUNITY_SOURCE_PREFIX)
+  end
+
+  def fuzzed_coordinates?
+    coordinate_privacy == "fuzzed_2km"
+  end
+
+  def display_title
+    meta = raw_metadata.is_a?(Hash) ? raw_metadata : {}
+    meta["sample_title"].presence ||
+      meta["locality"].presence ||
+      meta["LOCALITY"].presence ||
+      meta["formation"].presence ||
+      meta["FORMATION"].presence ||
+      (rock_type.present? ? rock_type.to_s.tr("_", " ").titleize : "Assay ##{id}")
   end
 end

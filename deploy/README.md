@@ -153,6 +153,15 @@ aws ssm put-parameter --region us-west-2 --type SecureString --overwrite \
    ```bash
    AWS_REGION=us-west-2 bin/kamal app stop -d staging
    ```
+5. **Grant `admin` moderation access to your studio account (`/admin/reference_assays`):**
+   ```bash
+   AWS_REGION=us-west-2 bin/kamal app exec "bin/rails 'users:grant_admin[you@example.com]'"
+   ```
+6. **Run live HTTPS post-deploy smoke checks manually at any time:**
+   ```bash
+   ./script/live-smoke-check.sh https://dci-tailor.glazecalcapp.com
+   ./script/live-smoke-check.sh --staging https://dci-tailor-staging.glazecalcapp.com
+   ```
 
 ---
 
