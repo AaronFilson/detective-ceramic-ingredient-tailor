@@ -376,7 +376,7 @@ module Inference
       if has_coords
         scope = scope.with_distance_from(lat, lng).ordered_by_distance(lat, lng)
       end
-      scope
+      scope.limit(MAX_GLOBAL_ASSAYS)
     end
 
     def spatial_scope(lat, lng, radius_meters)
@@ -385,6 +385,7 @@ module Inference
         .within_radius(lat, lng, radius_meters)
         .with_distance_from(lat, lng)
         .ordered_by_distance(lat, lng)
+        .limit(MAX_GLOBAL_ASSAYS)
     end
 
     def match_filtered_in_scope(scope, filter_plan, min_count:, category: nil)
@@ -479,8 +480,9 @@ module Inference
     end
 
     def valid_oxide_assays(scope)
+      fired_keys = CeramicOxides::KEYS - [ "LOI" ]
       scope.to_a.select do |assay|
-        assay.oxides.is_a?(Hash) && assay.oxides.values.any? { |v| v.to_f.positive? }
+        assay.oxides.is_a?(Hash) && fired_keys.any? { |k| assay.oxides[k].to_f.positive? }
       end
     end
 
@@ -583,6 +585,9 @@ module Inference
       raw_medians = oxide_ranges.transform_values { |stats| stats["median"] }
       apply_soil_profile_priors!(raw_medians, oxide_ranges, category)
       normalized_oxides = normalize_to_exact_100(raw_medians)
+      CeramicOxides::KEYS.each do |oxide|
+        oxide_ranges[oxide]["coda_center"] = normalized_oxides[oxide]
+      end
       confidence = TIER_BASE_CONFIDENCE[:category_default]
 
       Result.new(
@@ -723,6 +728,7 @@ module Inference
       norm_weights = total_w.positive? ? weights.map { |w| w.to_f / total_w } : Array.new(assays.size, 1.0 / assays.size)
 
       log_means = Hash.new(0.0)
+      used_weight_sum = 0.0
       assays.each_with_index do |assay, idx|
         w = norm_weights[idx]
         next unless w.positive?
@@ -731,6 +737,7 @@ module Inference
         row_sum = row.values.sum
         next unless row_sum.positive?
 
+        used_weight_sum += w
         # Normalize row onto 100% volatile-free subcomposition before zero replacement
         scaled = row.transform_values { |v| (v / row_sum) * 100.0 }
         zero_count = scaled.count { |_, v| v <= 0.0 }
@@ -745,6 +752,10 @@ module Inference
         scaled.each do |ox, v|
           log_means[ox] += w * Math.log(v)
         end
+      end
+
+      if used_weight_sum.positive? && (used_weight_sum - 1.0).abs > 1e-9
+        log_means.transform_values! { |v| v / used_weight_sum }
       end
 
       geo = active_keys.to_h { |ox| [ ox, Math.exp(log_means[ox]) ] }

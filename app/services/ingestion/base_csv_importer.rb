@@ -243,6 +243,13 @@ module Ingestion
       external_id = extract_external_id(normalized_row, lat, lng, rock_type, normalized_oxides)
       raw_metadata = build_raw_metadata(row)
       raw_metadata["apparent_loi_pct"] = apparent_loi if apparent_loi&.negative?
+      qa_check = Chemistry::AnalyticalQaService.call(
+        raw_oxides: raw_oxides,
+        minor_oxides: minor_oxides,
+        negative_apparent_loi: apparent_loi&.negative? ? apparent_loi : nil
+      )
+      raw_metadata["raw_analytical_sum_pct"] = qa_check.raw_sum_pct
+      raw_metadata["analytical_sum_qa"] = qa_check.status.to_s
 
       {
         source: @source,

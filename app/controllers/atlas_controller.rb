@@ -145,11 +145,14 @@ class AtlasController < ApplicationController
       like = "%#{ActiveRecord::Base.sanitize_sql_like(@query.downcase)}%"
       rel = rel.where(
         "LOWER(COALESCE(reference_assays.rock_type, '')) LIKE :q OR " \
+        "REPLACE(LOWER(COALESCE(reference_assays.rock_type, '')), '_', ' ') LIKE :q OR " \
         "LOWER(COALESCE(reference_assays.raw_metadata->>'sample_title', '')) LIKE :q OR " \
         "LOWER(COALESCE(reference_assays.raw_metadata->>'locality', '')) LIKE :q OR " \
         "LOWER(COALESCE(reference_assays.raw_metadata->>'LOCALITY', '')) LIKE :q OR " \
         "LOWER(COALESCE(reference_assays.raw_metadata->>'formation', '')) LIKE :q OR " \
-        "LOWER(COALESCE(reference_assays.raw_metadata->>'geologic_unit', '')) LIKE :q",
+        "LOWER(COALESCE(reference_assays.raw_metadata->>'FORMATION', '')) LIKE :q OR " \
+        "LOWER(COALESCE(reference_assays.raw_metadata->>'geologic_unit', '')) LIKE :q OR " \
+        "(reference_assays.coordinate_privacy = 'exact' AND LOWER(COALESCE(reference_assays.external_id, '')) LIKE :q)",
         q: like
       )
     end

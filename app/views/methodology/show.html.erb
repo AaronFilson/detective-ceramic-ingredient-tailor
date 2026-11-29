@@ -1,0 +1,408 @@
+<% content_for :title, "Geochemical & Petrological Methodology & CRM Validation — DCI Tailor" %>
+<% acnk_svg = methodology_crm_acnk_svg(@crm_evaluations) %>
+<% tas_svg  = methodology_crm_tas_svg(@crm_evaluations) %>
+
+<div class="flex flex-col flex-1 min-h-0 lg:h-screen bg-[#F5F0E6]">
+  <header class="shrink-0 bg-[#1F1B18] text-[#FAF7F2] border-b border-stone-800 px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3 z-20">
+    <%= link_to root_path, class: "flex items-center gap-2.5 group focus:outline-none" do %>
+      <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#B84A27] text-[#FAF7F2] shadow-inner font-mono text-xs font-bold tracking-tight group-hover:bg-[#C85A32] transition-colors">
+        SiO₂
+      </span>
+      <div class="leading-tight">
+        <div class="flex items-center gap-2">
+          <span class="font-semibold tracking-tight text-sm sm:text-base text-[#FAF7F2]">DCI Tailor</span>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-mono uppercase tracking-wider bg-sky-950/90 text-sky-200 border border-sky-700/70">
+            Academic Reference
+          </span>
+        </div>
+        <div class="text-[11px] text-stone-400">Geostatistical, Petrological &amp; Silicate-Melt Methodology + USGS/NIST CRM Validation</div>
+      </div>
+    <% end %>
+
+    <div class="flex items-center gap-2 flex-wrap">
+      <%= link_to "Spatial Atlas",
+        atlas_path,
+        class: "px-3 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-200 border border-stone-700 text-xs font-medium transition-colors" %>
+      <%= link_to "Blend Builder",
+        blends_path,
+        class: "px-3 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-200 border border-stone-700 text-xs font-medium transition-colors" %>
+      <%= link_to "← Studio Workbench",
+        root_path,
+        class: "px-3 py-1.5 rounded-lg bg-[#B84A27] hover:bg-[#C85A32] text-[#FAF7F2] text-xs font-semibold transition-colors" %>
+      <%= render "shared/auth_header_controls" %>
+    </div>
+  </header>
+
+  <main class="flex-1 min-h-0 overflow-y-auto studio-scroll px-4 sm:px-6 py-6">
+    <div class="max-w-7xl mx-auto space-y-6 pb-14">
+      <% if flash[:notice].present? %>
+        <div class="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs font-medium text-emerald-950">
+          <%= flash[:notice] %>
+        </div>
+      <% end %>
+      <% if flash[:alert].present? %>
+        <div class="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-xs font-medium text-red-900" role="alert">
+          <%= flash[:alert] %>
+        </div>
+      <% end %>
+
+      <%# Hero Overview + Section Navigation %>
+      <section class="rounded-2xl bg-[#FCFBF8] border border-[#D6C7B2] p-5 sm:p-6 shadow-sm space-y-4">
+        <div class="space-y-1.5">
+          <div class="font-mono text-[11px] uppercase tracking-widest text-[#963B1D] font-bold">
+            Technical Reference &amp; Reproducible Validation Suite
+          </div>
+          <h1 class="text-xl sm:text-2xl font-extrabold text-stone-950 tracking-tight">
+            Geochemical Inference, Petrology &amp; Ceramic Melt Physics Methodology
+          </h1>
+          <p class="text-xs sm:text-sm text-stone-700 leading-relaxed max-w-4xl">
+            DCI Tailor couples spheroidal PostGIS stratigraphy, Compositional Data Analysis (CoDA), pedogenic horizon priors, constrained non-negative least-squares (NNLS) normative mineralogy, and non-Arrhenian magmatic melt physics to translate field-collected clays, rocks, and ashes into quantitative ceramic chemistry. Every equation and reference constant below is evaluated live against <strong>9 official USGS and NIST Certified Reference Materials (CRMs)</strong>.
+          </p>
+        </div>
+
+        <nav aria-label="Methodology sections" class="flex flex-wrap gap-2 text-xs pt-1">
+          <a href="#sec-geostats" class="px-3 py-1.5 rounded-lg bg-[#FAF7F2] hover:bg-stone-200/70 border border-[#D6C7B2] font-semibold text-stone-800">1. Spatial Geostatistics &amp; CoDA</a>
+          <a href="#sec-petrology" class="px-3 py-1.5 rounded-lg bg-[#FAF7F2] hover:bg-stone-200/70 border border-[#D6C7B2] font-semibold text-stone-800">2. Weathering, IUGS TAS &amp; NNLS Norms</a>
+          <a href="#sec-melt-physics" class="px-3 py-1.5 rounded-lg bg-[#FAF7F2] hover:bg-stone-200/70 border border-[#D6C7B2] font-semibold text-stone-800">3. UMF, Redox, NBO/T &amp; Giordano Viscosity</a>
+          <a href="#sec-qaqc" class="px-3 py-1.5 rounded-lg bg-[#FAF7F2] hover:bg-stone-200/70 border border-[#D6C7B2] font-semibold text-stone-800">4. Analytical QA/QC &amp; Hazards</a>
+          <a href="#sec-crm-benchmarks" class="px-3 py-1.5 rounded-lg bg-[#1E4E79] hover:bg-[#163B5C] text-white font-semibold">5. Live USGS &amp; NIST CRM Validation</a>
+          <a href="#sec-bibtex" class="px-3 py-1.5 rounded-lg bg-[#FAF7F2] hover:bg-stone-200/70 border border-[#D6C7B2] font-semibold text-stone-800">6. Primary Literature &amp; BibTeX</a>
+        </nav>
+      </section>
+
+      <%# Section 1: Spatial Geostatistics, Stratigraphic Polygon Matching & CoDA %>
+      <section id="sec-geostats" class="rounded-2xl bg-[#FCFBF8] border border-[#D6C7B2] p-5 sm:p-6 shadow-sm space-y-4">
+        <div class="border-b border-[#E8DFD0] pb-2.5">
+          <span class="font-mono text-[10px] font-bold uppercase tracking-wider text-[#1E4E79]">Section 01</span>
+          <h2 class="text-base sm:text-lg font-bold text-stone-900">Stratigraphic Polygon Matching, Spatial Declustering &amp; Compositional Data Analysis (CoDA)</h2>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-stone-700 leading-relaxed">
+          <div class="rounded-xl bg-[#FAF7F2] border border-[#E8DFD0] p-4 space-y-2">
+            <h3 class="font-bold text-stone-900">Hierarchical PostGIS Tiered Search</h3>
+            <p>
+              Rather than pooling across fault contacts or batholith boundaries with isotropic circles first, <code>BaselineEstimatorService</code> evaluates:
+            </p>
+            <ul class="list-disc pl-4 space-y-1 text-[11px]">
+              <li><strong>Tier 0 (Same-Polygon):</strong> <code>ST_Covers(ST_MakeValid(unit.boundary), location)</code> with Quaternary surficial selection (<code>t_age &le; 2.58 Ma</code>) for <code>wild_clay</code> vs. pre-Quaternary bedrock (<code>b_age &gt; 2.58 Ma</code>) for <code>crushed_rock</code>, ranked by Macrostrat compilation scale.</li>
+              <li><strong>Tier 0b (Fluvial Basin):</strong> Upstream HUC-12 / USGS NLDI watershed polygon for floodplain alluvial clays.</li>
+              <li><strong>Tiers 1–3:</strong> 15 km and 50 km WGS84 spheroidal radii restricted to petrogenetically compatible rock families (never pooling felsic granite with calcitic limestone or ultramafic serpentinite).</li>
+            </ul>
+          </div>
+
+          <div class="rounded-xl bg-[#FAF7F2] border border-[#E8DFD0] p-4 space-y-2">
+            <h3 class="font-bold text-stone-900">Cell Declustering &amp; Kish Effective Sample Size</h3>
+            <p>
+              Geochemical databases exhibit severe drillhole/quarry clustering. Specimens are declustered over <code>0.0025&deg;</code> (~275 m) spatial cells ($w_i = w_{\text{source}} \cdot w_{\text{lith}} \cdot w_{\text{IDW}} / n_{\text{cell}}$), and sample-count evidence is governed by <strong>Kish's (1965) effective sample size</strong> bounded by unique spatial cells $C$:
+            </p>
+            <div class="rounded-lg bg-white border border-stone-200 px-3 py-2 font-mono text-[11px] text-stone-900">
+              n_eff = min( C, (&Sigma; w_i)&sup2; / &Sigma; w_i&sup2; )
+            </div>
+            <p class="text-[11px] text-stone-600">
+              Heuristic scores are explicitly labeled <strong>Calibration Index (0–95%)</strong> alongside non-parametric <strong>IQR (P25–P75)</strong> bars, never conflated with frequentist $1-\alpha$ confidence intervals.
+            </p>
+          </div>
+
+          <div class="rounded-xl bg-[#FAF7F2] border border-[#E8DFD0] p-4 space-y-2">
+            <h3 class="font-bold text-stone-900">Aitchison (1986) Log-Ratio Simplex Center</h3>
+            <p>
+              Component-wise medians violate constant-sum closure ($\mathcal{S}^{D}$) and artificially zero-bias anhydrous microprobe/XRF rows. DCI Tailor replaces below-detection zeros via <strong>Mart&iacute;n-Fern&aacute;ndez et al. (2003)</strong> multiplicative replacement ($\delta = 0.005\text{ wt\%}$) and computes weighted geometric centers on the 10-oxide volatile-free simplex:
+            </p>
+            <div class="rounded-lg bg-white border border-stone-200 px-3 py-2 font-mono text-[11px] text-stone-900">
+              g_j = exp(&Sigma; w&#771;_i ln x_ij), &nbsp; x&#770;_j = (100 &minus; LOI*) &middot; g_j / &Sigma; g_k
+            </div>
+            <p class="text-[11px] text-stone-600">
+              Unmeasured anhydrous <code>LOI</code> rows are excluded from <code>LOI*</code> estimation so fresh igneous compilations never suppress clay structural water.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <%# Section 2: Weathering, TAS & Normative Mineralogy %>
+      <section id="sec-petrology" class="rounded-2xl bg-[#FCFBF8] border border-[#D6C7B2] p-5 sm:p-6 shadow-sm space-y-4">
+        <div class="border-b border-[#E8DFD0] pb-2.5">
+          <span class="font-mono text-[10px] font-bold uppercase tracking-wider text-[#1E4E79]">Section 02</span>
+          <h2 class="text-base sm:text-lg font-bold text-stone-900">Silicate Weathering Indices, IUGS TAS Classification &amp; Constrained NNLS Normative Mineralogy</h2>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-stone-700 leading-relaxed">
+          <div class="rounded-xl bg-[#FAF7F2] border border-[#E8DFD0] p-4 space-y-2">
+            <h3 class="font-bold text-stone-900">CIA, PIA, ICV, WIP &amp; McLennan CaO*</h3>
+            <p>
+              Molar oxide proportions quantify feldspar-to-kaolinite hydrolysis. Silicate $\text{CaO}^*$ subtracts fluorapatite ($\frac{10}{3}\text{P}_2\text{O}_5$) and applies <strong>McLennan's (1993)</strong> $\text{CaO}^* \le \text{Na}_2\text{O}$ cap when $\text{LOI} \ge 2.5\text{ wt\%}$:
+            </p>
+            <div class="rounded-lg bg-white border border-stone-200 px-3 py-2 font-mono text-[11px] text-stone-900 space-y-1">
+              <div>CIA = 100 &middot; Al₂O₃ / (Al₂O₃ + CaO* + Na₂O + K₂O)</div>
+              <div>PIA = 100 &middot; (Al₂O₃ &minus; K₂O) / (Al₂O₃ + CaO* + Na₂O &minus; K₂O)</div>
+              <div>ICV = (Fe₂O₃ + K₂O + Na₂O + CaO* + MgO + MnO + TiO₂) / Al₂O₃</div>
+            </div>
+            <p class="text-[11px] text-stone-600">
+              Non-silicate carbonates/ashes and low-$\text{Al}_2\text{O}_3$ ultramafics are explicitly gated so limestone or serpentinite is never misclassified as weathered kaolin.
+            </p>
+          </div>
+
+          <div class="rounded-xl bg-[#FAF7F2] border border-[#E8DFD0] p-4 space-y-2">
+            <h3 class="font-bold text-stone-900">IUGS TAS (Le Bas 1986) &amp; Irvine–Baragar (1971)</h3>
+            <p>
+              Hard-rock samples are normalized to a 100% volatile-free basis across all 15 official IUGS polygons with <strong>Middlemost (1994)</strong> plutonic equivalents and the exact 6th-order <strong>Irvine &amp; Baragar (1971, Appendix II)</strong> magma-series divide ($A = \text{Na}_2\text{O}+\text{K}_2\text{O}$):
+            </p>
+            <div class="rounded-lg bg-white border border-stone-200 px-3 py-2 font-mono text-[10px] text-stone-900">
+              SiO₂(A) = 39 + 3.9492A &minus; 2.1111A&sup2; + 0.86096A&sup3; &minus; 0.15188A&#8308; + 0.01203A&#8309; &minus; 0.00033539A&#8310;
+            </div>
+          </div>
+
+          <div class="rounded-xl bg-[#FAF7F2] border border-[#E8DFD0] p-4 space-y-2">
+            <h3 class="font-bold text-stone-900">Dual-Mode NNLS Normative Solver</h3>
+            <p>
+              <code>NormativeMineralogyService</code> minimizes $\|W(Ax - b)\|_2^2$ subject to $x \ge 0$:
+            </p>
+            <ul class="list-disc pl-4 space-y-1 text-[11px]">
+              <li><strong>MINSQ Clay/Sediment Basis</strong> (Herrmann &amp; Berry, 2002): Quartz, Kaolinite, Illite, Smectite, Chlorite, Albite, K-Feldspar, Anorthite, Calcite, Dolomite, Hematite, Anatase, Apatite (gating carbonates when <code>vinegar_fizz = none</code>).</li>
+              <li><strong>3-Branch CIPW Igneous Basis</strong> (Cross et al., 1902): Evaluates mutually exclusive <em>Quartz + Hypersthene + Corundum</em>, <em>Hypersthene + Olivine</em>, and <em>Olivine + Nepheline</em> branches so neither <code>Q + Ol</code> nor <code>Ne + Hy</code> ever coexist.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <%# Section 3: Seger UMF, Kiln Redox, NBO/T, Giordano Viscosity & Optical Basicity %>
+      <section id="sec-melt-physics" class="rounded-2xl bg-[#FCFBF8] border border-[#D6C7B2] p-5 sm:p-6 shadow-sm space-y-4">
+        <div class="border-b border-[#E8DFD0] pb-2.5">
+          <span class="font-mono text-[10px] font-bold uppercase tracking-wider text-[#1E4E79]">Section 03</span>
+          <h2 class="text-base sm:text-lg font-bold text-stone-900">Seger UMF, Kiln Redox Partitioning, Polymerization (NBO/T), VFT Melt Viscosity &amp; Optical Basicity</h2>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-stone-700 leading-relaxed">
+          <div class="rounded-xl bg-[#FAF7F2] border border-[#E8DFD0] p-4 space-y-2">
+            <h3 class="font-bold text-stone-900">Redox-Aware Seger UMF &amp; Stull (1912)</h3>
+            <p>
+              Unity Molecular Formula normalizes $\sum(\text{R}_2\text{O} + \text{RO}) = 1.000$ against $\text{R}_2\text{O}_3$ intermediates and $\text{RO}_2 + \text{R}_2\text{O}_5$ network formers. In <strong>Cone 10 Reduction</strong>, 80% of molar Fe partitions into divalent $\text{FeO}$ ($\text{RO}$ fayalite flux) while 20% remains $\text{Fe}_2\text{O}_3$, shifting $\text{SiO}_2$ and $\text{Al}_2\text{O}_3$ UMF coordinates on the <strong>Stull (1912)</strong> diagram.
+            </p>
+          </div>
+
+          <div class="rounded-xl bg-[#FAF7F2] border border-[#E8DFD0] p-4 space-y-2">
+            <h3 class="font-bold text-stone-900">Mysen (1988) NBO/T &amp; Giordano et al. (2008) VFT</h3>
+            <p>
+              <code>MeltPhysicsService</code> computes Non-Bridging Oxygens per Tetrahedron after charge-balancing tetrahedral $\text{Al}^{\text{IV}}$, $\text{Fe}^{3+,\text{IV}}$, and Dell–Bray–Xiao $\text{B}^{\text{IV}}$ against $Q_{\text{mod}} = n_{\text{M}^+} + 2n_{\text{M}^{2+}}$, and evaluates <strong>Giordano, Russell &amp; Dingwell (2008, Table 1)</strong> non-Arrhenian melt viscosity at Cones 04, 6, and 10:
+            </p>
+            <div class="rounded-lg bg-white border border-stone-200 px-3 py-2 font-mono text-[11px] text-stone-900">
+              log₁₀ &eta; (Pa&middot;s) = &minus;4.55 + B(X) / (T(K) &minus; C(X))
+            </div>
+          </div>
+
+          <div class="rounded-xl bg-[#FAF7F2] border border-[#E8DFD0] p-4 space-y-2">
+            <h3 class="font-bold text-stone-900">Optical Basicity &Lambda; &amp; Linear COE</h3>
+            <p>
+              Oxygen-equivalent weighted <strong>Duffy &amp; Ingram (1976)</strong> optical basicity ($\Lambda = \sum n_i z_{\text{O},i}\Lambda_i / \sum n_i z_{\text{O},i}$) predicts transition-metal ($\text{Fe, Cu, Co, Mn}$) valence/coordination color shifts, while <strong>English–Turner / Mayer–Havas</strong> factors predict linear glaze thermal expansion in $\times 10^{-6}\text{ /}^\circ\text{C}$ ($\text{ppm/K}$).
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <%# Section 4: Analytical QA/QC & Geochemical Hazard Screening %>
+      <section id="sec-qaqc" class="rounded-2xl bg-[#FCFBF8] border border-[#D6C7B2] p-5 sm:p-6 shadow-sm space-y-3">
+        <div class="border-b border-[#E8DFD0] pb-2.5">
+          <span class="font-mono text-[10px] font-bold uppercase tracking-wider text-[#1E4E79]">Section 04</span>
+          <h2 class="text-base sm:text-lg font-bold text-stone-900">Whole-Rock Analytical QA/QC, Negative Mafic LOI &amp; Mineralogical/ED-XRF Hazard Screening</h2>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs text-stone-700 leading-relaxed">
+          <div class="rounded-xl bg-[#FAF7F2] border border-[#E8DFD0] p-4 space-y-1.5">
+            <h3 class="font-bold text-stone-900">Washington (1917) / Rollinson (1993) Closure &amp; Ferrous LOI</h3>
+            <p>
+              Pre-normalization lab XRF totals are audited against the standard <code>98.0–101.5 wt%</code> acceptance window before 100% closure, avoiding <code>FeOT/Fe₂O₃*</code> double-counting and permitting negative gravimetric <code>LOI &isin; [-2.5%, 0%)</code> on fresh ferrous basalts ($2\text{FeO} + \frac{1}{2}\text{O}_2 \to \text{Fe}_2\text{O}_3$, $+0.11135\text{ wt\%}$ oxygen gain; Lechler &amp; Desilets, 1987). USGS DS-801 4-acid ICP analyses reconstruct volatilized $\text{SiF}_4\uparrow$ silica from Rietveld QXRD mineral stoichiometries (including amorphous volcanic glass).
+            </p>
+          </div>
+
+          <div class="rounded-xl bg-[#FAF7F2] border border-[#E8DFD0] p-4 space-y-1.5">
+            <h3 class="font-bold text-stone-900">Toxic Trace, NORM, Fibrous Silicate &amp; pXRF Line-Overlap Screening</h3>
+            <p>
+              <code>HazardScreenerService</code> screens toxic heavy metals (<code>Pb, Cd, As, Ba, Cr, Mn, V</code>), pegmatite <strong>Beryllium (<code>Be &ge; 15 ppm</code> / beryl)</strong>, <strong>asbestiform amphiboles/serpentines/erionite</strong>, secular-equilibrium radioactivity ($A_{\text{eq}} = \text{U}/81 + \text{Th}/246\text{ Bq/g}$), LCT pegmatite <code>K/Rb &lt; 160</code> lithium pathfinders, and handheld ED-pXRF spectral interferences (<code>Pb L&alpha;/As K&alpha;</code>, <code>Ba L&alpha;/Ti K&alpha;</code>, <code>Ti K&beta;/V K&alpha;</code>, <code>Rb K&alpha;/U L&alpha;</code>).
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <%# Section 5: Live-Computed USGS & NIST Certified Reference Materials Benchmark %>
+      <section id="sec-crm-benchmarks" class="rounded-2xl bg-[#FCFBF8] border border-[#D6C7B2] p-5 sm:p-6 shadow-sm space-y-5" data-crm-benchmark-section>
+        <div class="flex flex-wrap items-start justify-between gap-3 border-b border-[#E8DFD0] pb-3">
+          <div>
+            <span class="font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-800">Section 05 · Live Runtime Verification</span>
+            <h2 class="text-base sm:text-lg font-bold text-stone-900">
+              USGS &amp; NIST Certified Reference Material (CRM) Validation Matrix (<%= @crm_evaluations.size %> Standards)
+            </h2>
+            <p class="text-xs text-stone-600 mt-0.5">
+              Computed dynamically on every request from published USGS and NIST Certificates of Analysis — zero hardcoded output values. Click <strong>Load in Workbench</strong> on any standard to inspect its full Stull, TAS, A–CN–K, normative, and blend behavior.
+            </p>
+          </div>
+
+          <%= link_to "Download CRM Benchmark CSV",
+            methodology_crm_benchmarks_csv_path,
+            data: { turbo: false },
+            class: "inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1E4E79] hover:bg-[#163B5C] text-white text-xs font-semibold shadow-sm transition-colors" %>
+        </div>
+
+        <%# Side-by-Side Multi-CRM TAS & A-CN-K SVG Benchmark Diagrams %>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <%# Multi-CRM TAS Diagram %>
+          <div class="rounded-xl bg-white border border-[#E8DFD0] p-3.5 space-y-2" data-methodology-tas-svg>
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-stone-800">USGS &amp; NIST Igneous CRMs on IUGS TAS (Le Bas 1986)</span>
+              <span class="font-mono text-[10px] text-stone-500">Dashed curve: Irvine &amp; Baragar (1971)</span>
+            </div>
+            <svg viewBox="0 0 <%= tas_svg[:width] %> <%= tas_svg[:height] %>" role="img" aria-label="USGS and NIST CRMs plotted on IUGS TAS diagram" class="w-full h-auto">
+              <rect x="<%= tas_svg[:left] %>" y="<%= tas_svg[:top] %>" width="<%= tas_svg[:plot_w] %>" height="<%= tas_svg[:plot_h] %>" fill="#FCFBF8" stroke="#44403C" stroke-width="1.2" />
+              <% tas_svg[:fields].each do |field| %>
+                <polygon points="<%= field[:points_attr] %>" fill="none" stroke="#C7BEB0" stroke-width="0.85" />
+                <text x="<%= field[:cx] %>" y="<%= field[:cy] %>" text-anchor="middle" dominant-baseline="middle" font-size="7.5" fill="#78716C"><%= field[:short_label] %></text>
+              <% end %>
+              <polyline points="<%= tas_svg[:ib_polyline] %>" fill="none" stroke="#1E4E79" stroke-width="1.2" stroke-dasharray="4,3" />
+              <% tas_svg[:points].each do |pt| %>
+                <circle cx="<%= pt[:x] %>" cy="<%= pt[:y] %>" r="5.2" fill="#B84A27" stroke="#FFFFFF" stroke-width="1.8">
+                  <title><%= pt[:full_label] %></title>
+                </circle>
+                <text x="<%= pt[:x] + 6 %>" y="<%= pt[:y] - 4 %>" font-size="8.5" font-weight="700" fill="#1C1917"><%= pt[:code] %></text>
+              <% end %>
+              <% tas_svg[:x_ticks].each do |tk| %>
+                <line x1="<%= tk[:x] %>" y1="<%= tas_svg[:bottom] %>" x2="<%= tk[:x] %>" y2="<%= tas_svg[:bottom] + 4 %>" stroke="#44403C" stroke-width="1" />
+                <text x="<%= tk[:x] %>" y="<%= tas_svg[:bottom] + 14 %>" text-anchor="middle" font-size="8.5" font-family="monospace" fill="#57534E"><%= tk[:val] %></text>
+              <% end %>
+              <% tas_svg[:y_ticks].each do |tk| %>
+                <line x1="<%= tas_svg[:left] - 4 %>" y1="<%= tk[:y] %>" x2="<%= tas_svg[:left] %>" y2="<%= tk[:y] %>" stroke="#44403C" stroke-width="1" />
+                <text x="<%= tas_svg[:left] - 7 %>" y="<%= tk[:y] + 3 %>" text-anchor="end" font-size="8.5" font-family="monospace" fill="#57534E"><%= tk[:val] %></text>
+              <% end %>
+              <text x="<%= tas_svg[:left] + (tas_svg[:plot_w] / 2.0) %>" y="<%= tas_svg[:height] - 6 %>" text-anchor="middle" font-size="9" font-weight="700" fill="#1C1917">SiO₂ (wt% volatile-free)</text>
+              <text x="12" y="<%= tas_svg[:top] + (tas_svg[:plot_h] / 2.0) %>" text-anchor="middle" font-size="9" font-weight="700" fill="#1C1917" transform="rotate(-90 12 <%= tas_svg[:top] + (tas_svg[:plot_h] / 2.0) %>)">Na₂O + K₂O (wt%)</text>
+            </svg>
+          </div>
+
+          <%# Multi-CRM A-CN-K Weathering Ternary %>
+          <% ag = acnk_svg[:geom] %>
+          <div class="rounded-xl bg-white border border-[#E8DFD0] p-3.5 space-y-2" data-methodology-acnk-svg>
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-stone-800">USGS &amp; NIST CRMs Along A–CN–K Weathering Trend</span>
+              <span class="font-mono text-[10px] text-stone-500">CIA 36 (BHVO-2) → 98 (SRM 97b)</span>
+            </div>
+            <svg viewBox="0 0 <%= ag[:width] %> <%= ag[:height] %>" role="img" aria-label="USGS and NIST CRMs plotted on Nesbitt and Young A-CN-K ternary" class="w-full h-auto">
+              <polygon points="<%= "#{ag[:top_x]},#{ag[:top_y]} #{ag[:left_x]},#{ag[:bottom_y]} #{ag[:right_x]},#{ag[:bottom_y]}" %>" fill="#FCFBF8" stroke="#44403C" stroke-width="1.4" />
+              <% acnk_svg[:grid_lines].each do |ln| %>
+                <line x1="<%= ln[:x1] %>" y1="<%= ln[:y1] %>" x2="<%= ln[:x2] %>" y2="<%= ln[:y2] %>" stroke="#E7E0D3" stroke-width="0.8" />
+              <% end %>
+              <% fj = acnk_svg[:feldspar_join] %>
+              <line x1="<%= fj[:x1] %>" y1="<%= fj[:y1] %>" x2="<%= fj[:x2] %>" y2="<%= fj[:y2] %>" stroke="#78716C" stroke-width="1.1" stroke-dasharray="4,3" />
+              <% cj = acnk_svg[:clay_join] %>
+              <line x1="<%= cj[:x1] %>" y1="<%= cj[:y1] %>" x2="<%= cj[:x2] %>" y2="<%= cj[:y2] %>" stroke="#2F6F5E" stroke-width="1.0" stroke-dasharray="3,3" />
+              <% acnk_svg[:points].each do |pt| %>
+                <circle cx="<%= pt[:x] %>" cy="<%= pt[:y] %>" r="5.2" fill="<%= pt[:clay] ? '#1F5C4A' : '#1E4E79' %>" stroke="#FFFFFF" stroke-width="1.8">
+                  <title><%= pt[:full_label] %></title>
+                </circle>
+                <text x="<%= pt[:x] + 7 %>" y="<%= pt[:y] + 3 %>" font-size="8.5" font-weight="700" fill="#1C1917"><%= pt[:code] %></text>
+              <% end %>
+              <text x="<%= ag[:top_x] %>" y="<%= ag[:top_y] - 14 %>" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1C1917">A (Al₂O₃ · Kaolinite CIA=100)</text>
+              <text x="<%= ag[:left_x] %>" y="<%= ag[:bottom_y] + 16 %>" text-anchor="start" font-size="9.5" font-weight="700" fill="#1C1917">CN (CaO* + Na₂O)</text>
+              <text x="<%= ag[:right_x] %>" y="<%= ag[:bottom_y] + 16 %>" text-anchor="end" font-size="9.5" font-weight="700" fill="#1C1917">K (K₂O)</text>
+            </svg>
+          </div>
+        </div>
+
+        <%# Live CRM Benchmark Table %>
+        <div class="overflow-x-auto rounded-xl border border-[#D6C7B2] bg-white">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-[#FAF7F2] border-b border-[#E8DFD0] text-[10px] uppercase tracking-wider text-stone-600">
+                <th class="py-2.5 pl-3.5 pr-2 font-bold">Standard &amp; Locality</th>
+                <th class="py-2.5 px-2 font-bold text-right">Raw Sum</th>
+                <th class="py-2.5 px-2 font-bold">IUGS TAS / CIA</th>
+                <th class="py-2.5 px-2 font-bold">Dominant Normative Assemblage</th>
+                <th class="py-2.5 px-2 font-bold text-right">UMF Si:Al</th>
+                <th class="py-2.5 px-2 font-bold text-right">NBO/T · η<sub>Δ10</sub> · Λ</th>
+                <th class="py-2.5 pl-2 pr-3.5 font-bold text-right">Workbench</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-stone-100">
+              <% @crm_evaluations.each do |ev| %>
+                <% c = ev.crm %>
+                <% w = ev.weathering %>
+                <% n = ev.normative %>
+                <% mp = ev.melt_oxidation %>
+                <tr class="hover:bg-[#FAF7F2]/70 align-top" data-crm-row="<%= c.key %>">
+                  <td class="py-2.5 pl-3.5 pr-2 max-w-[260px]">
+                    <div class="font-bold text-stone-900"><%= c.code %> · <%= c.name %></div>
+                    <div class="text-[11px] text-stone-500"><%= c.locality %></div>
+                    <div class="text-[10px] text-stone-600 mt-1 leading-snug"><%= c.petrological_note %></div>
+                  </td>
+                  <td class="py-2.5 px-2 font-mono text-right tabular-nums whitespace-nowrap">
+                    <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold border <%= ev.qa_check.badge_classes %>">
+                      <%= format("%.2f%%", ev.qa_check.raw_sum_pct) %>
+                    </span>
+                  </td>
+                  <td class="py-2.5 px-2 whitespace-nowrap">
+                    <% if c.material_category == "crushed_rock" && w.tas_volcanic_name.present? %>
+                      <div class="font-semibold text-[#1E4E79]"><%= w.tas_volcanic_name %></div>
+                      <div class="font-mono text-[10px] text-stone-500"><%= w.tas_alkaline_series || "Silicate" %> · CIA <%= w.cia || "N/A" %></div>
+                    <% elsif w.cia.present? %>
+                      <div class="font-semibold text-emerald-900">CIA <%= format("%.1f", w.cia) %><% if w.pia.present? %> · PIA <%= format("%.1f", w.pia) %><% end %></div>
+                      <div class="font-mono text-[10px] text-stone-500"><%= w.weathering_regime %> · ICV <%= w.icv || "—" %></div>
+                    <% else %>
+                      <div class="font-semibold text-stone-700">Non-Silicate / Carbonate</div>
+                      <div class="font-mono text-[10px] text-stone-500">ICV <%= w.icv || "—" %></div>
+                    <% end %>
+                  </td>
+                  <td class="py-2.5 px-2 max-w-[230px]">
+                    <% if n.present? %>
+                      <div class="text-[11px] text-stone-800 font-medium">
+                        <%= n.minerals.first(3).map { |m| "#{m[:label]} #{format('%.1f%%', m[:percent])}" }.join(", ") %>
+                      </div>
+                      <div class="font-mono text-[10px] text-stone-500">
+                        <%= n.mode == :cipw_igneous ? "CIPW" : "MINSQ" %> · RMSD <%= format("%.2f", n.rmsd_wt_pct) %>%
+                      </div>
+                    <% end %>
+                  </td>
+                  <td class="py-2.5 px-2 font-mono text-right tabular-nums whitespace-nowrap">
+                    <div class="font-bold text-stone-900"><%= ev.umf_oxidation["si_al_ratio"] ? "#{format('%.2f', ev.umf_oxidation['si_al_ratio'])}:1" : "—" %></div>
+                    <div class="text-[10px] text-stone-500">COE <%= format("%.2f", ev.coe_report.coe) %></div>
+                  </td>
+                  <td class="py-2.5 px-2 font-mono text-right tabular-nums whitespace-nowrap">
+                    <div>NBO/T <strong><%= format("%.2f", mp.nbo_t) %></strong></div>
+                    <div class="text-[10px] text-stone-500">
+                      η₁₀ <%= mp.cone_viscosities ? format("%.2f", mp.cone_viscosities["10"]) : "sub-liq" %> · Λ <%= mp.optical_basicity ? format("%.2f", mp.optical_basicity) : "—" %>
+                    </div>
+                  </td>
+                  <td class="py-2.5 pl-2 pr-3.5 text-right whitespace-nowrap">
+                    <%= button_to "Load in Workbench",
+                      import_methodology_crm_path(c.key),
+                      method: :post,
+                      class: "px-2.5 py-1.5 rounded-lg bg-[#B84A27] hover:bg-[#963B1D] text-white text-[11px] font-semibold shadow-sm transition-colors cursor-pointer" %>
+                  </td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <%# Section 6: Copyable BibTeX Primary Literature Reference Block %>
+      <section id="sec-bibtex" class="rounded-2xl bg-[#FCFBF8] border border-[#D6C7B2] p-5 sm:p-6 shadow-sm space-y-3" data-controller="clipboard">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#E8DFD0] pb-2.5">
+          <div>
+            <span class="font-mono text-[10px] font-bold uppercase tracking-wider text-[#1E4E79]">Section 06</span>
+            <h2 class="text-base sm:text-lg font-bold text-stone-900">Primary Literature Citations &amp; BibTeX Archive</h2>
+          </div>
+          <div class="flex items-center gap-2">
+            <span data-clipboard-target="feedback" class="text-xs font-semibold text-emerald-800 hidden" role="status" aria-live="polite"></span>
+            <button
+              type="button"
+              data-action="click->clipboard#copyText"
+              data-clipboard-text-param="<%= @core_bibtex %>"
+              data-clipboard-default-label-param="Copy Core BibTeX"
+              class="px-3 py-1.5 rounded-lg bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold cursor-pointer"
+            >
+              Copy Core BibTeX
+            </button>
+          </div>
+        </div>
+
+        <pre class="rounded-xl bg-[#1F1B18] text-stone-200 p-4 font-mono text-[11px] overflow-x-auto max-h-80 leading-relaxed select-all" data-methodology-bibtex><%= @core_bibtex %></pre>
+      </section>
+    </div>
+  </main>
+</div>

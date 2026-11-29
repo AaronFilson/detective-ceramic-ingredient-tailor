@@ -108,6 +108,9 @@
           </span>
           <span>
             COMID <strong class="font-mono"><%= catchment_meta["comid"] || "—" %></strong>
+            <% if catchment_meta["gnis_name"].present? %>
+              · <%= catchment_meta["gnis_name"] %>
+            <% end %>
             <% if catchment_meta["area_sq_km"].present? %>
               · <%= catchment_meta["area_sq_km"] %> km² watershed provenance
             <% end %>

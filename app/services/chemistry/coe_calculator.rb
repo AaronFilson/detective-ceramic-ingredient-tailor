@@ -30,6 +30,7 @@ module Chemistry
       "BaO"   => 0.140, # English-Turner 4.20 / 30
       "TiO2"  => 0.137, # English-Turner 4.10 / 30
       "Fe2O3" => 0.133, # Hall / Mayer-Havas 4.00 / 30
+      "FeO"   => 0.133, # Mayer-Havas divalent iron flux 4.00 / 30 (Cone 10 reduction)
       "NiO"   => 0.133, # Mayer-Havas 4.00 / 30
       "CeO2"  => 0.090,
       "Pr2O3" => 0.090,
@@ -119,10 +120,12 @@ module Chemistry
         (string_keys.key?("flux_total") || string_keys["fluxes"].is_a?(Hash))
     end
 
+    MOLAR_WEIGHTS = CeramicOxides::ALL_OXIDE_MOLAR_WEIGHTS.merge("FeO" => 71.84).freeze
+
     def umf_to_fired_weights(umf)
       umf_oxides = umf.transform_keys(&:to_s).fetch("oxides", {}).transform_keys(&:to_s)
       umf_oxides.each_with_object({}) do |(oxide, moles), acc|
-        mw = CeramicOxides::ALL_OXIDE_MOLAR_WEIGHTS[oxide]
+        mw = MOLAR_WEIGHTS[oxide]
         val = positive_float(moles)
         next unless mw && val.positive?
 

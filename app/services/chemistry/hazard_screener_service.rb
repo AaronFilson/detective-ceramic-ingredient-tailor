@@ -164,7 +164,7 @@ module Chemistry
 
       u_ppm = trace_ppm("U")
       th_ppm = trace_ppm("Th")
-      rad_minerals = allow_mineral_proximity_for?("U") ? matched_minerals(RADIOACTIVE_MINERALS_PATTERN) : []
+      rad_minerals = (allow_mineral_proximity_for?("U") || allow_mineral_proximity_for?("Th")) ? matched_minerals(RADIOACTIVE_MINERALS_PATTERN) : []
       if u_ppm > 50.0 || th_ppm > 50.0 || rad_minerals.any?
         @food_safe_caution = true
         triggers = []
@@ -349,23 +349,27 @@ module Chemistry
         @k_rb_ratio = (k_ppm / rb_for_ratio).round(1)
       end
 
+      return if @user_sample.respond_to?(:wood_ash?) && @user_sample.wood_ash?
+
       cs_ppm = trace_ppm("Cs")
       nb_ppm = trace_ppm("Nb")
       ta_ppm = trace_ppm("Ta")
       sn_ppm = trace_ppm("Sn")
+      sio2_wt = oxide_pct("SiO2")
+      nb_lct_trigger = nb_ppm > 50.0 && (sio2_wt.zero? || sio2_wt >= 58.0)
 
       lct_triggered = (@k_rb_ratio && @k_rb_ratio < LCT_KRB_THRESHOLD) ||
-        cs_ppm > 50.0 || nb_ppm > 50.0 || ta_ppm > 20.0 || sn_ppm > 50.0
+        cs_ppm > 50.0 || nb_lct_trigger || ta_ppm > 20.0 || sn_ppm > 50.0
       return unless lct_triggered
 
       pathfinder_bits = []
-      pathfinder_bits << "K/Rb = #{@k_rb_ratio.round(1)}" if @k_rb_ratio
+      pathfinder_bits << "K/Rb = #{@k_rb_ratio.round(1)}" if @k_rb_ratio && @k_rb_ratio < LCT_KRB_THRESHOLD
       pathfinder_bits << "Cs = #{format_ppm(cs_ppm)} ppm" if cs_ppm > 50.0
-      pathfinder_bits << "Nb = #{format_ppm(nb_ppm)} ppm" if nb_ppm > 50.0
+      pathfinder_bits << "Nb = #{format_ppm(nb_ppm)} ppm" if nb_lct_trigger
       pathfinder_bits << "Ta = #{format_ppm(ta_ppm)} ppm" if ta_ppm > 20.0
       pathfinder_bits << "Sn = #{format_ppm(sn_ppm)} ppm" if sn_ppm > 50.0
 
-      ratio_label = @k_rb_ratio ? " (K/Rb = #{@k_rb_ratio.round(1)})" : ""
+      ratio_label = (@k_rb_ratio && @k_rb_ratio < LCT_KRB_THRESHOLD) ? " (K/Rb = #{@k_rb_ratio.round(1)})" : ""
       extra_signals = pathfinder_bits.any? ? " [#{pathfinder_bits.join(', ')}]" : ""
 
       add_alert(

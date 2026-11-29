@@ -8,6 +8,8 @@ module Lab
       :assay_result,
       :reference_assay,
       :comparison,
+      :raw_analytical_sum_pct,
+      :qa_check,
       :errors,
       keyword_init: true
     ) do
@@ -193,6 +195,11 @@ module Lab
       validate_oxides!(raw_oxides)
       return failure_result if @errors.any?
 
+      @qa_check = Chemistry::AnalyticalQaService.call(
+        raw_oxides: raw_oxides,
+        minor_oxides: @extracted_minor_oxides,
+        negative_apparent_loi: @negative_apparent_loi
+      )
       normalized = Exporters::GlazecalcMaterialSerializer.normalize_oxides(raw_oxides)
       umf = Chemistry::UmfCalculator.call(normalized, minor_oxides: @extracted_minor_oxides)
       heuristic_assay = @user_sample.latest_heuristic_assay_result
@@ -213,6 +220,10 @@ module Lab
           lab_name: @lab_name,
           lab_report_ref: @lab_report_ref,
           promoted_to_reference: false,
+          spatial_provenance: {
+            "raw_analytical_sum_pct" => @qa_check.raw_sum_pct,
+            "analytical_sum_qa" => @qa_check.status.to_s
+          },
           reasoning_log: []
         )
 
@@ -241,6 +252,8 @@ module Lab
         assay_result: assay_result,
         reference_assay: reference_assay,
         comparison: comparison,
+        raw_analytical_sum_pct: @qa_check&.raw_sum_pct,
+        qa_check: @qa_check,
         errors: []
       )
     rescue ActiveRecord::RecordInvalid => e
@@ -790,7 +803,9 @@ module Lab
       qualifier = qualifier_parts.any? ? " (#{qualifier_parts.join(' · ')})" : ""
       input_note = @input_mode == :csv ? "uploaded via CSV" : "entered manually"
 
-      entries << "#{method_label} #{input_note}#{qualifier} — normalized to 100.00% wt basis."
+      sum_note = @qa_check ? " (raw analytical sum #{format('%.2f', @qa_check.raw_sum_pct)} wt%)" : ""
+      entries << "#{method_label} #{input_note}#{qualifier}#{sum_note} — normalized to 100.00% wt basis."
+      entries << @qa_check.warning_message if @qa_check&.warning_message.present?
 
       if @feo_converted
         entries << "Converted ferrous iron (FeO/FeOT) to Fe2O3 using stoichiometric factor #{CeramicOxides::FEO_TO_FE2O3_FACTOR}."
@@ -835,6 +850,8 @@ module Lab
           "lab_name" => @lab_name,
           "lab_report_ref" => @lab_report_ref,
           "apparent_loi_pct" => @negative_apparent_loi,
+          "raw_analytical_sum_pct" => @qa_check&.raw_sum_pct,
+          "analytical_sum_qa" => @qa_check&.status&.to_s,
           "geologic_unit" => @user_sample.geologic_unit&.name,
           "coordinate_privacy" => @coordinate_privacy
         }.compact

@@ -128,7 +128,7 @@ module Clients
     def find_cached_unit(lat, lng, material_category: nil)
       units = GeologicUnit
         .where(
-          "boundary IS NOT NULL AND ST_Covers(boundary, ST_SetSRID(ST_MakePoint(?, ?), 4326))",
+          "boundary IS NOT NULL AND ST_Covers(ST_MakeValid(boundary), ST_SetSRID(ST_MakePoint(?, ?), 4326))",
           lng,
           lat
         )

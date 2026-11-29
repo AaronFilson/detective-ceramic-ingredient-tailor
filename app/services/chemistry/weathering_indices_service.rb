@@ -74,7 +74,7 @@ module Chemistry
         code: "Ph",
         volcanic: "Phonolite",
         plutonic: "Foid Syenite",
-        vertices: [ [ 52.5, 14.0 ], [ 57.6, 11.7 ], [ 61.0, 13.5 ], [ 63.0, 16.2 ], [ 52.5, 18.0 ] ].freeze
+        vertices: [ [ 52.5, 14.0 ], [ 57.6, 11.7 ], [ 61.0, 13.5 ], [ 63.0, 16.2 ], [ 64.5, 18.0 ], [ 52.5, 18.0 ] ].freeze
       },
       {
         code: "B",
@@ -104,7 +104,7 @@ module Chemistry
         code: "T",
         volcanic: "Trachyte / Trachydacite",
         plutonic: "Syenite / Quartz Monzonite",
-        vertices: [ [ 57.6, 11.7 ], [ 63.0, 7.0 ], [ 69.0, 8.0 ], [ 69.0, 16.0 ], [ 63.0, 16.2 ], [ 61.0, 13.5 ] ].freeze
+        vertices: [ [ 57.6, 11.7 ], [ 63.0, 7.0 ], [ 69.0, 8.0 ], [ 69.0, 18.0 ], [ 64.5, 18.0 ], [ 63.0, 16.2 ], [ 61.0, 13.5 ] ].freeze
       },
       {
         code: "O1",
@@ -128,9 +128,17 @@ module Chemistry
         code: "R",
         volcanic: "Rhyolite",
         plutonic: "Granite",
-        vertices: [ [ 69.0, 8.0 ], [ 77.3, 0.0 ], [ 85.0, 0.0 ], [ 85.0, 16.0 ], [ 69.0, 16.0 ] ].freeze
+        vertices: [ [ 69.0, 8.0 ], [ 77.3, 0.0 ], [ 85.0, 0.0 ], [ 85.0, 18.0 ], [ 69.0, 18.0 ] ].freeze
       }
     ].freeze
+
+    # Exact published Irvine & Baragar (1971, Can. J. Earth Sci. 8:523–548, Appendix II)
+    # 6th-order polynomial giving dividing SiO2 (wt%) as a function of Na2O + K2O (wt%).
+    def self.irvine_baragar_sio2(alkalis)
+      a = alkalis.to_f.clamp(0.0, 10.5)
+      39.0 + (3.9492 * a) - (2.1111 * (a**2)) + (0.86096 * (a**3)) -
+        (0.15188 * (a**4)) + (0.01203 * (a**5)) - (0.00033539 * (a**6))
+    end
 
     def self.call(oxides_hash)
       new(oxides_hash).call
@@ -164,13 +172,18 @@ module Chemistry
       m_tio2  = moles("TiO2")
       loi_wt  = wt("LOI")
 
+      non_silicate = non_silicate_carbonate_or_ash?
+
       # Apatite stoichiometric CaO subtraction: Ca5(PO4)3(OH) -> 10/3 moles CaO per mole P2O5
       cao_apatite_corr = [ m_cao - ((10.0 / 3.0) * m_p2o5), 0.0 ].max
 
       # McLennan (1993) silicate CaO* carbonate cap: applied when volatile LOI >= 2.5%
       # (weathered soils/clays/sediments where free calcite occurs), while preserving
       # calcic plagioclase CaO on fresh low-LOI (< 2.5%) igneous rocks (Nesbitt & Young, 1982).
-      if loi_wt >= CARBONATE_LOI_THRESHOLD && cao_apatite_corr > m_na2o
+      if non_silicate
+        m_cao_star = 0.0
+        carbonate_capped = false
+      elsif loi_wt >= CARBONATE_LOI_THRESHOLD && cao_apatite_corr > m_na2o
         m_cao_star = m_na2o
         carbonate_capped = true
       else
@@ -178,12 +191,15 @@ module Chemistry
         carbonate_capped = false
       end
 
+      ultramafic = ultramafic_magnesian_silicate?
+      skip_acnk = non_silicate || ultramafic
+
       acnk_sum = m_al2o3 + m_cao_star + m_na2o + m_k2o
-      cia = acnk_sum.positive? ? ((m_al2o3 / acnk_sum) * 100.0).round(1) : nil
+      cia = !skip_acnk && acnk_sum.positive? ? ((m_al2o3 / acnk_sum) * 100.0).round(1) : nil
 
       al_minus_k = [ m_al2o3 - m_k2o, 0.0 ].max
       pia_denom = al_minus_k + m_cao_star + m_na2o
-      pia = pia_denom.positive? ? ((al_minus_k / pia_denom) * 100.0).round(1) : nil
+      pia = !skip_acnk && pia_denom.positive? ? ((al_minus_k / pia_denom) * 100.0).round(1) : nil
 
       icv_num = m_fe2o3 + m_k2o + m_na2o + m_cao_star + m_mgo + m_mno + m_tio2
       icv = m_al2o3.positive? ? (icv_num / m_al2o3).round(2) : nil
@@ -191,17 +207,15 @@ module Chemistry
       # Parker (1970) WIP using atomic proportions of mobile cations (2*Na2O, MgO, 2*K2O, CaO*)
       wip = (100.0 * (((2.0 * m_na2o) / 0.35) + (m_mgo / 0.90) + ((2.0 * m_k2o) / 0.25) + (m_cao_star / 0.70))).round(1)
 
-      a_cn_k = if acnk_sum.positive?
+      a_cn_k = if !skip_acnk && acnk_sum.positive?
         a_pct = ((m_al2o3 / acnk_sum) * 100.0).round(2)
         cn_pct = (((m_cao_star + m_na2o) / acnk_sum) * 100.0).round(2)
         k_pct = (100.0 - a_pct - cn_pct).clamp(0.0, 100.0).round(2)
         { a: a_pct, cn: cn_pct, k: k_pct }
-      else
-        { a: 100.0, cn: 0.0, k: 0.0 }
       end
 
-      regime, implication = classify_weathering_regime(cia, icv)
-      tas_sio2, tas_alk, volcanic, plutonic, alk_series = classify_tas
+      regime, implication = classify_weathering_regime(cia, icv, non_silicate: non_silicate)
+      tas_sio2, tas_alk, volcanic, plutonic, alk_series = classify_tas(non_silicate: non_silicate)
 
       Result.new(
         cia: cia,
@@ -232,7 +246,34 @@ module Chemistry
       wt(key) / MOLAR_WEIGHTS.fetch(key)
     end
 
-    def classify_weathering_regime(cia, icv)
+    def non_silicate_carbonate_or_ash?
+      sio2_wt = wt("SiO2")
+      al2o3_wt = wt("Al2O3")
+      ro_wt = wt("CaO") + wt("MgO")
+      loi_wt = wt("LOI")
+
+      (sio2_wt < 25.0 && al2o3_wt < 8.0) || (ro_wt >= 25.0 && loi_wt >= 18.0 && sio2_wt < 32.0)
+    end
+
+    def ultramafic_magnesian_silicate?
+      wt("Al2O3") < 5.0 && (wt("MgO") + wt("Fe2O3")) >= 20.0
+    end
+
+    def classify_weathering_regime(cia, icv, non_silicate: false)
+      if non_silicate
+        return [
+          "Carbonate / Non-Silicate Flux System (CIA N/A)",
+          "Low-silica carbonate, dolostone, or botanical ash chemistry — acts as an RO/R₂O glaze flux; aluminosilicate CIA/TAS indices do not apply."
+        ]
+      end
+
+      if ultramafic_magnesian_silicate?
+        return [
+          "Ultramafic / Magnesian Silicate (Low-Al₂O₃, ICV >> 1)",
+          "Mg–Fe silicate assemblage (olivine, serpentine, or talc) — refractory or Mg-matte RO modifier rather than an aluminosilicate clay."
+        ]
+      end
+
       return [ "Unclassified", "Insufficient aluminosilicate data." ] if cia.nil?
 
       if cia < 55.0
@@ -258,7 +299,9 @@ module Chemistry
       end
     end
 
-    def classify_tas
+    def classify_tas(non_silicate: false)
+      return [ nil, nil, nil, nil, nil ] if non_silicate
+
       fired_keys = CeramicOxides::KEYS - [ "LOI" ]
       fired_sum = fired_keys.sum { |k| wt(k) }
       return [ nil, nil, nil, nil, nil ] unless fired_sum.positive?
@@ -266,14 +309,22 @@ module Chemistry
       scale = 100.0 / fired_sum
       sio2 = (wt("SiO2") * scale).round(2)
       alkalis = ((wt("Na2O") + wt("K2O")) * scale).round(2)
+      al2o3_vf = wt("Al2O3") * scale
+      return [ nil, nil, nil, nil, nil ] if sio2 < 35.0
+
+      if sio2 > 85.0
+        if al2o3_vf < 8.0
+          return [ sio2, alkalis, "Ultra-Siliceous / Quartzite–Chert", "Quartzolite (Silexite)", nil ]
+        else
+          return [ sio2, alkalis, "High-Silica Rhyolite", "Alkali Granite", "Subalkaline" ]
+        end
+      end
 
       matched = TAS_FIELDS.find { |f| point_in_polygon?(sio2, alkalis, f[:vertices]) }
       matched ||= nearest_tas_field(sio2, alkalis)
 
-      # Irvine & Baragar (1971) alkaline vs subalkaline divide polynomial approximation (45 <= SiO2 <= 70)
-      ib_boundary = -3.3539 + (0.1203 * sio2) + (0.000538 * sio2 * sio2)
-      alk_series = if sio2.between?(43.0, 72.0)
-        alkalis > ib_boundary ? "Alkaline" : "Subalkaline"
+      alk_series = if sio2.between?(39.5, 77.5)
+        alkalis >= 10.5 || sio2 < self.class.irvine_baragar_sio2(alkalis) ? "Alkaline" : "Subalkaline"
       end
 
       [ sio2, alkalis, matched[:volcanic], matched[:plutonic], alk_series ]

@@ -80,6 +80,11 @@
         <span>Spatial Atlas</span>
       <% end %>
 
+      <%= link_to methodology_path,
+        class: "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-200 border border-stone-700 text-xs sm:text-sm font-medium transition-colors cursor-pointer" do %>
+        <span>Methodology</span>
+      <% end %>
+
       <%= link_to setup_path,
         class: "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-200 border border-stone-700 text-xs sm:text-sm font-medium transition-colors cursor-pointer" do %>
         <span>Setup Wizard</span>
@@ -269,7 +274,7 @@
               lng: @map_lng,
               sample_id: @sample.persisted? ? @sample.id : nil,
               lookup_performed: @geologic_unit.present?,
-              nearby_assay_count: @reference_assays_payload.size %>
+              nearby_assay_count: @nearby_assay_count %>
 
             <%= render "samples/soil_profile_card",
               soil_profile: @soil_profile,

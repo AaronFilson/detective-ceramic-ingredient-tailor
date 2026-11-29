@@ -105,6 +105,7 @@ class SamplesController < ApplicationController
   def update
     @sample = scoped_samples.with_attached_outcrop_photos.find(params[:id])
     prev_coords = [ @sample.latitude, @sample.longitude ]
+    prev_category = @sample.material_category
     prev_unit_id = @sample.geologic_unit_id
     attrs = sample_params
     new_photos = extract_uploaded_photos(attrs.delete(:outcrop_photos))
@@ -112,13 +113,14 @@ class SamplesController < ApplicationController
     exif_pin_note = apply_exif_gps_if_present!(@sample, new_photos)
 
     coords_changed = prev_coords != [ @sample.latitude, @sample.longitude ]
+    category_changed = prev_category != @sample.material_category
     if coords_changed
       @sample.upstream_catchment = nil
       @sample.catchment_metadata = {}
     end
     submitted_unit_id = attrs[:geologic_unit_id].presence&.to_i
     explicit_new_unit = submitted_unit_id.present? && submitted_unit_id != prev_unit_id
-    assign_geologic_unit_if_needed!(@sample, force: coords_changed && !explicit_new_unit)
+    assign_geologic_unit_if_needed!(@sample, force: (coords_changed || category_changed) && !explicit_new_unit)
     assign_cached_soil_profile_if_needed!(@sample, force: coords_changed)
 
     saved = false
@@ -251,6 +253,7 @@ class SamplesController < ApplicationController
       FieldObservation.new(fired_cone: @studio_setting.default_fired_cone)
     end
     @quick_locations = QUICK_LOCATIONS
+    @nearby_assay_count = ReferenceAssay.publicly_visible.within_radius(@map_lat, @map_lng, 50_000).count
     @reference_assays_payload = build_reference_assays_payload(@map_lat, @map_lng)
     @mineral_occurrences_payload = build_mineral_occurrences_payload(@map_lat, @map_lng)
     @nearby_mineral_occurrences = MineralOccurrence
