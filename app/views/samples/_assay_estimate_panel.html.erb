@@ -615,38 +615,32 @@
     <% end %>
 
     <%# Transparent Reasoning Log Badges %>
-    <details
-      class="rounded-xl border border-[#D6C7B2] bg-[#FAF7F2] overflow-hidden"
-      data-persona-drawer="petrology"
-      <%= "open" if petrology_open %>
-    >
-      <summary class="px-4 py-3 cursor-pointer select-none flex items-center justify-between gap-2 hover:bg-[#F3ECE0]/70 transition-colors">
-        <span class="text-xs font-bold uppercase tracking-wider text-stone-700">
+    <div class="space-y-2.5">
+      <div class="flex items-center justify-between">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-stone-600">
           Inference Reasoning Audit Trail
+        </h3>
+        <span class="font-mono text-[11px] text-stone-500">
+          <%= pluralize(reasoning_log.size, "rule") %> applied
         </span>
-        <span class="font-mono text-[11px] text-[#1E4E79] font-semibold">
-          <%= pluralize(reasoning_log.size, "rule") %> applied &#9662;
-        </span>
-      </summary>
-
-      <div class="p-3.5 border-t border-[#E8DFD0] bg-white">
-        <% if reasoning_log.any? %>
-          <ul class="space-y-2" data-reasoning-log>
-            <% reasoning_log.each do |entry| %>
-              <% item = classify_reasoning_entry(entry) %>
-              <li class="rounded-xl border border-[#E8DFD0] bg-[#FAF7F2] px-3.5 py-2.5 flex items-start gap-2.5 text-xs">
-                <span class="shrink-0 mt-0.5 px-2 py-0.5 rounded-md font-semibold text-[10px] border <%= item[:tag][:classes] %>">
-                  <%= item[:tag][:label] %>
-                </span>
-                <span class="text-stone-800 leading-relaxed"><%= item[:text] %></span>
-              </li>
-            <% end %>
-          </ul>
-        <% else %>
-          <p class="text-xs text-stone-500 italic">No heuristic reasoning steps recorded for this assay.</p>
-        <% end %>
       </div>
-    </details>
+
+      <% if reasoning_log.any? %>
+        <ul class="space-y-2" data-reasoning-log>
+          <% reasoning_log.each do |entry| %>
+            <% item = classify_reasoning_entry(entry) %>
+            <li class="rounded-xl border border-[#E8DFD0] bg-[#FAF7F2] px-3.5 py-2.5 flex items-start gap-2.5 text-xs">
+              <span class="shrink-0 mt-0.5 px-2 py-0.5 rounded-md font-semibold text-[10px] border <%= item[:tag][:classes] %>">
+                <%= item[:tag][:label] %>
+              </span>
+              <span class="text-stone-800 leading-relaxed"><%= item[:text] %></span>
+            </li>
+          <% end %>
+        </ul>
+      <% else %>
+        <p class="text-xs text-stone-500 italic">No heuristic reasoning steps recorded for this assay.</p>
+      <% end %>
+    </div>
 
     <%# Verified Lab XRF / ICP-MS Calibration Loop (Interop Partial) %>
     <% if lookup_context.exists?("lab_assays/panel", [], true) %>

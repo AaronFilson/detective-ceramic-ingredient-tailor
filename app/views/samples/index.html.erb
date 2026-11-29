@@ -329,7 +329,7 @@
               <details
                 class="rounded-xl border border-[#D6C7B2] bg-[#FAF7F2] overflow-hidden"
                 data-persona-drawer="petrology"
-                <%= "open" if active_persona == "petrology" || @studio_setting.regional_sync_status == "running" %>
+                <%= "open" if active_persona == "petrology" || @studio_setting.regional_synced_at.blank? || @studio_setting.regional_sync_status == "running" %>
               >
                 <summary class="px-4 py-2.5 cursor-pointer select-none flex flex-wrap items-center justify-between gap-2 text-xs hover:bg-[#F3ECE0]/70 transition-colors">
                   <div class="flex items-center gap-2">
