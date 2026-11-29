@@ -81,6 +81,8 @@ RUN bundle exec bootsnap precompile app/ lib/ && \
 # Final production stage (default target for Kamal / CI builds).
 FROM base AS production
 
+LABEL service="dci-tailor"
+
 ENV RAILS_ENV="production" \
     BUNDLE_DEPLOYMENT="1" \
     BUNDLE_PATH="/usr/local/bundle" \
