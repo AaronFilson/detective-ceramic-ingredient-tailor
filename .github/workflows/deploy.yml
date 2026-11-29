@@ -60,6 +60,8 @@ jobs:
           target: production
           platforms: linux/arm64
           push: true
+          labels: |
+            service=dci-tailor
           tags: |
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ (inputs.destination == 'production' && github.ref == 'refs/heads/main') && 'latest' || 'latest-staging' }}
