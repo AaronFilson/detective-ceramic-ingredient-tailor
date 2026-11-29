@@ -38,6 +38,8 @@ ssh:
 
 asset_path: /rails/public/assets
 
+deploy_timeout: 90
+
 logging:
   driver: local
   options:
@@ -77,7 +79,7 @@ aliases:
 <% unless ENV["KAMAL_DESTINATION"] == "staging" %>
 accessories:
   db:
-    image: postgis/postgis:16-3.4
+    image: imresamu/postgis:16-3.4
     host: <%= ENV.fetch("DCI_TAILOR_SERVER_HOST", "glazecalc-ec2") %>
     port: "127.0.0.1:5433:5432"
     cmd: "postgres -c shared_buffers=96MB -c work_mem=4MB -c maintenance_work_mem=32MB -c max_connections=50"
