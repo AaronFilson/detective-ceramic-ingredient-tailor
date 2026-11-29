@@ -330,9 +330,17 @@ module Chemistry
 
       k2o_pct = oxide_pct("K2O")
       rb_ppm = trace_ppm("Rb")
-      if k2o_pct > 0.5 && rb_ppm.positive?
+      rb_for_ratio = if @assay_result.respond_to?(:spatial_heuristic_estimate?) &&
+          @assay_result.spatial_heuristic_estimate? &&
+          @assay_result.oxide_ranges.is_a?(Hash) &&
+          @assay_result.oxide_ranges.dig("K2O", "rb_p50_ppm").to_f.positive?
+        @assay_result.oxide_ranges.dig("K2O", "rb_p50_ppm").to_f
+      else
+        rb_ppm
+      end
+      if k2o_pct > 0.5 && rb_for_ratio.positive?
         k_ppm = (k2o_pct * K2O_TO_K_FACTOR) * 10_000.0
-        @k_rb_ratio = (k_ppm / rb_ppm).round(1)
+        @k_rb_ratio = (k_ppm / rb_for_ratio).round(1)
       end
 
       cs_ppm = trace_ppm("Cs")
