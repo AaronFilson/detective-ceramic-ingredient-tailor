@@ -153,7 +153,7 @@ class SamplesController < ApplicationController
     if @lookup_performed
       @geologic_unit = self.class.lookup_geologic_unit(lat: @lat, lng: @lng)
       @soil_profile = self.class.lookup_soil_profile(lat: @lat, lng: @lng)
-      @nearby_assay_count = ReferenceAssay.within_radius(@lat, @lng, 50_000).count
+      @nearby_assay_count = ReferenceAssay.publicly_visible.within_radius(@lat, @lng, 50_000).count
     else
       @geologic_unit = nil
       @soil_profile = nil
@@ -254,6 +254,7 @@ class SamplesController < ApplicationController
       .ordered_by_distance(@map_lat, @map_lng)
       .limit(8)
     @nearby_xrd_assays = ReferenceAssay
+      .publicly_visible
       .where("xrd_mineralogy <> '{}'::jsonb")
       .within_radius(@map_lat, @map_lng, 250_000)
       .ordered_by_distance(@map_lat, @map_lng)
@@ -262,6 +263,7 @@ class SamplesController < ApplicationController
 
   def build_reference_assays_payload(lat, lng)
     ReferenceAssay
+      .publicly_visible
       .where.not(location: nil)
       .ordered_by_distance(lat, lng)
       .limit(60)

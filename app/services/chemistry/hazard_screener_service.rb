@@ -431,6 +431,7 @@ module Chemistry
       return @nearby_xrd_arg unless @nearby_xrd_arg.nil?
 
       if @assay_result.respond_to?(:reference_assay) &&
+          !@assay_result.reference_assay&.hidden? &&
           @assay_result.reference_assay&.xrd_mineralogy.is_a?(Hash) &&
           @assay_result.reference_assay.xrd_mineralogy.any?
         return @assay_result.reference_assay.xrd_mineralogy
@@ -439,6 +440,7 @@ module Chemistry
       return {} unless defined?(ReferenceAssay) && sample_has_coordinates?
 
       nearest = ReferenceAssay
+        .publicly_visible
         .where("xrd_mineralogy <> '{}'::jsonb")
         .within_radius(@user_sample.latitude, @user_sample.longitude, NEARBY_XRD_RADIUS_METERS)
         .ordered_by_distance(@user_sample.latitude, @user_sample.longitude)

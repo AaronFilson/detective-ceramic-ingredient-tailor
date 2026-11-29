@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_28_000019) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_29_000020) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "postgis"
@@ -140,8 +140,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_000019) do
     t.string "sample_media"
     t.bigint "promoted_by_user_id"
     t.string "coordinate_privacy", default: "exact", null: false
+    t.integer "moderation_status", default: 0, null: false
+    t.integer "flagged_count", default: 0, null: false
+    t.string "flagged_reason"
+    t.datetime "flagged_at"
+    t.bigint "flagged_by_user_id"
+    t.bigint "moderated_by_user_id"
+    t.datetime "moderated_at"
+    t.string "moderation_notes"
     t.index ["external_id"], name: "index_reference_assays_on_external_id"
     t.index ["location"], name: "index_reference_assays_on_location", using: :gist
+    t.index ["moderation_status"], name: "index_reference_assays_on_moderation_status"
     t.index ["promoted_by_user_id"], name: "index_reference_assays_on_promoted_by_user_id"
     t.index ["rock_type"], name: "index_reference_assays_on_rock_type"
     t.index ["sample_media"], name: "index_reference_assays_on_sample_media"
@@ -402,6 +411,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_000019) do
   add_foreign_key "assay_results", "reference_assays"
   add_foreign_key "assay_results", "user_samples"
   add_foreign_key "field_observations", "user_samples"
+  add_foreign_key "reference_assays", "users", column: "flagged_by_user_id", on_delete: :nullify
+  add_foreign_key "reference_assays", "users", column: "moderated_by_user_id", on_delete: :nullify
   add_foreign_key "reference_assays", "users", column: "promoted_by_user_id", on_delete: :nullify
   add_foreign_key "sessions", "users"
   add_foreign_key "solid_queue_batch_executions", "solid_queue_batches", column: "batch_id", on_delete: :cascade

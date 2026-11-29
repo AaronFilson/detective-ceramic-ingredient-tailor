@@ -716,6 +716,7 @@ module Lab
       external_id = "sample-#{@user_sample.id}-pxrf"
 
       ref_assay = ReferenceAssay.find_or_initialize_by(source: ref_source, external_id: external_id)
+      was_hidden = ref_assay.persisted? && ref_assay.hidden?
       ref_assay.assign_attributes(
         rock_type: infer_rock_type(@user_sample),
         coordinate_privacy: @coordinate_privacy,
@@ -733,6 +734,7 @@ module Lab
           "coordinate_privacy" => @coordinate_privacy
         }.compact
       )
+      ref_assay.moderation_status = :hidden if was_hidden
       if @coordinate_privacy == "fuzzed_2km"
         fuzzed_lat, fuzzed_lng = ReferenceAssay.fuzz_coordinates(
           @user_sample.latitude,

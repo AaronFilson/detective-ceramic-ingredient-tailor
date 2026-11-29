@@ -1,0 +1,134 @@
+<% content_for :title, "Atlas Moderation Queue — DCI Tailor Admin" %>
+
+<div class="flex flex-col flex-1 min-h-0 bg-[#F5F0E6]">
+  <header class="shrink-0 bg-[#1F1B18] text-[#FAF7F2] border-b border-stone-800 px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+    <%= link_to root_path, class: "flex items-center gap-2.5 group focus:outline-none" do %>
+      <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#B84A27] text-[#FAF7F2] shadow-inner font-mono text-xs font-bold tracking-tight group-hover:bg-[#C85A32] transition-colors">
+        SiO₂
+      </span>
+      <div class="leading-tight">
+        <div class="flex items-center gap-2">
+          <span class="font-semibold tracking-tight text-sm sm:text-base text-[#FAF7F2]">DCI Tailor</span>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-mono uppercase tracking-wider bg-amber-900 text-amber-100 border border-amber-700">
+            Admin Moderation
+          </span>
+        </div>
+        <div class="text-[11px] text-stone-400">Community Spatial Atlas Review &amp; Quality Queue</div>
+      </div>
+    <% end %>
+
+    <div class="flex items-center gap-2 flex-wrap">
+      <%= link_to "Public Spatial Atlas",
+        atlas_path,
+        class: "px-3 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-200 border border-stone-700 text-xs font-medium transition-colors" %>
+      <%= link_to "← Workbench",
+        root_path,
+        class: "px-3 py-1.5 rounded-lg bg-[#B84A27] hover:bg-[#C85A32] text-[#FAF7F2] text-xs font-semibold transition-colors" %>
+      <%= render "shared/auth_header_controls" %>
+    </div>
+  </header>
+
+  <main class="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-6">
+    <div class="max-w-6xl mx-auto space-y-5">
+      <% if flash[:notice].present? %>
+        <div class="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs font-medium text-emerald-950">
+          <%= flash[:notice] %>
+        </div>
+      <% end %>
+      <% if flash[:alert].present? %>
+        <div class="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-xs font-medium text-red-900" role="alert">
+          <%= flash[:alert] %>
+        </div>
+      <% end %>
+
+      <%# Filter Tabs %>
+      <div class="flex flex-wrap items-center gap-2">
+        <% tabs = [
+          [ "flagged", "Flagged for Review (#{@counts[:flagged]})" ],
+          [ "community", "Community Contributed (#{@counts[:community]})" ],
+          [ "hidden", "Hidden (#{@counts[:hidden]})" ],
+          [ "all", "All Reference Assays (#{@counts[:all]})" ]
+        ] %>
+        <% tabs.each do |key, label| %>
+          <% active = @filter == key %>
+          <%= link_to label,
+            admin_reference_assays_path(filter: key),
+            class: "px-3.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors #{active ? 'bg-stone-900 text-[#FAF7F2] border-stone-900' : 'bg-[#FCFBF8] text-stone-700 border-[#D6C7B2] hover:bg-stone-200/70'}" %>
+        <% end %>
+      </div>
+
+      <% if @assays.any? %>
+        <div class="space-y-3">
+          <% @assays.each do |assay| %>
+            <article class="rounded-2xl bg-[#FCFBF8] border border-[#D6C7B2] p-4 shadow-sm space-y-3">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="space-y-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-mono text-xs text-stone-500">#<%= assay.id %></span>
+                    <h2 class="text-sm font-bold text-stone-900"><%= assay.display_title %></h2>
+                    <span class="px-2 py-0.5 rounded font-mono text-[10px] font-bold bg-stone-200 text-stone-800">
+                      <%= assay.source %>
+                    </span>
+                    <span class="px-2 py-0.5 rounded font-mono text-[10px] font-bold <%= assay.hidden? ? 'bg-red-100 text-red-900' : (assay.flagged? ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900') %>">
+                      <%= assay.moderation_status.upcase %>
+                    </span>
+                    <span class="px-2 py-0.5 rounded font-mono text-[10px] bg-stone-100 text-stone-600 border border-stone-200">
+                      Privacy: <%= assay.coordinate_privacy %>
+                    </span>
+                  </div>
+
+                  <div class="text-xs text-stone-600 flex flex-wrap gap-x-4 gap-y-1">
+                    <% if assay.promoted_by_user.present? %>
+                      <span>Contributor: <strong><%= assay.promoted_by_user.email %></strong></span>
+                    <% end %>
+                    <% if assay.flagged_reason.present? %>
+                      <span class="text-amber-900">Flag (<%= assay.flagged_count %>×): <strong><%= assay.flagged_reason %></strong><% if assay.flagged_by_user %> by <%= assay.flagged_by_user.email %><% end %></span>
+                    <% end %>
+                    <% if assay.moderated_at.present? %>
+                      <span class="text-stone-500">Moderated <%= assay.moderated_at.strftime("%Y-%m-%d %H:%M UTC") %><% if assay.moderated_by_user %> by <%= assay.moderated_by_user.email %><% end %><%= " — #{assay.moderation_notes}" if assay.moderation_notes.present? %></span>
+                    <% end %>
+                  </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                  <%= form_with url: admin_reference_assay_path(assay), method: :patch, local: true, class: "inline-flex items-center gap-1.5" do %>
+                    <%= hidden_field_tag :filter, @filter %>
+                    <%= hidden_field_tag :moderation_action, "approve" %>
+                    <%= text_field_tag :moderation_notes, assay.moderation_notes,
+                      placeholder: "Moderator note (optional)",
+                      aria: { label: "Moderator note for assay #{assay.id}" },
+                      class: "rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-xs text-stone-900 w-44" %>
+                    <%= submit_tag "Approve",
+                      class: "px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold cursor-pointer" %>
+                  <% end %>
+
+                  <% unless assay.hidden? %>
+                    <%= button_to "Hide from Atlas",
+                      admin_reference_assay_path(assay, filter: @filter, moderation_action: "hide"),
+                      method: :patch,
+                      class: "px-3 py-1.5 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-xs font-semibold cursor-pointer" %>
+                  <% end %>
+
+                  <%= button_to "Delete",
+                    admin_reference_assay_path(assay, filter: @filter),
+                    method: :delete,
+                    class: "px-3 py-1.5 rounded-lg bg-red-700 hover:bg-red-800 text-white text-xs font-semibold cursor-pointer" %>
+                </div>
+              </div>
+
+              <div class="font-mono text-xs text-stone-700 bg-[#FAF7F2] rounded-lg border border-[#E8DFD0] px-3 py-2">
+                <% CeramicOxides::KEYS.each do |ox| %>
+                  <span class="inline-block mr-3"><%= ox %>: <strong><%= assay.oxide_value(ox)&.round(2) || 0.0 %>%</strong></span>
+                <% end %>
+              </div>
+            </article>
+          <% end %>
+        </div>
+      <% else %>
+        <div class="rounded-2xl bg-[#FCFBF8] border border-[#D6C7B2] p-8 text-center text-sm text-stone-600">
+          No reference assays in the <strong><%= @filter %></strong> queue right now.
+        </div>
+      <% end %>
+    </div>
+  </main>
+</div>

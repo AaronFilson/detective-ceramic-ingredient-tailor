@@ -300,7 +300,11 @@ module Inference
       end
 
       # Tier 4: Global lithology/category-only query (bounded for large USGS/EarthChem tables)
-      tier4 = match_filtered_in_scope(ReferenceAssay.order(id: :desc).limit(MAX_GLOBAL_ASSAYS), filter_plan, min_count: 1)
+      tier4 = match_filtered_in_scope(
+        ReferenceAssay.publicly_visible.order(id: :desc).limit(MAX_GLOBAL_ASSAYS),
+        filter_plan,
+        min_count: 1
+      )
       if tier4[:assays].any?
         @reasoning_log << "Tier 4 hit (global lithology/category, #{tier4[:label]}): matched #{tier4[:assays].size} reference assay(s)."
         return [ tier4[:assays], :lithology_global, nil ]
@@ -313,6 +317,7 @@ module Inference
 
     def spatial_scope(lat, lng, radius_meters)
       ReferenceAssay
+        .publicly_visible
         .within_radius(lat, lng, radius_meters)
         .with_distance_from(lat, lng)
         .ordered_by_distance(lat, lng)

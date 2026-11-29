@@ -8,6 +8,11 @@ class User < ApplicationRecord
   has_many :sessions, dependent: :destroy
   has_many :api_tokens, dependent: :destroy
   has_many :user_samples, dependent: :destroy
+  has_many :promoted_reference_assays,
+    class_name: "ReferenceAssay",
+    foreign_key: :promoted_by_user_id,
+    inverse_of: :promoted_by_user,
+    dependent: :nullify
   has_one :studio_setting, dependent: :destroy
 
   normalizes :email, with: ->(e) { e.to_s.strip.downcase }
