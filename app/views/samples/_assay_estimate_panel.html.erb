@@ -1,11 +1,41 @@
 <div id="assay_estimate_panel" class="space-y-6">
   <% if assay_result.present? && sample.persisted? %>
-    <% oxides = assay_result.oxides || {} %>
-    <% ranges = assay_result.oxide_ranges || {} %>
-    <% umf = assay_result.umf_formula || {} %>
-    <% reasoning_log = Array(assay_result.reasoning_log) %>
-    <% source_badge = source_type_badge(assay_result.source_type) %>
-    <% confidence = confidence_presentation(assay_result.confidence_score) %>
+    <%
+      oxides = assay_result.oxides || {}
+      ranges = assay_result.oxide_ranges || {}
+      umf = assay_result.umf_formula || {}
+      reasoning_log = Array(assay_result.reasoning_log)
+      source_badge = source_type_badge(assay_result.source_type)
+      confidence = confidence_presentation(assay_result.confidence_score)
+      active_persona = local_assigns[:workbench_persona].presence ||
+        (current_studio_setting.has_attribute?(:workbench_persona) ? current_studio_setting.workbench_persona : "studio")
+      petrology_open = active_persona == "petrology"
+
+      preloaded_minerals = if local_assigns.key?(:nearby_mineral_occurrences) && !local_assigns[:nearby_mineral_occurrences].nil?
+        Array(local_assigns[:nearby_mineral_occurrences]).select do |occ|
+          !occ.has_attribute?(:distance_meters) || occ.read_attribute(:distance_meters).to_f <= Chemistry::HazardScreenerService::NEARBY_MINERAL_RADIUS_METERS
+        end
+      end
+
+      weathering_summary = Chemistry::WeatheringIndicesService.call(oxides)
+      carb_constraints = sample.respond_to?(:carbonate_constraints) ? sample.carbonate_constraints(oxides) : { carbonate_free: false }
+      normative_summary = Chemistry::NormativeMineralogyService.call(
+        oxides,
+        material_category: sample.material_category,
+        **carb_constraints
+      )
+      melt_ox_summary = Chemistry::MeltPhysicsService.call(
+        oxides,
+        minor_oxides: assay_result.minor_oxides,
+        atmosphere: "oxidation"
+      )
+      synthetic_twin = Chemistry::SyntheticTwinService.call(
+        oxides,
+        sample_title: sample.title
+      )
+      eutectic_guide = defined?(Chemistry::EutecticGuideService) ? Chemistry::EutecticGuideService.call(oxides, minor_oxides: assay_result.minor_oxides, material_category: sample.material_category) : nil
+      levigation_sim = defined?(Chemistry::LevigationSimulatorService) ? Chemistry::LevigationSimulatorService.call(oxides, material_category: sample.material_category, normative: normative_summary) : nil
+    %>
 
     <%# Top Summary Strip: Source Pill + Confidence Meter %>
     <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#E8DFD0]">
@@ -44,7 +74,8 @@
     <% if lookup_context.exists?("lab_assays/hazard_alerts", [], true) %>
       <%= render "lab_assays/hazard_alerts",
         sample: sample,
-        assay_result: assay_result %>
+        assay_result: assay_result,
+        nearby_minerals: preloaded_minerals %>
     <% end %>
 
     <%# UMF Stoichiometry Readout + Hero SiO2 : Al2O3 Ratio Card %>
@@ -153,13 +184,8 @@
       heuristic_assay: sample.latest_heuristic_assay_result,
       verified_lab_assay: sample.latest_verified_lab_assay %>
 
-    <%# Petrological Weathering (A-CN-K / CIA), IUGS TAS, Winkler Texture & Normative Mineralogy %>
-    <%= render "samples/petrology_diagnostics_panel",
-      sample: sample,
-      assay_result: assay_result %>
-
-    <%# Oxide Breakdown Table %>
-    <div class="space-y-2">
+    <%# Oxide Breakdown Table (Primary Chemistry — Ordered Above Petrology Diagnostics) %>
+    <div class="space-y-2" data-oxide-breakdown-section>
       <div class="flex items-center justify-between">
         <h3 class="text-xs font-bold uppercase tracking-wider text-stone-600">
           Oxide Weight % Breakdown &amp; Uncertainty Ranges
@@ -275,6 +301,218 @@
       <% end %>
     </div>
 
+    <%# Export & Interop Actions (Glazecalc + Glaze-Vault + Bench Sheet + Scientific Exports) %>
+    <div
+      class="rounded-xl border border-[#D6C7B2] bg-[#FAF7F2] p-4 space-y-3"
+      data-controller="clipboard"
+      data-export-actions-card
+    >
+      <div class="flex items-center justify-between flex-wrap gap-2">
+        <div>
+          <h3 class="text-xs font-bold uppercase tracking-wider text-stone-700">
+            Studio Export &amp; Interoperability
+          </h3>
+          <p class="text-[11px] text-stone-500">
+            Ready for Glazecalc UMF calculators, Glaze-Vault archival backup, and MCP/API consumers.
+          </p>
+        </div>
+        <span
+          data-clipboard-target="feedback"
+          class="text-xs font-semibold text-emerald-800 hidden"
+          role="status"
+          aria-live="polite"
+        ></span>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          data-action="click->clipboard#copyFromUrl"
+          data-clipboard-url-param="<%= export_glazecalc_path(sample) %>"
+          data-clipboard-default-label-param="Copy JSON for Glazecalc"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1E4E79] hover:bg-[#163B5C] text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer"
+        >
+          <span>Copy JSON for Glazecalc</span>
+        </button>
+
+        <%= link_to "Download Glazecalc JSON",
+          export_glazecalc_path(sample, download: true),
+          data: { turbo: false },
+          class: "inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-stone-100 text-stone-800 border border-[#D6C7B2] text-xs font-semibold transition-colors" %>
+
+        <%= link_to "Download Glazecalc Import File",
+          "#{export_glazecalc_path(sample, download: true)}&envelope=export",
+          data: { turbo: false },
+          class: "inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-stone-100 text-stone-800 border border-[#D6C7B2] text-xs font-semibold transition-colors" %>
+
+        <%= link_to "Download Glaze-Vault Archive",
+          export_glaze_vault_path(sample, download: true),
+          data: { turbo: false },
+          class: "inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-stone-100 text-stone-800 border border-[#D6C7B2] text-xs font-semibold transition-colors" %>
+
+        <%= link_to "Print Kiln Bench Sheet",
+          print_sample_sheet_path(sample),
+          target: "_blank",
+          rel: "noopener",
+          data: { turbo: false },
+          class: "inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-stone-100 text-stone-900 border border-[#D6C7B2] text-xs font-semibold transition-colors" %>
+      </div>
+
+      <%# Scientific & GIS Research Exports (RFC 7946 GeoJSON, BibTeX, Tidy CSV, Methodology) %>
+      <div class="pt-2.5 border-t border-[#E8DFD0] space-y-2" data-scientific-exports>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-[10px] uppercase tracking-wider font-bold text-stone-500">
+            Scientific &amp; GIS Research Exports
+          </span>
+          <%= link_to "Methodology & CRM Validation →",
+            methodology_path,
+            class: "font-mono text-[11px] font-semibold text-[#1E4E79] hover:underline" %>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <%= link_to "Download GeoJSON (RFC 7946)",
+            export_geojson_path(sample, download: true),
+            data: { turbo: false },
+            class: "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-stone-100 text-stone-800 border border-[#D6C7B2] text-[11px] font-semibold transition-colors" %>
+
+          <%= link_to "Download BibTeX (.bib)",
+            export_citations_path(sample, download: true),
+            data: { turbo: false },
+            class: "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-stone-100 text-stone-800 border border-[#D6C7B2] text-[11px] font-semibold transition-colors" %>
+
+          <%= link_to "Download Geochemistry CSV",
+            export_scientific_csv_path(sample, download: true),
+            data: { turbo: false },
+            class: "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-stone-100 text-stone-800 border border-[#D6C7B2] text-[11px] font-semibold transition-colors" %>
+        </div>
+      </div>
+
+      <%# Read-only Copyable API URL Badge %>
+      <div class="pt-2 border-t border-[#E8DFD0] flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-[10px] uppercase tracking-wider font-bold text-stone-500 shrink-0">
+            API Endpoint
+          </span>
+          <code class="px-2.5 py-1 rounded-lg bg-white border border-stone-200 font-mono text-[11px] text-[#1E4E79] truncate select-all">
+            <%= api_material_path(sample) %>
+          </code>
+        </div>
+        <button
+          type="button"
+          data-action="click->clipboard#copyText"
+          data-clipboard-text-param="<%= api_material_path(sample) %>"
+          data-clipboard-full-url-param="true"
+          data-clipboard-default-label-param="Copy API URL"
+          class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-stone-200/80 hover:bg-stone-300 text-stone-800 transition-colors cursor-pointer"
+        >
+          Copy API URL
+        </button>
+      </div>
+
+      <%# Direct Glazecalc Push Form (Interop Partial) %>
+      <% if lookup_context.exists?("glazecalc_pushes/form", [], true) %>
+        <div class="pt-3 border-t border-[#E8DFD0]">
+          <%= render "glazecalc_pushes/form", sample: sample %>
+        </div>
+      <% end %>
+    </div>
+
+    <%# Lab-Reproducible NNLS Synthetic Studio Twin Control Batch (Promoted to Studio Tier) %>
+    <% if synthetic_twin.present? && synthetic_twin.ingredients.any? %>
+      <div class="rounded-xl bg-white border border-[#D6C7B2] p-4 space-y-2.5 shadow-2xs" data-synthetic-twin data-controller="clipboard">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h4 class="text-xs font-bold uppercase tracking-wider text-stone-800">
+              Lab-Reproducible Synthetic Studio Twin (NNLS Control Batch)
+            </h4>
+            <p class="text-[11px] text-stone-600 font-mono">
+              <%= synthetic_twin.quality_label %> · 10-Oxide Fired RMSD <%= format("%.2f", synthetic_twin.rmsd_wt_pct) %> wt% · Substitute <strong><%= format("%.1f g", synthetic_twin.equivalent_batch_mass_per_100g) %></strong> per 100 g raw sample
+            </p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span data-clipboard-target="feedback" class="text-[11px] font-semibold text-emerald-800 hidden" role="status" aria-live="polite"></span>
+            <button
+              type="button"
+              data-action="click->clipboard#copyText"
+              data-clipboard-text-param="<%= synthetic_twin.glazecalc_bundle_json %>"
+              data-clipboard-default-label-param="Copy Twin JSON"
+              class="px-3 py-1.5 rounded-lg bg-stone-900 hover:bg-stone-800 text-white text-[11px] font-semibold cursor-pointer"
+            >
+              Copy Twin JSON
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-1.5">
+          <% synthetic_twin.ingredients.each do |ing| %>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#FAF7F2] border border-[#D6C7B2] text-xs">
+              <span class="font-medium text-stone-800"><%= ing[:title] %></span>
+              <span class="font-mono font-bold text-[#963B1D] tabular-nums"><%= format("%.1f%%", ing[:percentage]) %></span>
+            </span>
+          <% end %>
+        </div>
+
+        <% if synthetic_twin.caveat_note.present? %>
+          <p class="text-[11px] text-amber-900 font-mono"><%= synthetic_twin.caveat_note %></p>
+        <% end %>
+      </div>
+    <% end %>
+
+    <%# Eutectic Phase Guide & Stokes' Law Levigation / Beneficiation Simulator (Track 7C) %>
+    <% if eutectic_guide.present? || levigation_sim.present? %>
+      <%= render "samples/eutectic_and_levigation_panel",
+        sample: sample,
+        eutectic_guide: eutectic_guide,
+        levigation_sim: levigation_sim,
+        petrology_open: petrology_open %>
+    <% end %>
+
+    <%# Petrological Weathering (A-CN-K / CIA), IUGS TAS, Normative Mineralogy & VFT Rheology %>
+    <details
+      class="rounded-xl border border-[#D6C7B2] bg-[#FAF7F2] overflow-hidden"
+      data-persona-drawer="petrology"
+      data-petrology-accordion
+      <%= "open" if petrology_open %>
+    >
+      <summary class="px-4 py-3 cursor-pointer select-none flex flex-wrap items-center justify-between gap-2 hover:bg-[#F3ECE0]/70 transition-colors">
+        <div class="space-y-0.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-stone-800">
+              Petrology, Normative Mineralogy &amp; VFT Melt Rheology
+            </span>
+            <% if weathering_summary&.cia.present? %>
+              <span class="px-2 py-0.5 rounded font-mono text-[10px] font-semibold bg-[#1E4E79]/10 text-[#1E4E79] border border-[#1E4E79]/25">
+                CIA <%= format("%.1f", weathering_summary.cia) %>
+              </span>
+            <% end %>
+            <% if normative_summary.present? %>
+              <span class="px-2 py-0.5 rounded font-mono text-[10px] font-semibold bg-white text-stone-700 border border-[#D6C7B2]">
+                Free Qtz <%= format("%.1f%%", normative_summary.free_quartz_pct) %>
+              </span>
+            <% end %>
+            <% if melt_ox_summary&.grd_applicable && melt_ox_summary.cone_viscosities["10"].present? %>
+              <span class="px-2 py-0.5 rounded font-mono text-[10px] font-semibold bg-amber-50 text-amber-950 border border-amber-200">
+                log₁₀ η(Δ10) <%= format("%.2f", melt_ox_summary.cone_viscosities["10"]) %> Pa·s
+              </span>
+            <% end %>
+          </div>
+          <p class="text-[11px] text-stone-500">
+            Nesbitt–Young A–CN–K, IUGS Le Bas TAS, NNLS mineral norms &amp; Giordano (2008) non-Arrhenian viscosity curve
+          </p>
+        </div>
+        <span class="font-mono text-[10px] font-semibold text-[#1E4E79]">
+          Charts &amp; Norms &#9662;
+        </span>
+      </summary>
+      <div class="p-3 border-t border-[#E8DFD0] bg-white">
+        <%= render "samples/petrology_diagnostics_panel",
+          sample: sample,
+          assay_result: assay_result,
+          weathering: weathering_summary,
+          normative: normative_summary,
+          melt_ox: melt_ox_summary %>
+      </div>
+    </details>
+
     <%# Contributing Reference Assays Provenance Drilldown %>
     <% matched_assays = assay_result.matched_reference_assays(limit: 12) %>
     <% if matched_assays.any? %>
@@ -282,7 +520,12 @@
       <% total_matched = prov["sample_count"].to_i.positive? ? prov["sample_count"].to_i : assay_result.matched_assay_ids.size %>
       <% n_eff = prov["kish_n_eff"] %>
       <% unique_cells = prov["unique_spatial_cells"] %>
-      <details class="rounded-xl border border-[#D6C7B2] bg-[#FAF7F2] overflow-hidden" data-contributing-assays-drawer>
+      <details
+        class="rounded-xl border border-[#D6C7B2] bg-[#FAF7F2] overflow-hidden"
+        data-contributing-assays-drawer
+        data-persona-drawer="petrology"
+        <%= "open" if petrology_open %>
+      >
         <summary class="px-4 py-3 cursor-pointer select-none flex flex-wrap items-center justify-between gap-2 hover:bg-stone-100/70 transition-colors">
           <div class="flex flex-wrap items-center gap-2">
             <span class="text-xs font-bold uppercase tracking-wider text-stone-700">
@@ -406,120 +649,6 @@
         heuristic_assay: sample.latest_heuristic_assay_result,
         verified_lab_assay: sample.latest_verified_lab_assay %>
     <% end %>
-
-    <%# Export & Interop Actions (Glazecalc + Glaze-Vault + API) %>
-    <div
-      class="rounded-xl border border-[#D6C7B2] bg-[#FAF7F2] p-4 space-y-3"
-      data-controller="clipboard"
-    >
-      <div class="flex items-center justify-between flex-wrap gap-2">
-        <div>
-          <h3 class="text-xs font-bold uppercase tracking-wider text-stone-700">
-            Studio Export &amp; Interoperability
-          </h3>
-          <p class="text-[11px] text-stone-500">
-            Ready for Glazecalc UMF calculators, Glaze-Vault archival backup, and MCP/API consumers.
-          </p>
-        </div>
-        <span
-          data-clipboard-target="feedback"
-          class="text-xs font-semibold text-emerald-800 hidden"
-          role="status"
-          aria-live="polite"
-        ></span>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          data-action="click->clipboard#copyFromUrl"
-          data-clipboard-url-param="<%= export_glazecalc_path(sample) %>"
-          data-clipboard-default-label-param="Copy JSON for Glazecalc"
-          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1E4E79] hover:bg-[#163B5C] text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer"
-        >
-          <span>Copy JSON for Glazecalc</span>
-        </button>
-
-        <%= link_to "Download Glazecalc JSON",
-          export_glazecalc_path(sample, download: true),
-          data: { turbo: false },
-          class: "inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-stone-100 text-stone-800 border border-[#D6C7B2] text-xs font-semibold transition-colors" %>
-
-        <%= link_to "Download Glazecalc Import File",
-          "#{export_glazecalc_path(sample, download: true)}&envelope=export",
-          data: { turbo: false },
-          class: "inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-stone-100 text-stone-800 border border-[#D6C7B2] text-xs font-semibold transition-colors" %>
-
-        <%= link_to "Download Glaze-Vault Archive",
-          export_glaze_vault_path(sample, download: true),
-          data: { turbo: false },
-          class: "inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-stone-100 text-stone-800 border border-[#D6C7B2] text-xs font-semibold transition-colors" %>
-
-        <%= link_to "Print Kiln Bench Sheet",
-          print_sample_sheet_path(sample),
-          target: "_blank",
-          rel: "noopener",
-          data: { turbo: false },
-          class: "inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-stone-100 text-stone-900 border border-[#D6C7B2] text-xs font-semibold transition-colors" %>
-      </div>
-
-      <%# Scientific & GIS Research Exports (RFC 7946 GeoJSON, BibTeX, Tidy CSV, Methodology) %>
-      <div class="pt-2.5 border-t border-[#E8DFD0] space-y-2" data-scientific-exports>
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <span class="text-[10px] uppercase tracking-wider font-bold text-stone-500">
-            Scientific &amp; GIS Research Exports
-          </span>
-          <%= link_to "Methodology & CRM Validation →",
-            methodology_path,
-            class: "font-mono text-[11px] font-semibold text-[#1E4E79] hover:underline" %>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <%= link_to "Download GeoJSON (RFC 7946)",
-            export_geojson_path(sample, download: true),
-            data: { turbo: false },
-            class: "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-stone-100 text-stone-800 border border-[#D6C7B2] text-[11px] font-semibold transition-colors" %>
-
-          <%= link_to "Download BibTeX (.bib)",
-            export_citations_path(sample, download: true),
-            data: { turbo: false },
-            class: "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-stone-100 text-stone-800 border border-[#D6C7B2] text-[11px] font-semibold transition-colors" %>
-
-          <%= link_to "Download Geochemistry CSV",
-            export_scientific_csv_path(sample, download: true),
-            data: { turbo: false },
-            class: "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-stone-100 text-stone-800 border border-[#D6C7B2] text-[11px] font-semibold transition-colors" %>
-        </div>
-      </div>
-
-      <%# Read-only Copyable API URL Badge %>
-      <div class="pt-2 border-t border-[#E8DFD0] flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2 min-w-0">
-          <span class="text-[10px] uppercase tracking-wider font-bold text-stone-500 shrink-0">
-            API Endpoint
-          </span>
-          <code class="px-2.5 py-1 rounded-lg bg-white border border-stone-200 font-mono text-[11px] text-[#1E4E79] truncate select-all">
-            <%= api_material_path(sample) %>
-          </code>
-        </div>
-        <button
-          type="button"
-          data-action="click->clipboard#copyText"
-          data-clipboard-text-param="<%= api_material_path(sample) %>"
-          data-clipboard-full-url-param="true"
-          data-clipboard-default-label-param="Copy API URL"
-          class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-stone-200/80 hover:bg-stone-300 text-stone-800 transition-colors cursor-pointer"
-        >
-          Copy API URL
-        </button>
-      </div>
-
-      <%# Direct Glazecalc Push Form (Interop Partial) %>
-      <% if lookup_context.exists?("glazecalc_pushes/form", [], true) %>
-        <div class="pt-3 border-t border-[#E8DFD0]">
-          <%= render "glazecalc_pushes/form", sample: sample %>
-        </div>
-      <% end %>
-    </div>
   <% else %>
     <div class="rounded-xl border border-dashed border-[#D6C7B2] bg-[#FAF7F2] p-6 text-center space-y-2">
       <div class="font-mono text-xs uppercase tracking-widest text-stone-400">Awaiting Sample</div>

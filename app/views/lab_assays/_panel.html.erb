@@ -113,7 +113,7 @@
       </div>
     <% end %>
 
-    <details class="rounded-xl border border-[#D6C7B2] bg-[#FCFBF8] overflow-hidden" <%= "open" if lab_errors.any? || current_studio_setting.has_pxrf_workflow? %>>
+    <details class="rounded-xl border border-[#D6C7B2] bg-[#FCFBF8] overflow-hidden" <%= "open" if lab_errors.any? || (current_studio_setting.has_pxrf_workflow? && verified_lab_assay.blank?) %>>
       <summary class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-[#FAF7F2] hover:bg-[#F3ECE0]/70 cursor-pointer select-none transition-colors">
         <div>
           <div class="text-xs font-bold uppercase tracking-wider text-stone-800">

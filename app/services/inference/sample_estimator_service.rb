@@ -64,7 +64,11 @@ module Inference
       final_trace_elements = extract_baseline_numeric_hash(baseline, :trace_elements_ppm)
 
       if observation
-        modified = Inference::ObservationModifierService.call(baseline.oxide_ranges, observation)
+        modified = Inference::ObservationModifierService.call(
+          baseline.oxide_ranges,
+          observation,
+          material_category: @user_sample.material_category
+        )
         final_oxides = modified.oxides
         final_ranges = modified.oxide_ranges
         final_umf = compute_umf(final_oxides, final_minor_oxides, fallback_umf: modified.umf_formula)

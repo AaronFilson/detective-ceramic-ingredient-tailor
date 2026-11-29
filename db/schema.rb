@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_29_000022) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_29_000023) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "postgis"
@@ -94,6 +94,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_000022) do
     t.decimal "drying_shrinkage_percent", precision: 5, scale: 2
     t.decimal "firing_shrinkage_percent", precision: 5, scale: 2
     t.decimal "boiling_water_absorption_percent", precision: 5, scale: 2
+    t.string "hcl_powder_fizz"
+    t.decimal "mohs_hardness", precision: 3, scale: 1
+    t.string "streak_color"
+    t.string "cleavage_habit"
+    t.decimal "specific_gravity", precision: 4, scale: 2
+    t.string "magnet_response"
+    t.string "uv_fluorescence"
+    t.string "rock_texture"
+    t.integer "target_mesh_size"
     t.index ["user_sample_id"], name: "index_field_observations_on_user_sample_id"
   end
 
@@ -382,6 +391,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_000022) do
     t.datetime "regional_synced_at"
     t.string "regional_sync_summary"
     t.string "guest_token"
+    t.string "workbench_persona", default: "studio", null: false
     t.index ["guest_token"], name: "index_studio_settings_on_guest_token", unique: true
     t.index ["user_id"], name: "index_studio_settings_on_user_id", unique: true
   end

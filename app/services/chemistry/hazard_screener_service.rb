@@ -89,6 +89,7 @@ module Chemistry
       screen_hard_rock_processing!
       screen_pxrf_and_pegmatite_pathfinders!
       screen_edxrf_spectral_overlaps!
+      screen_hand_specimen_mineralogy!
       screen_xrd_mineralogy!
 
       sorted_alerts = @alerts.each_with_index.sort_by do |alert, idx|
@@ -445,6 +446,153 @@ module Chemistry
         detail: "Co-occurring analytes share overlapping X-ray emission energies: #{overlaps.join('; ')}.",
         recommendation: "Confirm critical trace concentrations (especially As/Pb or U/Rb) using secondary Kβ/Lβ lines or laboratory ICP-MS."
       )
+    end
+
+    def screen_hand_specimen_mineralogy!
+      obs = @user_sample.respond_to?(:latest_field_observation) ? @user_sample.latest_field_observation : nil
+      return if obs.nil?
+
+      sg = obs.respond_to?(:specific_gravity) ? obs.specific_gravity&.to_f : nil
+      mohs = obs.respond_to?(:mohs_hardness) ? obs.mohs_hardness&.to_f : nil
+      streak = obs.respond_to?(:streak_color) ? obs.streak_color.to_s : ""
+      cleavage = obs.respond_to?(:cleavage_habit) ? obs.cleavage_habit.to_s : ""
+      uv = obs.respond_to?(:uv_fluorescence) ? obs.uv_fluorescence.to_s : ""
+      hcl = obs.respond_to?(:hcl_powder_fizz) ? obs.hcl_powder_fizz.to_s : ""
+      texture = obs.respond_to?(:rock_texture) ? obs.rock_texture.to_s : ""
+      mesh = obs.respond_to?(:target_mesh_size) ? obs.target_mesh_size&.to_i : nil
+      magnet = obs.respond_to?(:magnet_response) ? obs.magnet_response.to_s : ""
+
+      if sg && sg >= 4.05 && streak != "cherry_red" && streak != "yellow_ochre" && streak != "jet_black"
+        @food_safe_caution = true
+        witherite_note = (hcl == "cold_intact" || obs.vinegar_fizz.to_s == "vigorous") ? " Acid effervescence at SG >= 4.1 strongly indicates soluble toxic witherite (BaCO3, SG 4.30) or cerussite (PbCO3, SG 6.55)!" : ""
+        add_alert(
+          severity: :danger,
+          category: :health,
+          code: "heavy_spar_specific_gravity",
+          title: "Heavy-Spar Specific Gravity Alert (SG #{format('%.2f', sg)})",
+          detail: "Measured Archimedes specific gravity SG #{format('%.2f', sg)} (>= 4.05 g/cm³) far exceeds feldspar/calcite/dolomite (2.56–2.85), flagging barium, lead, zinc, or tin heavy minerals (barite 4.48, witherite 4.30, cerussite 6.55).#{witherite_note}",
+          recommendation: "Do not crush or use in functional ware without XRF/ICP verification; reject witherite/barite/lead-spar cobbles."
+        )
+      end
+
+      if streak == "scarlet_orange_toxic" && (mohs.nil? || mohs <= 3.5)
+        @food_safe_caution = true
+        add_alert(
+          severity: :danger,
+          category: :health,
+          code: "toxic_sulfide_chromate_streak",
+          title: "Soft Scarlet / Orange Streak — Acute Hg / As / Pb-Cr Mineral Reject",
+          detail: "Soft specimen#{mohs ? " (Mohs #{format('%.1f', mohs)})" : ''} with bright scarlet or orange-yellow streak matches cinnabar (HgS), realgar/orpiment (As4S4), or crocoite (PbCrO4) — NOT hard hematite (Mohs 5.5–6.5).",
+          recommendation: "STOP: Never grind, heat, or fire this specimen; mercury and arsenic sulfides volatilize into lethal kiln vapors."
+        )
+      end
+
+      if uv == "chartreuse_uranyl"
+        @food_safe_caution = true
+        add_alert(
+          severity: :danger,
+          category: :health,
+          code: "uv_uranyl_norm",
+          title: "Neon Chartreuse UV Fluorescence — Uranyl (NORM) Reject",
+          detail: "Vivid yellow-green UV fluorescence is diagnostic of secondary hexavalent uranyl (UO2²⁺) minerals (autunite, torbernite, uranyl-hyalite coatings) even when bulk U is below handheld pXRF limits.",
+          recommendation: "Exclude from studio storage, grinding, and ceramic ware."
+        )
+      end
+
+      if cleavage == "fibrous_asbestiform"
+        add_alert(
+          severity: :danger,
+          category: :health,
+          code: "hand_specimen_asbestiform",
+          title: "Fibrous / Acicular Amphibole or Chrysotile Habit Logged",
+          detail: "Hand-lens inspection logged fibrous/splintery acicular habit (e.g., 56°/124° tremolite–actinolite or chrysotile).",
+          recommendation: "Do not crush, sieve, or dry-brush; seal wet and reject from studio comminution."
+        )
+      end
+
+      if cleavage == "octahedral_fluorite" || uv == "blue_violet_fluorite"
+        add_alert(
+          severity: :danger,
+          category: :kiln,
+          code: "hand_specimen_fluorite_hf",
+          title: "Fluorite (CaF2) Identified — Corrosive HF Kiln Gas Hazard",
+          detail: "Logged octahedral 4-way cleavage and/or blue-violet LW UV fluorescence confirms fluorite (CaF2), which evolves hydrofluoric acid (HF) and SiF4 gas above 900 °C.",
+          recommendation: "Hand-cob out purple/green/cubic fluorite crystals before crushing pegmatite or skarn gangue."
+        )
+      end
+
+      if streak == "greenish_black_sulfide" || hcl == "sulfide_h2s" || magnet == "pyrrhotite_bronze"
+        add_alert(
+          severity: :warning,
+          category: :kiln,
+          code: "hand_specimen_sulfide",
+          title: "Sulfide Mineral Detected (Pyrite / Pyrrhotite / Sphalerite)",
+          detail: "Greenish-black bisque streak, H2S acid odor, or magnetic bronze pyrrhotite indicates iron/metal sulfides that cause SO2 fumes, CaSO4 anhydrite bloat, and 1088 °C fayalite slag craters.",
+          recommendation: "Cull brassy/metallic sulfide grains or oxidation-roast raw powder at 800 °C before glaze formulation."
+        )
+      end
+
+      if mohs && mohs >= 7.5
+        add_alert(
+          severity: :warning,
+          category: :processing,
+          code: "extreme_hardness_mill_abrasion",
+          title: "Extreme Mineral Hardness (Mohs #{format('%.1f', mohs)} ≥ 7.5) — Do Not Ball-Mill in Porcelain",
+          detail: "Minerals at Mohs ≥ 7.5 (zircon 7.5, beryl 7.5–8, topaz 8, corundum 9) are harder than standard porcelain jars/media (Mohs ~6.5–7) and may include toxic hexagonal beryl (BeO).",
+          recommendation: "Verify crystal habit to exclude beryl/topaz; use only pre-micronized commercial zircon/alumina rather than studio ball-milling."
+        )
+      elsif mohs && mohs.between?(6.5, 7.4)
+        add_alert(
+          severity: :info,
+          category: :processing,
+          code: "quartz_inversion_quench_tip",
+          title: "Quartz-Grade Hardness (Mohs #{format('%.1f', mohs)}) — 600 °C α→β Water-Quench Protocol",
+          detail: "Hard quartzose/pegmatitic cobbles resist raw jaw-crushing; heating to ~600 °C (above the 573 °C α→β quartz displacive volume jump) and plunging into cold water micro-shatters cobbles into friable sugar-sand.",
+          recommendation: "Bisque-calcine cobbles to 600 °C, quench into a steel bucket of cold water, then wet ball-mill to -200 mesh."
+        )
+      end
+
+      if cleavage == "splintery_spodumene" || uv == "cherry_red_lithium" || (sg && sg.between?(3.13, 3.23) && mohs && mohs >= 6.0)
+        add_alert(
+          severity: :info,
+          category: :processing,
+          code: "alpha_beta_spodumene_calcine",
+          title: "Spodumene α→β +30% Volume Expansion & Unmeasured Li2O Advisory",
+          detail: "Natural α-spodumene (SG 3.18) undergoes an irreversible reconstructive inversion to β-spodumene (SG 2.40) at ~950 °C (~30% crystal expansion), causing severe glaze crawling if used raw.",
+          recommendation: "Pre-calcine wild spodumene to 1050 °C before milling (or substitute petalite, SG 2.40), and account for ~6–8 wt% Li2O invisible to handheld pXRF."
+        )
+      end
+
+      if cleavage == "basal_sheet_mica" || texture == "foliated_micaceous"
+        add_alert(
+          severity: :info,
+          category: :processing,
+          code: "sheet_mica_memory",
+          title: "Elastic Sheet-Mica Mineralogical Memory (Milling vs. Flameware)",
+          detail: "Platy muscovite/biotite sheets flex elastically and bounce under ball-mill media rather than fracturing fine.",
+          recommendation: "Retain coarse mica platelets in clay bodies for Picuris-style direct-flame thermal-shock cookware, or calcine at 750 °C and sieve out coarse books before glaze milling."
+        )
+      end
+
+      if %w[phaneritic_coarse pegmatitic_giant].include?(texture) && mesh && mesh <= 100
+        add_alert(
+          severity: :warning,
+          category: :processing,
+          code: "coarse_quartz_dissolution_lag",
+          title: "Coarse Rock Mesh (-#{mesh}#) — Quartz Dissolution Lag & Crazing Risk",
+          detail: "In coarse phaneritic/pegmatitic rock ground only to -#{mesh} mesh, quartz grains dissolve slowly (t ∝ r²/D), leaving undissolved silica relics that starve the liquid melt of SiO2 (raising effective glass COE) and trigger 573 °C micro-dunting.",
+          recommendation: "Wet ball-mill phaneritic granite/pegmatite to -200 or -325 mesh for equilibrium glaze melting, or fire with a prolonged peak soak."
+        )
+      elsif texture == "vitric_glassy"
+        add_alert(
+          severity: :info,
+          category: :mineralogy,
+          code: "vitric_glass_early_melt",
+          title: "Amorphous Vitric Glass (ΔH_fusion = 0) — Early Viscoelastic Softening",
+          detail: "Natural volcanic glass (obsidian, pumice, perlite, vitric tephra) bypasses crystal lattice melting enthalpy and softens above Tg (~650–750 °C), maturing 100–150 °C earlier than crystalline granite of identical bulk UMF.",
+          recommendation: "Expect active mid-fire Cone 6–8 melting; watch for early glaze sealing over high-LOI clay bodies."
+        )
+      end
     end
 
     def screen_xrd_mineralogy!

@@ -59,7 +59,7 @@
               Line &amp; Triaxial Blends
             </span>
             <span class="font-mono text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-violet-100 text-violet-900 border border-violet-300">
-              18 Studio Stock Modifiers
+              <%= Chemistry::StockMaterialsCatalog.all.size %> Studio Stock Modifiers
             </span>
           </div>
           <h1 class="text-lg sm:text-xl font-bold text-stone-900 tracking-tight">
@@ -160,7 +160,7 @@
               <fieldset class="space-y-2.5 pt-3 border-t border-[#E8DFD0]">
                 <legend class="text-[11px] font-semibold uppercase tracking-wider text-stone-700 flex items-center justify-between w-full">
                   <span>1B. Studio Stock Modifiers</span>
-                  <span class="font-mono text-[10px] font-normal text-stone-500">18 staples</span>
+                  <span class="font-mono text-[10px] font-normal text-stone-500"><%= Chemistry::StockMaterialsCatalog.all.size %> staples</span>
                 </legend>
                 <p class="text-[11px] text-stone-500 leading-snug">
                   Mix 1 wild clay + 1–2 studio staples (e.g. Whiting + Ferro Frit 3134) for instant Cone 6/10 glaze reformulation.
@@ -214,14 +214,19 @@
                 </p>
               </fieldset>
 
-              <%# Target Cone Selector %>
+              <%# Target Cone Selector (Cone 04 / 6 / 10 / 12) %>
               <fieldset class="space-y-2 pt-2 border-t border-[#E8DFD0]">
                 <legend class="text-[11px] font-semibold uppercase tracking-wider text-stone-600">
                   2. Target Firing Cone
                 </legend>
                 <div class="grid grid-cols-2 gap-2">
-                  <% [ [ "6", "Cone 6", "Mid-Fire · 1222 °C" ], [ "10", "Cone 10", "High-Fire · 1305 °C" ] ].each do |cone_val, title, subtitle| %>
-                    <label class="relative flex flex-col rounded-xl border border-[#D6C7B2] bg-[#FAF7F2] px-3 py-2.5 cursor-pointer hover:border-[#1E4E79] has-[:checked]:border-[#1E4E79] has-[:checked]:bg-[#1E4E79]/10 transition-colors">
+                  <% [
+                    [ "04", "Cone 04", "Earthenware · 1060 °C" ],
+                    [ "6", "Cone 6", "Mid-Fire · 1222 °C" ],
+                    [ "10", "Cone 10", "High-Fire · 1305 °C" ],
+                    [ "12", "Cone 12", "Wood / Porcelain · 1326 °C" ]
+                  ].each do |cone_val, title, subtitle| %>
+                    <label class="relative flex flex-col rounded-xl border border-[#D6C7B2] bg-[#FAF7F2] px-3 py-2 cursor-pointer hover:border-[#1E4E79] has-[:checked]:border-[#1E4E79] has-[:checked]:bg-[#1E4E79]/10 transition-colors">
                       <input
                         type="radio"
                         name="target_cone"
@@ -277,6 +282,68 @@
                       <span class="text-[10px] font-mono text-stone-500"><%= subtitle %></span>
                     </label>
                   <% end %>
+                </div>
+              </fieldset>
+
+              <%# Optional +100% Studio Additions: Bentonite Suspender & Wild/Stock Colorant %>
+              <fieldset class="space-y-2.5 pt-2 border-t border-[#E8DFD0]" data-plus-100-additions>
+                <legend class="text-[11px] font-semibold uppercase tracking-wider text-stone-600">
+                  5. Optional +100% Suspender &amp; Colorant Additions
+                </legend>
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                  <div class="sm:col-span-5">
+                    <label for="blend_suspender_pct" class="block text-[10px] font-semibold text-stone-600 mb-1">
+                      + Bentonite Suspender (%)
+                    </label>
+                    <input
+                      type="number"
+                      name="suspender_pct"
+                      id="blend_suspender_pct"
+                      step="0.5"
+                      min="0"
+                      max="6"
+                      value="<%= @suspender_pct.to_f.positive? ? @suspender_pct : '' %>"
+                      placeholder="e.g., 2.0"
+                      class="w-full rounded-xl border border-[#D6C7B2] bg-white px-2.5 py-1.5 font-mono text-xs text-stone-900"
+                    >
+                  </div>
+                  <div class="sm:col-span-7">
+                    <label for="blend_colorant_key" class="block text-[10px] font-semibold text-stone-600 mb-1">
+                      + Colorant / Opacifier
+                    </label>
+                    <%
+                      colorant_options = [
+                        [ "None", "" ],
+                        [ "Red Iron Oxide (Fe₂O₃)", "red_iron_oxide" ],
+                        [ "Rutile (TiO₂ Floating Blue)", "rutile" ],
+                        [ "Zircopax (ZrSiO₄ Opacifier)", "zircopax" ],
+                        [ "Cobalt Carbonate (CoCO₃)", "cobalt_carbonate" ],
+                        [ "Copper Carbonate (CuCO₃)", "copper_carbonate" ],
+                        [ "Manganese Dioxide (MnO₂)", "manganese_dioxide" ],
+                        [ "Bone Ash (P₂O₅ Jun Opalescence)", "bone_ash" ]
+                      ] + @available_samples.map { |s| [ "Wild: #{s.title.truncate(24)}", "sample:#{s.id}" ] }
+                    %>
+                    <%= select_tag :colorant_key,
+                      options_for_select(colorant_options, @colorant_key),
+                      id: "blend_colorant_key",
+                      class: "w-full rounded-xl border border-[#D6C7B2] bg-white px-2.5 py-1.5 text-xs text-stone-900" %>
+                  </div>
+                </div>
+                <div>
+                  <label for="blend_colorant_pct" class="block text-[10px] font-semibold text-stone-600 mb-1">
+                    Colorant / Opacifier Addition (% on top of 100%)
+                  </label>
+                  <input
+                    type="number"
+                    name="colorant_pct"
+                    id="blend_colorant_pct"
+                    step="0.25"
+                    min="0"
+                    max="20"
+                    value="<%= @colorant_pct.to_f.positive? ? @colorant_pct : '' %>"
+                    placeholder="e.g., 1.5 (celadon), 4.0 (rutile blue), 8.0 (tenmoku)"
+                    class="w-full rounded-xl border border-[#D6C7B2] bg-white px-2.5 py-1.5 font-mono text-xs text-stone-900"
+                  >
                 </div>
               </fieldset>
 

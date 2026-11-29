@@ -167,14 +167,15 @@ module Chemistry
         twin_loi_pct: twin_loi,
         equivalent_batch_mass_per_100g: equiv_mass,
         twin_umf: twin_umf,
-        glazecalc_bundle_json: build_glazecalc_json(ingredients, rmsd, equiv_mass)
+        glazecalc_bundle_json: build_glazecalc_json(ingredients, mat_by_key, rmsd, equiv_mass)
       )
     end
 
     private
 
     def basis_materials
-      STOCK_BASIS_KEYS.filter_map { |k| Chemistry::StockMaterialsCatalog.find(k) } + [ AUXILIARY_RUTILE ]
+      STOCK_BASIS_KEYS.filter_map { |k| Chemistry::StockMaterialsCatalog.find(k) } +
+        [ Chemistry::StockMaterialsCatalog.find("rutile") || AUXILIARY_RUTILE ]
     end
 
     # Projected Gauss-Seidel Non-Negative Least Squares (x >= 0)
@@ -240,14 +241,49 @@ module Chemistry
       end
     end
 
-    def build_glazecalc_json(ingredients, rmsd, equiv_mass)
+    def build_glazecalc_json(ingredients, mat_by_key, rmsd, equiv_mass)
+      title = "#{@sample_title} (Synthetic Studio Twin)"
+      notes = "NNLS Synthetic Studio Twin for #{@sample_title} (10-oxide fired RMSD #{format('%.2f', rmsd)} wt%). Use #{format('%.1f', equiv_mass)} g of this dry twin per 100.0 g of raw field sample to match fired oxide mass."
+
+      serialized_materials = ingredients.filter_map do |ing|
+        mat = mat_by_key[ing[:key]]
+        next unless mat
+
+        normalized = Exporters::GlazecalcMaterialSerializer.normalize_oxides(mat.oxides, minor_oxides: mat.minor_oxides)
+        fired_keys = normalized.keys - [ "LOI" ]
+        oxide_analysis = fired_keys.each_with_object({}) do |ox, acc|
+          acc[ox] = normalized[ox] if normalized[ox].positive?
+        end
+        {
+          "name" => mat.title,
+          "percentmole" => "percent",
+          "loi" => normalized["LOI"],
+          "analysis" => oxide_analysis,
+          "oxideAnalysis" => oxide_analysis,
+          "oxides" => normalized
+        }
+      end
+
       payload = {
-        "format" => "glazecalc-recipe-twin",
-        "name" => "#{@sample_title} (Synthetic Studio Twin)",
-        "notes" => "NNLS Synthetic Studio Twin for #{@sample_title} (10-oxide fired RMSD #{format('%.2f', rmsd)} wt%). Use #{format('%.1f', equiv_mass)} g of this dry twin per 100.0 g of raw field sample to match fired oxide mass.",
+        "format" => Exporters::GlazecalcMaterialSerializer::EXPORT_FORMAT,
+        "version" => Exporters::GlazecalcMaterialSerializer::EXPORT_VERSION,
+        "exportedAt" => Time.current.utc.iso8601,
+        "name" => title,
+        "notes" => notes,
         "ingredients" => ingredients.map do |ing|
           { "material" => ing[:title], "amount" => ing[:percentage] }
-        end
+        end,
+        "records" => {
+          "materials" => serialized_materials,
+          "recipes" => [
+            {
+              "title" => title,
+              "materials" => ingredients.map { |ing| { "name" => ing[:title], "amount" => ing[:percentage] } },
+              "notes" => notes,
+              "firing" => "high"
+            }
+          ]
+        }
       }
       JSON.generate(payload)
     end

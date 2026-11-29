@@ -1,17 +1,14 @@
 <%
-  weathering = Chemistry::WeatheringIndicesService.call(assay_result.oxides)
+  weathering = local_assigns[:weathering] || Chemistry::WeatheringIndicesService.call(assay_result.oxides)
   regional_assays = load_petrology_regional_assays(sample)
   acnk_data = acnk_ternary_svg_data(assay_result, sample: sample, weathering: weathering, regional_assays: regional_assays)
   tas_data  = tas_diagram_svg_data(assay_result, sample: sample, weathering: weathering, regional_assays: regional_assays)
-  winkler_data = winkler_texture_ternary_svg_data(sample.soil_profile)
-  latest_obs = sample.respond_to?(:latest_field_observation) ? sample.latest_field_observation : nil
-  soil_hz_caco3 = sample.soil_profile&.clay_rich_horizon&.dig("caco3_pct")
-  confirmed_carbonate_free = latest_obs&.vinegar_fizz == "none" ||
-    (latest_obs&.vinegar_fizz.blank? && !soil_hz_caco3.nil? && soil_hz_caco3.to_f <= 0.0)
-  normative = Chemistry::NormativeMineralogyService.call(
+  winkler_data = sample.soil_pedology_applicable? ? winkler_texture_ternary_svg_data(sample.soil_profile) : nil
+  carb = sample.respond_to?(:carbonate_constraints) ? sample.carbonate_constraints(assay_result.oxides) : { carbonate_free: false }
+  normative = local_assigns[:normative] || Chemistry::NormativeMineralogyService.call(
     assay_result.oxides,
     material_category: sample.material_category,
-    carbonate_free: confirmed_carbonate_free
+    **carb
   )
   fe2o3_wt = assay_result.oxides["Fe2O3"].to_f
   is_sedimentary_tas_projection = !sample.crushed_rock? || assay_result.oxides["LOI"].to_f >= 3.0
@@ -22,7 +19,7 @@
       atmosphere: "reduction"
     )
   end
-  melt_ox = Chemistry::MeltPhysicsService.call(
+  melt_ox = local_assigns[:melt_ox] || Chemistry::MeltPhysicsService.call(
     assay_result.oxides,
     minor_oxides: assay_result.minor_oxides,
     atmosphere: "oxidation"
@@ -34,10 +31,6 @@
       atmosphere: "reduction"
     )
   end
-  synthetic_twin = Chemistry::SyntheticTwinService.call(
-    assay_result.oxides,
-    sample_title: sample.title
-  )
 %>
 
 <% if weathering.present? %>
@@ -86,7 +79,7 @@
     </div>
 
     <%# Inline Publication-Grade SVG Petrology Diagrams: A-CN-K Weathering Ternary + IUGS TAS %>
-    <div class="grid grid-cols-1 xl:grid-cols-2 gap-3">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
       <% if acnk_data.present? %>
         <% g = acnk_data[:geom] %>
         <div class="rounded-xl bg-white border border-[#E8DFD0] p-3 space-y-1.5" data-acnk-chart>
@@ -369,47 +362,6 @@
           <div class="text-[10px] font-mono text-stone-600 border-t border-[#E8DFD0] pt-1.5">
             <%= melt_ox.grd_warnings.first %>
           </div>
-        <% end %>
-      </div>
-    <% end %>
-
-    <%# Lab-Reproducible NNLS Synthetic Studio Twin Control Batch %>
-    <% if synthetic_twin.present? && synthetic_twin.ingredients.any? %>
-      <div class="rounded-xl bg-white border border-[#E8DFD0] p-3.5 space-y-2.5" data-synthetic-twin data-controller="clipboard">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h4 class="text-[11px] font-bold uppercase tracking-wider text-stone-800">
-              Lab-Reproducible Synthetic Studio Twin (NNLS Control Batch)
-            </h4>
-            <p class="text-[10px] text-stone-500 font-mono">
-              <%= synthetic_twin.quality_label %> · 10-Oxide Fired RMSD <%= format("%.2f", synthetic_twin.rmsd_wt_pct) %> wt% · Substitute <strong><%= format("%.1f g", synthetic_twin.equivalent_batch_mass_per_100g) %></strong> per 100 g raw sample
-            </p>
-          </div>
-          <div class="flex items-center gap-2">
-            <span data-clipboard-target="feedback" class="text-[11px] font-semibold text-emerald-800 hidden" role="status" aria-live="polite"></span>
-            <button
-              type="button"
-              data-action="click->clipboard#copyText"
-              data-clipboard-text-param="<%= synthetic_twin.glazecalc_bundle_json %>"
-              data-clipboard-default-label-param="Copy Twin JSON"
-              class="px-2.5 py-1 rounded-lg bg-stone-900 hover:bg-stone-800 text-white text-[11px] font-semibold cursor-pointer"
-            >
-              Copy Twin JSON
-            </button>
-          </div>
-        </div>
-
-        <div class="flex flex-wrap gap-1.5">
-          <% synthetic_twin.ingredients.each do |ing| %>
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#FAF7F2] border border-[#D6C7B2] text-xs">
-              <span class="font-medium text-stone-800"><%= ing[:title] %></span>
-              <span class="font-mono font-bold text-[#963B1D] tabular-nums"><%= format("%.1f%%", ing[:percentage]) %></span>
-            </span>
-          <% end %>
-        </div>
-
-        <% if synthetic_twin.caveat_note.present? %>
-          <p class="text-[10px] text-amber-900 font-mono"><%= synthetic_twin.caveat_note %></p>
         <% end %>
       </div>
     <% end %>

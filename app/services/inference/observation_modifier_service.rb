@@ -20,8 +20,8 @@ module Inference
 
     MAX_CONFIDENCE_ADJUSTMENT = 0.25
 
-    def self.call(baseline_ranges, field_observation)
-      new(baseline_ranges, field_observation).call
+    def self.call(baseline_ranges, field_observation, material_category: nil)
+      new(baseline_ranges, field_observation, material_category: material_category).call
     end
 
     # Parses Orton pyrometric cone strings into signed numeric scale:
@@ -90,9 +90,10 @@ module Inference
       CeramicOxides::KEYS.each_with_object({}) { |key, acc| acc[key] = rounded[key] }
     end
 
-    def initialize(baseline_ranges, field_observation)
+    def initialize(baseline_ranges, field_observation, material_category: nil)
       @baseline_ranges = parse_baseline_ranges(baseline_ranges)
       @observation = field_observation
+      @material_category = (material_category || read_sample_category)&.to_s
       @working = @baseline_ranges.transform_values { |range| range["median"] }
       @reasoning_log = []
       @confidence_adjustment = 0.0
@@ -105,10 +106,14 @@ module Inference
     def call
       if @observation
         apply_vinegar_fizz_rule!
+        apply_hcl_powder_fizz_rule!
         apply_color_rule!
         apply_melt_state_and_cone_rule!
         apply_plasticity_rule!
         apply_slaking_rule!
+        apply_streak_and_magnet_rule!
+        apply_cleavage_and_uv_rule!
+        apply_specific_gravity_rule!
       end
 
       clamp_non_negative!
@@ -214,22 +219,29 @@ module Inference
       when :iron_rich
         fe_q3 = @baseline_ranges["Fe2O3"]["q3"]
         current_fe = @working["Fe2O3"]
-        target_fe = if current_fe < 4.0
-          [ fe_q3, 5.8 ].max.clamp(4.5, 8.5)
-        elsif current_fe > 9.0
-          8.8
+        if current_fe > 9.0
+          @fe_min_floor = 4.0
+          @confidence_adjustment += (fired_class ? 0.07 : 0.04)
+          @reasoning_log << format(
+            "%s corroborates high-iron composition: retained elevated baseline Fe2O3 at %.2f%% (> 9.0%% mafic/ochre tier).",
+            source_description, current_fe
+          )
         else
-          [ current_fe, [ fe_q3, 8.5 ].min ].max.clamp(4.2, 8.8)
-        end
+          target_fe = if current_fe < 4.0
+            [ fe_q3, 5.8 ].max.clamp(4.5, 8.5)
+          else
+            [ current_fe, [ fe_q3, 8.5 ].min ].max.clamp(4.2, 8.8)
+          end
 
-        @working["Fe2O3"] = target_fe
-        @fe_min_floor = 4.0
-        @fe_band_max = 9.0
-        @confidence_adjustment += (fired_class ? 0.07 : 0.04)
-        @reasoning_log << format(
-          "%s indicates iron-bearing clay: shifted Fe2O3 toward upper quartile to %.2f%% (4.0%%–9.0%% band).",
-          source_description, target_fe
-        )
+          @working["Fe2O3"] = target_fe
+          @fe_min_floor = 4.0
+          @fe_band_max = 9.0
+          @confidence_adjustment += (fired_class ? 0.07 : 0.04)
+          @reasoning_log << format(
+            "%s indicates iron-bearing body: shifted Fe2O3 toward upper quartile to %.2f%% (4.0%%–9.0%% band).",
+            source_description, target_fe
+          )
+        end
       when :low_iron
         target_fe = [ @baseline_ranges["Fe2O3"]["q1"], 1.2 ].min.clamp(0.3, 1.35)
         @working["Fe2O3"] = [ @working["Fe2O3"], target_fe ].min
@@ -394,6 +406,151 @@ module Inference
       end
     end
 
+    def apply_hcl_powder_fizz_rule!
+      hcl = read_obs(:hcl_powder_fizz)&.to_s
+      return if hcl.nil? || hcl.empty? || hcl == "untested"
+
+      case hcl
+      when "powdered_only"
+        # Dolomite CaMg(CO3)2 stoichiometry: 30.4% CaO, 21.9% MgO, 47.7% CO2
+        @working["CaO"] += 3.5
+        @working["MgO"] += 2.5
+        @working["LOI"] += 5.5
+        @confidence_adjustment += 0.08
+        @reasoning_log << "Powdered 10% HCl effervescence (without cold vinegar fizz) identifies dolomite (CaMg(CO3)2): shifted CaO +3.50%, MgO +2.50%, and CO2 LOI +5.50%."
+      when "warm_only"
+        @working["MgO"] += 3.5
+        @working["LOI"] += 3.8
+        @confidence_adjustment += 0.06
+        @reasoning_log << "Warm-acid-only 10% HCl effervescence indicates magnesite/siderite carbonate: shifted MgO +3.50% and LOI +3.80%."
+      when "cold_intact"
+        if read_obs(:vinegar_fizz)&.to_s != "vigorous"
+          @working["CaO"] += 3.0
+          @working["LOI"] += 2.35
+        end
+        @confidence_adjustment += 0.05
+        @reasoning_log << "Brisk cold 10% HCl fizz on intact specimen confirms free calcite (CaCO3)."
+      when "none"
+        @confidence_adjustment += 0.04
+        @reasoning_log << "Zero effervescence on knife-powdered 10% HCl rules out both calcite (CaCO3) and dolomite (CaMg(CO3)2)."
+      when "sulfide_h2s"
+        @confidence_adjustment += 0.05
+        @reasoning_log << "H2S odor on 10% HCl contact indicates acid-soluble sulfide (pyrrhotite/sphalerite): roast/cull before firing."
+      end
+    end
+
+    def apply_streak_and_magnet_rule!
+      streak = read_obs(:streak_color)&.to_s
+      magnet = read_obs(:magnet_response)&.to_s
+
+      case streak
+      when "cherry_red"
+        @working["Fe2O3"] = [ @working["Fe2O3"], 6.5 ].max
+        @melt_boosted_fe = true
+        @confidence_adjustment += 0.06
+        @reasoning_log << "Cherry-red porcelain bisque streak identifies anhydrous hematite (Fe2O3): reinforced Fe2O3 (>= 6.50%)."
+      when "yellow_ochre"
+        @working["Fe2O3"] = [ @working["Fe2O3"], 5.8 ].max
+        @working["LOI"] += 1.4
+        @melt_boosted_fe = true
+        @confidence_adjustment += 0.06
+        @reasoning_log << "Yellow-ochre porcelain streak identifies hydrous goethite/limonite (FeO(OH)): reinforced Fe2O3 (>= 5.80%) and hydrate LOI (+1.40%)."
+      when "straw_tan"
+        @working["TiO2"] += 1.8
+        @confidence_adjustment += 0.06
+        @reasoning_log << "Pale straw-tan porcelain streak indicates rutile/anatase (TiO2): boosted TiO2 +1.80%."
+      when "sooty_bluish_black"
+        @working["MnO"] += 2.5
+        @confidence_adjustment += 0.06
+        @reasoning_log << "Sooty bluish-black streak identifies manganese oxide (pyrolusite/wad): boosted MnO +2.50%."
+      end
+
+      case magnet
+      when "strong_magnetite"
+        @working["Fe2O3"] += 2.5
+        @melt_boosted_fe = true
+        @confidence_adjustment += 0.06
+        @reasoning_log << "Strong N52 neodymium magnet attraction confirms magnetite (Fe3O4): boosted Fe2O3 +2.50%."
+      when "beneficiated_stripped"
+        removed = (@working["Fe2O3"] * 0.55).round(2)
+        @working["Fe2O3"] = [ @working["Fe2O3"] - removed, 0.35 ].max
+        @fe_min_floor = nil
+        @fe_band_max = nil
+        @confidence_adjustment += 0.05
+        @reasoning_log << format(
+          "Wet N52 magnetic slurry beneficiation applied: stripped discrete magnetite/tramp iron (-%.2f%% Fe2O3) for cleaner fired color.",
+          removed
+        )
+      end
+    end
+
+    def apply_cleavage_and_uv_rule!
+      cleavage = read_obs(:cleavage_habit)&.to_s
+      uv = read_obs(:uv_fluorescence)&.to_s
+
+      case cleavage
+      when "two_90_striated_plag"
+        @working["Na2O"] += 2.2
+        @working["CaO"] += 0.8
+        @working["Al2O3"] += 1.0
+        @confidence_adjustment += 0.07
+        @reasoning_log << "10x loupe polysynthetic albite twin striations on 90° cleavage identify Na/Ca plagioclase: boosted Na2O (+2.20%) and CaO (+0.80%)."
+      when "two_90_perthitic_kspar"
+        @working["K2O"] += 2.8
+        @working["Al2O3"] += 1.0
+        @confidence_adjustment += 0.07
+        @reasoning_log << "10x loupe wavy perthitic exsolution lamellae without twin striations identify microcline/orthoclase K-feldspar: boosted K2O (+2.80%)."
+      when "splintery_spodumene"
+        @working["Al2O3"] += 2.5
+        @working["SiO2"] += 1.5
+        @confidence_adjustment += 0.07
+        @reasoning_log << "Woody/splintery prismatic pyroxene laths indicate pegmatitic spodumene (LiAlSi2O6): boosted Al2O3 (+2.50%) and flagged unmeasured Li2O flux."
+      end
+
+      case uv
+      when "apricot_sodalite"
+        @working["Na2O"] += 3.0
+        @working["Al2O3"] += 2.0
+        @working["SiO2"] = [ @working["SiO2"] - 2.5, 40.0 ].max
+        @confidence_adjustment += 0.07
+        @reasoning_log << "Apricot-orange LW UV fluorescence identifies sodalite-bearing nepheline syenite: boosted Na2O (+3.00%) and Al2O3 (+2.00%), trimmed SiO2."
+      when "cherry_red_lithium"
+        @working["Al2O3"] += 2.0
+        @confidence_adjustment += 0.07
+        @reasoning_log << "Cherry-red/orange-pink SW UV fluorescence indicates lithium aluminosilicate (eucryptite/spodumene): flagged potent Li2O flux invisible to pXRF."
+      when "yellow_orange_wollastonite"
+        @working["CaO"] += 4.5
+        @working["LOI"] = [ @working["LOI"] - 1.5, 0.2 ].max
+        @confidence_adjustment += 0.06
+        @reasoning_log << "Yellow-orange SW UV fluorescence in calc-silicate skarn indicates wollastonite (CaSiO3): boosted low-LOI CaO (+4.50%)."
+      end
+    end
+
+    def apply_specific_gravity_rule!
+      sg = read_obs(:specific_gravity)&.to_f
+      return unless sg && sg.positive?
+
+      if sg.between?(2.92, 3.14) && @material_category == "crushed_rock"
+        @working["Fe2O3"] = [ @working["Fe2O3"], 9.5 ].max
+        @working["MgO"] = [ @working["MgO"], 4.5 ].max
+        @working["CaO"] = [ @working["CaO"], 7.5 ].max
+        @melt_boosted_fe = true
+        @confidence_adjustment += 0.06
+        @reasoning_log << format(
+          "Archimedes specific gravity SG %.2f corroborates dense mafic basalt/gabbro (~3.0 g/cm³): reinforced Fe2O3, MgO, and CaO.",
+          sg
+        )
+      elsif sg <= 2.46 && @material_category == "crushed_rock"
+        @working["SiO2"] = [ @working["SiO2"], 68.0 ].max
+        @working["MgO"] *= 0.6
+        @confidence_adjustment += 0.05
+        @reasoning_log << format(
+          "Low Archimedes specific gravity SG %.2f indicates silicic volcanic glass (obsidian/perlite) or petalite (~2.40 g/cm³): weighted toward high-silica alkali glass.",
+          sg
+        )
+      end
+    end
+
     def clamp_non_negative!
       CeramicOxides::KEYS.each do |key|
         @working[key] = 0.0 if @working[key] < 0.0
@@ -529,6 +686,12 @@ module Inference
       elsif @observation.respond_to?(attr)
         @observation.public_send(attr)
       end
+    end
+
+    def read_sample_category
+      return nil unless @observation.respond_to?(:user_sample) && @observation.user_sample
+
+      @observation.user_sample.material_category
     end
   end
 end

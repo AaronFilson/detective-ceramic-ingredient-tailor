@@ -147,6 +147,22 @@
               </p>
             <% end %>
 
+            <% prospect = Chemistry::CeramicProspectingTranslator.call(occ) %>
+            <div class="rounded-lg border border-[#E8DFD0] bg-[#FAF7F2]/80 px-2.5 py-2 text-[11px] space-y-1" data-prospecting-translator>
+              <div class="font-mono text-[10px] font-bold uppercase tracking-wider text-[#963B1D]">
+                <%= prospect[:archetype] %> · Gem-to-Gangue Field Guide
+              </div>
+              <div class="text-stone-800 leading-snug">
+                <strong class="text-emerald-900">Harvest:</strong> <%= prospect[:harvest_summary] %>
+              </div>
+              <div class="text-stone-700 leading-snug">
+                <strong class="text-rose-900">Cull:</strong> <%= prospect[:cull_summary] %>
+              </div>
+              <div class="text-[10px] text-stone-500 font-mono">
+                Tip: <%= prospect[:field_test_tip] %>
+              </div>
+            </div>
+
             <% if commodities.any? || minerals.any? %>
               <div class="flex flex-wrap items-center gap-1 pt-0.5">
                 <% commodities.each do |commodity| %>

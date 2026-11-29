@@ -53,7 +53,7 @@ class GeologyReviewP3Track6Test < ActionDispatch::IntegrationTest
   end
 
   test "SyntheticTwinService solves NNLS control recipes (<0.3 wt% RMSD on clays/basalts/rhyolites) without mutating StockMaterialsCatalog" do
-    assert_equal 18, Chemistry::StockMaterialsCatalog.all.size
+    assert_equal 24, Chemistry::StockMaterialsCatalog.all.size
 
     nisqually_ox = {
       "SiO2" => 60.5, "Al2O3" => 18.2, "Fe2O3" => 5.1, "CaO" => 2.4,

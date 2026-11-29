@@ -81,12 +81,24 @@ class FieldObservationsController < ApplicationController
       :drying_shrinkage_percent,
       :firing_shrinkage_percent,
       :boiling_water_absorption_percent,
+      :hcl_powder_fizz,
+      :mohs_hardness,
+      :streak_color,
+      :cleavage_habit,
+      :specific_gravity,
+      :magnet_response,
+      :uv_fluorescence,
+      :rock_texture,
+      :target_mesh_size,
       :raw_tile_photo,
       :fired_tile_photo
     )
-    # Normalize blank optional enum strings to nil so Rails enum validation accepts optional blank choices
-    %i[slaking_behavior plasticity melt_state].each do |enum_attr|
-      permitted[enum_attr] = nil if permitted[enum_attr].blank?
+    # Normalize blank optional enum/string values to nil so validations accept optional blank choices
+    %i[
+      slaking_behavior plasticity melt_state
+      hcl_powder_fizz streak_color cleavage_habit magnet_response uv_fluorescence rock_texture target_mesh_size
+    ].each do |opt_attr|
+      permitted[opt_attr] = nil if permitted.key?(opt_attr) && permitted[opt_attr].blank?
     end
     permitted[:vinegar_fizz] = :none if permitted[:vinegar_fizz].blank?
     permitted

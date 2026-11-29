@@ -121,7 +121,7 @@ class SamplesController < ApplicationController
     submitted_unit_id = attrs[:geologic_unit_id].presence&.to_i
     explicit_new_unit = submitted_unit_id.present? && submitted_unit_id != prev_unit_id
     assign_geologic_unit_if_needed!(@sample, force: (coords_changed || category_changed) && !explicit_new_unit)
-    assign_cached_soil_profile_if_needed!(@sample, force: coords_changed)
+    assign_cached_soil_profile_if_needed!(@sample, force: coords_changed || category_changed)
 
     saved = false
     UserSample.transaction do
@@ -224,18 +224,20 @@ class SamplesController < ApplicationController
 
   def load_workbench_context
     @studio_setting = current_studio_setting
+    @workbench_persona = params[:persona].presence_in(StudioSetting::PERSONA_OPTIONS) ||
+      (@studio_setting.has_attribute?(:workbench_persona) ? @studio_setting.workbench_persona : "studio")
     @show_onboarding_wizard = @studio_setting.onboarding_needed? && params[:skip_wizard].blank?
     @map_lat = @sample.latitude || @studio_setting.default_lat.to_f
     @map_lng = @sample.longitude || @studio_setting.default_lng.to_f
     @map_zoom = @sample.persisted? ? 10 : @studio_setting.default_zoom
     @geologic_unit = @sample.geologic_unit
-    @soil_profile = @sample.soil_profile
+    @soil_profile = @sample.soil_pedology_applicable? ? @sample.soil_profile : nil
     @assay_result = @sample.persisted? ? @sample.latest_assay_result : nil
     @heuristic_assay = @sample.persisted? ? @sample.latest_heuristic_assay_result : nil
     @verified_lab_assay = @sample.persisted? ? @sample.latest_verified_lab_assay : nil
     @field_observation = if @sample.persisted?
       latest = @sample.latest_field_observation
-      @sample.field_observations.build(
+      obs_attrs = {
         vinegar_fizz: latest&.vinegar_fizz || :none,
         slaking_behavior: latest&.slaking_behavior,
         plasticity: latest&.plasticity,
@@ -248,7 +250,14 @@ class SamplesController < ApplicationController
         drying_shrinkage_percent: latest&.drying_shrinkage_percent,
         firing_shrinkage_percent: latest&.firing_shrinkage_percent,
         boiling_water_absorption_percent: latest&.boiling_water_absorption_percent
-      )
+      }
+      %i[
+        hcl_powder_fizz mohs_hardness streak_color cleavage_habit
+        specific_gravity magnet_response uv_fluorescence rock_texture target_mesh_size
+      ].each do |attr|
+        obs_attrs[attr] = latest.public_send(attr) if latest.respond_to?(attr) && FieldObservation.column_names.include?(attr.to_s)
+      end
+      @sample.field_observations.build(obs_attrs)
     else
       FieldObservation.new(fired_cone: @studio_setting.default_fired_cone)
     end
@@ -271,51 +280,51 @@ class SamplesController < ApplicationController
   end
 
   def build_reference_assays_payload(lat, lng)
-    ReferenceAssay
-      .publicly_visible
-      .where.not(location: nil)
-      .ordered_by_distance(lat, lng)
-      .limit(60)
-      .map do |assay|
-        {
-          id: assay.id,
-          external_id: assay.coordinate_privacy == "fuzzed_2km" ? nil : assay.external_id,
-          source: assay.source,
-          rock_type: assay.rock_type,
-          lat: assay.latitude&.round(5),
-          lng: assay.longitude&.round(5),
-          locality: assay.raw_metadata["locality"] || assay.raw_metadata["LOCALITY"],
-          formation: assay.raw_metadata["formation"] || assay.raw_metadata["FORMATION"],
-          oxides: {
-            SiO2: assay.oxide_value("SiO2")&.round(2),
-            Al2O3: assay.oxide_value("Al2O3")&.round(2),
-            Fe2O3: assay.oxide_value("Fe2O3")&.round(2),
-            CaO: assay.oxide_value("CaO")&.round(2),
-            LOI: assay.oxide_value("LOI")&.round(2)
-          }
+    base_scope = ReferenceAssay.publicly_visible.where.not(location: nil)
+    records = base_scope.within_radius(lat, lng, 250_000).ordered_by_distance(lat, lng).limit(60).to_a
+    records = base_scope.ordered_by_distance(lat, lng).limit(60).to_a if records.empty?
+    records.map do |assay|
+      {
+        id: assay.id,
+        external_id: assay.coordinate_privacy == "fuzzed_2km" ? nil : assay.external_id,
+        source: assay.source,
+        rock_type: assay.rock_type,
+        lat: assay.latitude&.round(5),
+        lng: assay.longitude&.round(5),
+        locality: assay.raw_metadata["locality"] || assay.raw_metadata["LOCALITY"],
+        formation: assay.raw_metadata["formation"] || assay.raw_metadata["FORMATION"],
+        oxides: {
+          SiO2: assay.oxide_value("SiO2")&.round(2),
+          Al2O3: assay.oxide_value("Al2O3")&.round(2),
+          Fe2O3: assay.oxide_value("Fe2O3")&.round(2),
+          CaO: assay.oxide_value("CaO")&.round(2),
+          LOI: assay.oxide_value("LOI")&.round(2)
         }
-      end
+      }
+    end
   end
 
   def build_mineral_occurrences_payload(lat, lng)
-    MineralOccurrence
-      .where.not(location: nil)
-      .ordered_by_distance(lat, lng)
-      .limit(40)
-      .map do |occ|
-        {
-          id: occ.id,
-          external_id: occ.external_id,
-          name: occ.name,
-          source: occ.source,
-          deposit_type: occ.deposit_type,
-          commodities: Array(occ.commodities),
-          minerals: Array(occ.minerals),
-          ceramic_highlights: occ.ceramic_highlights,
-          lat: occ.latitude&.round(5),
-          lng: occ.longitude&.round(5)
-        }
-      end
+    base_scope = MineralOccurrence.where.not(location: nil)
+    records = base_scope.within_radius(lat, lng, 150_000).ordered_by_distance(lat, lng).limit(40).to_a
+    records = base_scope.ordered_by_distance(lat, lng).limit(40).to_a if records.empty?
+    records.map do |occ|
+      prospect = Chemistry::CeramicProspectingTranslator.call(occ)
+      {
+        id: occ.id,
+        external_id: occ.external_id,
+        name: occ.name,
+        source: occ.source,
+        deposit_type: occ.deposit_type,
+        commodities: Array(occ.commodities),
+        minerals: Array(occ.minerals),
+        ceramic_highlights: occ.ceramic_highlights,
+        harvest_target: prospect[:harvest_summary],
+        cull_warning: prospect[:cull_summary],
+        lat: occ.latitude&.round(5),
+        lng: occ.longitude&.round(5)
+      }
+    end
   end
 
   def assign_geologic_unit_if_needed!(sample, force: false)
@@ -335,6 +344,10 @@ class SamplesController < ApplicationController
   end
 
   def assign_cached_soil_profile_if_needed!(sample, force: false)
+    if !sample.soil_pedology_applicable?
+      sample.soil_profile = nil if force
+      return
+    end
     sample.soil_profile = nil if force
     return if sample.latitude.nil? || sample.longitude.nil?
     return if sample.soil_profile_id.present?
@@ -349,6 +362,7 @@ class SamplesController < ApplicationController
 
   def enqueue_soil_profile_lookup_if_needed(sample)
     return unless defined?(SoilProfileLookupJob)
+    return unless sample.soil_pedology_applicable?
     return unless sample.soil_profile_id.nil?
     return if sample.latitude.nil? || sample.longitude.nil?
 

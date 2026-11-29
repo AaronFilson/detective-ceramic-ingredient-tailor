@@ -16,6 +16,9 @@
       target_cone: blend_result.target_cone,
       surface: blend_result.surface,
       atmosphere: blend_result.reduction? ? "reduction" : nil,
+      suspender_pct: local_assigns[:suspender_pct].to_f.positive? ? local_assigns[:suspender_pct] : nil,
+      colorant_key: (local_assigns[:colorant_key].present? && local_assigns[:colorant_pct].to_f.positive?) ? local_assigns[:colorant_key] : nil,
+      colorant_pct: (local_assigns[:colorant_key].present? && local_assigns[:colorant_pct].to_f.positive?) ? local_assigns[:colorant_pct] : nil,
       recipe_title: local_assigns[:recipe_title]
     }.compact %>
     <% bar_colors = [ "bg-[#B84A27]", "bg-[#1E4E79]", "bg-[#2F6F5E]" ] %>
@@ -138,6 +141,20 @@
               </div>
             <% end %>
           </div>
+          <% if Array(optimal.additions).any? %>
+            <div class="rounded-xl border border-dashed border-[#B84A27]/40 bg-[#FAF7F2] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs" data-optimal-additions>
+              <span class="font-bold uppercase tracking-wider text-[10px] text-[#963B1D]">
+                +100% Suspender &amp; Colorant Additions
+              </span>
+              <div class="flex flex-wrap items-center gap-2 font-mono font-semibold text-stone-900">
+                <% optimal.additions.each do |add| %>
+                  <span class="px-2 py-0.5 rounded bg-white border border-[#D6C7B2]">
+                    +<%= format("%.2f", add[:percentage]).sub(/\.?0+\z/, "") %>% <%= add[:sample].title %>
+                  </span>
+                <% end %>
+              </div>
+            </div>
+          <% end %>
         </div>
 
         <%# Optimal Seger UMF vs Target Band Readout %>
@@ -290,6 +307,24 @@
                 <p class="text-[10px] text-amber-900 font-mono">
                   <%= mp.grd_warnings.first %>
                 </p>
+              <% end %>
+            </div>
+          <% end %>
+
+          <% eg = blend_result.respond_to?(:eutectic_guide) ? blend_result.eutectic_guide : nil %>
+          <% if eg.present? %>
+            <div class="rounded-xl border border-[#E8DFD0] bg-[#FAF7F2] px-3.5 py-2.5 space-y-1 text-xs" data-blend-eutectic-guide>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="font-bold uppercase tracking-wider text-[10px] text-[#1E4E79]">
+                  1170 °C CAS Eutectic &amp; Phase Separation
+                </span>
+                <span class="font-mono text-[10px] text-stone-600">
+                  CaO<sub>eq</sub> <%= eg.cas_projection[:ca_eq] %>% · Al₂O₃ <%= eg.cas_projection[:al2o3] %>% · SiO₂ <%= eg.cas_projection[:sio2] %>% (ΔCAS <%= eg.cas_distance_wt_pct %> wt%)
+                </span>
+              </div>
+              <p class="text-[11px] text-stone-700 leading-snug"><%= eg.explanation %></p>
+              <% if eg.immiscibility_signal.present? %>
+                <p class="text-[11px] text-sky-900 font-medium"><%= eg.immiscibility_signal %></p>
               <% end %>
             </div>
           <% end %>

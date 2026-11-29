@@ -10,6 +10,9 @@ class BlendsController < ApplicationController
     @recipe_title = extract_param(:recipe_title).to_s.strip.presence
     @selected_sample_ids = parse_sample_ids(extract_param(:sample_ids))
     @selected_stock_keys = parse_stock_keys(extract_param(:stock_keys))
+    @suspender_pct = parse_addition_pct(extract_param(:suspender_pct))
+    @colorant_key = extract_param(:colorant_key).to_s.strip.presence
+    @colorant_pct = parse_addition_pct(extract_param(:colorant_pct))
     @auto_reformulated = false
 
     if @selected_sample_ids.empty? && @selected_stock_keys.empty?
@@ -23,12 +26,14 @@ class BlendsController < ApplicationController
     end
 
     selected = resolve_selected_materials(@selected_sample_ids, @selected_stock_keys)
+    additions = resolve_additions(@available_samples)
     if selected.size.between?(2, 3)
       @blend_result = Chemistry::BlendRecipeBuilder.call(
         samples: selected,
         target_cone: @target_cone,
         surface: @surface,
-        atmosphere: @atmosphere
+        atmosphere: @atmosphere,
+        additions: additions
       )
     end
   rescue ArgumentError => e
@@ -44,14 +49,19 @@ class BlendsController < ApplicationController
     @recipe_title = extract_param(:recipe_title).to_s.strip.presence
     @selected_sample_ids = parse_sample_ids(extract_param(:sample_ids))
     @selected_stock_keys = parse_stock_keys(extract_param(:stock_keys))
+    @suspender_pct = parse_addition_pct(extract_param(:suspender_pct))
+    @colorant_key = extract_param(:colorant_key).to_s.strip.presence
+    @colorant_pct = parse_addition_pct(extract_param(:colorant_pct))
     @auto_reformulated = false
 
     selected = resolve_selected_materials(@selected_sample_ids, @selected_stock_keys)
+    additions = resolve_additions(@available_samples)
     @blend_result = Chemistry::BlendRecipeBuilder.call(
       samples: selected,
       target_cone: @target_cone,
       surface: @surface,
-      atmosphere: @atmosphere
+      atmosphere: @atmosphere,
+      additions: additions
     )
 
     respond_to do |format|
@@ -147,13 +157,18 @@ class BlendsController < ApplicationController
   end
 
   def default_stock_keys_for_cone(cone)
-    cone == "10" ? %w[whiting epk_kaolin] : %w[whiting ferro_frit_3134]
+    %w[10 12].include?(cone) ? %w[whiting epk_kaolin] : %w[whiting ferro_frit_3134]
   end
 
   def build_export_blend
+    available = load_available_samples
     ids = parse_sample_ids(extract_param(:sample_ids))
     stock_keys = parse_stock_keys(extract_param(:stock_keys))
     selected = resolve_selected_materials(ids, stock_keys)
+    @suspender_pct = parse_addition_pct(extract_param(:suspender_pct))
+    @colorant_key = extract_param(:colorant_key).to_s.strip.presence
+    @colorant_pct = parse_addition_pct(extract_param(:colorant_pct))
+    additions = resolve_additions(available)
     cone = extract_param(:target_cone).presence || current_studio_setting.blend_target_cone
     surface = extract_param(:surface).presence || current_studio_setting.default_blend_surface
     atmosphere = normalized_atmosphere_param
@@ -163,7 +178,8 @@ class BlendsController < ApplicationController
       samples: selected,
       target_cone: cone,
       surface: surface,
-      atmosphere: atmosphere
+      atmosphere: atmosphere,
+      additions: additions
     )
 
     [ blend_result, recipe_title ]
@@ -175,7 +191,10 @@ class BlendsController < ApplicationController
       error_message: @error_message,
       recipe_title: @recipe_title,
       available_samples: @available_samples,
-      auto_reformulated: @auto_reformulated
+      auto_reformulated: @auto_reformulated,
+      suspender_pct: @suspender_pct,
+      colorant_key: @colorant_key,
+      colorant_pct: @colorant_pct
     }
   end
 
@@ -199,9 +218,30 @@ class BlendsController < ApplicationController
 
   def normalized_cone_param
     raw = extract_param(:target_cone).to_s.strip
-    return raw if %w[6 10].include?(raw)
+    return raw if Chemistry::BlendRecipeBuilder::SUPPORTED_CONES.include?(raw)
 
     current_studio_setting.blend_target_cone
+  end
+
+  def parse_addition_pct(raw)
+    return 0.0 if raw.blank?
+
+    Float(raw).clamp(0.0, 25.0).round(2)
+  rescue ArgumentError, TypeError
+    0.0
+  end
+
+  def resolve_additions(available_samples)
+    items = []
+    if @suspender_pct.to_f.positive?
+      bent = Chemistry::StockMaterialsCatalog.find("bentonite")
+      items << { sample: bent, percentage: @suspender_pct } if bent
+    end
+    if @colorant_key.present? && @colorant_pct.to_f.positive?
+      col = Chemistry::BlendRecipeBuilder.find_additive_material(@colorant_key, available_samples: available_samples)
+      items << { sample: col, percentage: @colorant_pct } if col
+    end
+    items
   end
 
   def normalized_surface_param
