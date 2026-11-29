@@ -1,8 +1,17 @@
 # frozen_string_literal: true
 
 class GeologicUnit < ApplicationRecord
-  IGNORED_LITHOLOGY_KEYS = %w[id lith_id unit_id prop proportion color colour descrip description refs scale].freeze
+  IGNORED_LITHOLOGY_KEYS = %w[
+    id lith_id unit_id prop proportion color colour descrip description refs scale
+    ref_title ref_authors ref_year ref_source isbn_doi b_int_name t_int_name url
+  ].freeze
   QUATERNARY_MAX_MA = 2.58
+  MAP_SCALE_LABELS = {
+    "large" => "1:24k–1:62.5k (Large-scale)",
+    "medium" => "1:100k–1:250k (Medium-scale)",
+    "small" => "1:500k–1:1M (Small-scale)",
+    "tiny" => "<1:1M (Compilation)"
+  }.freeze
 
   has_many :user_samples, dependent: :nullify
 
@@ -31,7 +40,67 @@ class GeologicUnit < ApplicationRecord
     end
   end
 
+  def macrostrat_sift_url
+    "https://macrostrat.org/sift/#/map_object/#{macrostrat_id}"
+  end
+
+  def macrostrat_source_url
+    source_id.present? ? "https://macrostrat.org/sift/#/source/#{source_id}" : nil
+  end
+
+  def chronostratigraphic_age_bounds
+    return nil if b_age_ma.nil? && t_age_ma.nil?
+
+    b_str = format_ma(b_age_ma)
+    t_str = format_ma(t_age_ma)
+    if b_str && t_str
+      b_str == t_str ? "#{b_str} Ma" : "#{b_str}–#{t_str} Ma"
+    else
+      "#{b_str || t_str} Ma"
+    end
+  end
+
+  def map_scale_label
+    MAP_SCALE_LABELS[map_scale.to_s.downcase]
+  end
+
+  def primary_reference_summary
+    meta = lithology.is_a?(Hash) ? lithology : {}
+    author_year = [ meta["ref_authors"].presence, meta["ref_year"].presence ? "(#{meta["ref_year"]})" : nil ].compact.join(" ")
+    title = meta["ref_title"].presence || meta["ref_source"].presence
+    explicit = [ author_year.presence, title ].compact.join(" — ")
+    return explicit.truncate(150) if explicit.present?
+
+    refs = meta["refs"]
+    case refs
+    when Array
+      formatted = refs.filter_map do |entry|
+        if entry.is_a?(Hash)
+          [ entry["authors"] || entry["author"], entry["year"] ? "(#{entry["year"]})" : nil, entry["title"] || entry["ref"] ].compact.join(" ").presence
+        elsif entry.to_s.strip.present?
+          entry.to_s.strip.match?(/\A\d+\z/) ? "Ref ##{entry}" : entry.to_s.strip
+        end
+      end
+      formatted.any? ? formatted.first(3).join("; ").truncate(150) : nil
+    when String
+      refs.strip.present? ? refs.strip.truncate(150) : nil
+    end
+  end
+
   private
+
+  def format_ma(val)
+    return nil if val.nil?
+
+    f = val.to_f
+    if f >= 10.0
+      format("%.1f", f).sub(/\.0\z/, "")
+    elsif f >= 1.0
+      format("%.2f", f).sub(/\.?0+\z/, "")
+    else
+      format("%.3f", f).sub(/\.?0+\z/, "")
+    end
+  end
 
   def extract_terms(obj)
     case obj

@@ -44,7 +44,7 @@
     <div class="text-xs text-stone-700">
       <strong>Geologic Formation (Macrostrat):</strong>
       <% if unit.present? %>
-        <%= [ unit.name, unit.strat_name, unit.age.present? ? "(#{unit.age})" : nil ].compact_blank.uniq.join(" · ") %>
+        <%= [ unit.name, unit.strat_name, unit.age.present? ? "(#{unit.age})" : nil, unit.chronostratigraphic_age_bounds, "Macrostrat ##{unit.macrostrat_id}" ].compact_blank.uniq.join(" · ") %>
       <% else %>
         Unmapped / Field-logged locality
       <% end %>
@@ -71,7 +71,7 @@
       <span class="font-mono text-[11px] text-stone-700">
         <%= source_type_badge(@assay_result.source_type)[:label] %>
         <% if @assay_result.confidence_score.present? %>
-          · <%= (@assay_result.confidence_score.to_f * 100).round %>% Conf.
+          · <%= (@assay_result.confidence_score.to_f * 100).round %>% <%= @assay_result.verified_lab? ? "Conf." : "Calib. Index" %>
         <% end %>
       </span>
     <% end %>
@@ -83,7 +83,7 @@
         <thead>
           <tr class="bg-stone-100 border-b border-stone-800 font-mono text-[10px] uppercase">
             <% CeramicOxides::KEYS.each do |oxide_key| %>
-              <th class="py-1.5 px-1.5 text-right font-bold border-r border-stone-300 last:border-r-0"><%= oxide_key %></th>
+              <th class="py-1.5 px-1.5 text-right font-bold border-r border-stone-300 last:border-r-0"><%= oxide_display_label(oxide_key) %></th>
             <% end %>
           </tr>
         </thead>
@@ -102,14 +102,14 @@
     <% if minor_oxides.any? %>
       <div class="text-xs font-mono text-stone-800 border border-stone-300 rounded px-2.5 py-1.5 bg-stone-50">
         <strong>Minor Oxides (wt%):</strong>
-        <%= minor_oxides.map { |ox, val| "#{ox} #{format('%.2f%%', val.to_f)}" }.join(" · ") %>
+        <%= minor_oxides.map { |ox, val| "#{oxide_display_label(ox)} #{format('%.2f%%', val.to_f)}" }.join(" · ") %>
       </div>
     <% end %>
 
     <%# Compact 3-Column Seger UMF Box %>
     <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs font-mono">
       <div class="border border-stone-800 p-2 bg-stone-50">
-        <div class="text-[10px] font-sans font-bold uppercase text-stone-600">SiO₂ : Al₂O₃ Ratio</div>
+        <div class="text-[10px] font-sans font-bold uppercase text-stone-600">SiO₂ : Al₂O₃ Ratio (Molar)</div>
         <div class="text-base font-extrabold text-stone-950 mt-0.5">
           <%= umf["si_al_ratio"].present? ? "#{format('%.2f', umf['si_al_ratio'].to_f)} : 1" : "—" %>
         </div>
@@ -126,7 +126,7 @@
           <% %w[CaO MgO Na2O K2O MnO Li2O SrO BaO ZnO].each do |ox| %>
             <% val = fluxes[ox].to_f %>
             <% next unless val.positive? || %w[CaO MgO Na2O K2O].include?(ox) %>
-            <span><strong><%= ox %>:</strong> <%= format("%.3f", val) %></span>
+            <span><strong><%= oxide_display_label(ox) %>:</strong> <%= format("%.3f", val) %></span>
           <% end %>
         </div>
       </div>
@@ -137,7 +137,7 @@
         </div>
         <div class="flex flex-wrap gap-x-2.5 gap-y-0.5 text-[11px]">
           <span><strong>Al₂O₃:</strong> <%= format("%.3f", intermediates["Al2O3"].to_f) %></span>
-          <span><strong>Fe₂O₃:</strong> <%= format("%.3f", intermediates["Fe2O3"].to_f) %></span>
+          <span><strong>Fe₂O₃(T):</strong> <%= format("%.3f", intermediates["Fe2O3"].to_f) %></span>
           <% if intermediates["B2O3"].to_f.positive? %>
             <span><strong>B₂O₃:</strong> <%= format("%.3f", intermediates["B2O3"].to_f) %></span>
           <% end %>
@@ -146,7 +146,7 @@
 
       <div class="border border-stone-400 p-2">
         <div class="text-[10px] font-sans font-bold uppercase text-stone-700 border-b border-stone-200 pb-0.5 mb-1">
-          RO₂ Glass Formers
+          RO₂ + R₂O₅ Glass Formers
         </div>
         <div class="flex flex-wrap gap-x-2.5 gap-y-0.5 text-[11px]">
           <span><strong>SiO₂:</strong> <%= format("%.3f", glass_formers["SiO2"].to_f) %></span>

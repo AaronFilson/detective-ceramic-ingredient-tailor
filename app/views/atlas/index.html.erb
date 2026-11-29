@@ -163,8 +163,37 @@
                     <% if meta["lab_name"].present? %>
                       <span>Lab/Instrument: <%= meta["lab_name"] %></span>
                     <% end %>
-                    <% if !assay.fuzzed_coordinates? && assay.external_id.present? && !assay.community_contributed? %>
+                    <% if assay.analytical_method_label.present? %>
+                      <span class="px-1.5 py-0.5 rounded bg-sky-50 text-[#1E4E79] border border-sky-200 font-mono text-[10px] font-semibold" data-atlas-method>
+                        <%= assay.analytical_method_label %>
+                      </span>
+                    <% end %>
+                    <% if assay.igsn.present? && !assay.fuzzed_coordinates? %>
+                      <a
+                        href="<%= assay.igsn_url %>"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="px-1.5 py-0.5 rounded bg-white text-[#1E4E79] border border-[#1E4E79]/30 font-mono text-[10px] font-semibold hover:underline"
+                        data-atlas-igsn
+                      >
+                        IGSN: <%= assay.igsn %> &#8599;
+                      </a>
+                    <% elsif !assay.fuzzed_coordinates? && assay.external_id.present? && !assay.community_contributed? %>
                       <span class="font-mono text-[11px] text-stone-500">ID: <%= assay.external_id %></span>
+                    <% end %>
+                    <% if assay.doi.present? %>
+                      <a
+                        href="<%= assay.doi_url %>"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="px-1.5 py-0.5 rounded bg-white text-stone-700 border border-stone-300 font-mono text-[10px] hover:underline"
+                        data-atlas-doi
+                      >
+                        DOI: <%= assay.doi %> &#8599;
+                      </a>
+                    <% end %>
+                    <% if assay.citation_text.present? %>
+                      <span class="text-[11px] text-stone-500 italic" data-atlas-citation><%= assay.citation_text %></span>
                     <% end %>
                   </div>
                 </div>
@@ -199,7 +228,7 @@
               <div class="grid grid-cols-4 sm:grid-cols-8 gap-1.5 pt-1">
                 <% %w[SiO2 Al2O3 Fe2O3 CaO MgO K2O Na2O LOI].each do |ox| %>
                   <div class="rounded-lg bg-[#FAF7F2] border border-[#E8DFD0] px-2 py-1.5 text-center">
-                    <div class="font-mono text-[10px] text-stone-500"><%= ox %></div>
+                    <div class="font-mono text-[10px] text-stone-500"><%= ox == "Fe2O3" ? "Fe₂O₃(T)" : ox %></div>
                     <div class="font-mono text-xs font-bold text-stone-900">
                       <%= assay.oxide_value(ox) ? format("%.2f%%", assay.oxide_value(ox)) : "—" %>
                     </div>

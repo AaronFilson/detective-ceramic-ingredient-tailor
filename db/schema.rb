@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_29_000021) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_29_000022) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "postgis"
@@ -73,6 +73,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_000021) do
     t.jsonb "minor_oxides", default: {}, null: false
     t.jsonb "trace_elements_ppm", default: {}, null: false
     t.string "analysis_method"
+    t.jsonb "spatial_provenance", default: {}, null: false
     t.index ["reference_assay_id"], name: "index_assay_results_on_reference_assay_id"
     t.index ["user_sample_id"], name: "index_assay_results_on_user_sample_id"
   end

@@ -264,6 +264,7 @@
           <div class="p-5 space-y-5">
             <%= render "samples/geologic_unit_card",
               geologic_unit: @geologic_unit,
+              sample: @sample,
               lat: @map_lat,
               lng: @map_lng,
               sample_id: @sample.persisted? ? @sample.id : nil,

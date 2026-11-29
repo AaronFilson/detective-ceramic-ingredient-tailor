@@ -86,7 +86,8 @@ module Inference
         trace_elements_ppm: final_trace_elements,
         umf_formula: final_umf,
         confidence_score: final_confidence,
-        reasoning_log: combined_log
+        reasoning_log: combined_log,
+        spatial_provenance: extract_spatial_provenance(baseline)
       )
     end
 
@@ -180,6 +181,21 @@ module Inference
       else
         fallback_umf || Chemistry::UmfCalculator.call(final_oxides)
       end
+    end
+
+    def extract_spatial_provenance(baseline)
+      prov = {}
+      prov["strategy"] = baseline.strategy.to_s if baseline.respond_to?(:strategy) && baseline.strategy.present?
+      prov["sample_count"] = baseline.sample_count.to_i if baseline.respond_to?(:sample_count) && !baseline.sample_count.nil?
+      prov["kish_n_eff"] = baseline.kish_n_eff.to_f.round(2) if baseline.respond_to?(:kish_n_eff) && !baseline.kish_n_eff.nil?
+      prov["unique_spatial_cells"] = baseline.unique_spatial_cells.to_i if baseline.respond_to?(:unique_spatial_cells) && !baseline.unique_spatial_cells.nil?
+      if baseline.respond_to?(:search_radius_meters) && baseline.search_radius_meters.present?
+        prov["search_radius_meters"] = baseline.search_radius_meters.to_i
+      end
+      if baseline.respond_to?(:matched_assay_ids) && baseline.matched_assay_ids.present?
+        prov["matched_assay_ids"] = Array(baseline.matched_assay_ids).first(50)
+      end
+      prov
     end
   end
 end

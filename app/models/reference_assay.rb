@@ -93,4 +93,72 @@ class ReferenceAssay < ApplicationRecord
       meta["FORMATION"].presence ||
       (rock_type.present? ? rock_type.to_s.tr("_", " ").titleize : "Assay ##{id}")
   end
+
+  def igsn
+    meta = raw_metadata.is_a?(Hash) ? raw_metadata : {}
+    raw = meta["igsn"].presence || meta["IGSN"].presence
+    if raw.nil? && %w[earthchem georoc navdat].include?(source.to_s) && external_id.to_s.match?(/\A(?:10\.58052\/)?[A-Z0-9]{9}\z/i)
+      raw = external_id.to_s
+    end
+    return nil if raw.blank?
+
+    cleaned = raw.to_s.strip.sub(/\A(?:https?:\/\/(?:doi\.org|igsn\.org|app\.geosamples\.org\/sample\/igsn)\/|igsn:)/i, "")
+    cleaned.match?(/\A(?:10\.58052\/)?[A-Za-z0-9._-]{5,32}\z/) ? cleaned.upcase : nil
+  end
+
+  def igsn_url
+    code = igsn
+    return nil unless code
+
+    handle = code.sub(/\A10\.58052\//, "")
+    "https://app.geosamples.org/sample/igsn/#{ERB::Util.url_encode(handle)}"
+  end
+
+  def doi
+    meta = raw_metadata.is_a?(Hash) ? raw_metadata : {}
+    raw = meta["doi"].presence || meta["DOI"].presence || meta["reference_doi"].presence || meta["CITATION_DOI"].presence
+    raw = "10.3133/ds801" if raw.blank? && source.to_s == "usgs_ds801"
+    return nil if raw.blank?
+
+    cleaned = raw.to_s.strip.sub(/\A(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)/i, "")
+    cleaned.match?(/\A10\.\d{4,9}\/\S+\z/) ? cleaned : nil
+  end
+
+  def doi_url
+    val = doi
+    val ? "https://doi.org/#{val}" : nil
+  end
+
+  def citation_text
+    meta = raw_metadata.is_a?(Hash) ? raw_metadata : {}
+    explicit = meta["citation"].presence || meta["CITATION"].presence || meta["reference"].presence || meta["REFERENCE"].presence
+    return explicit.to_s.strip.truncate(160) if explicit.present?
+
+    case source.to_s
+    when "usgs_ds801"
+      "Smith et al. (2013), USGS Data Series 801"
+    when "usgs_ngdb"
+      "USGS National Geochemical Database (NGDB)"
+    end
+  end
+
+  def analytical_method_label
+    meta = raw_metadata.is_a?(Hash) ? raw_metadata : {}
+    raw = (meta["analysis_method"] || meta["analytical_method"] || meta["method"] || meta["METHOD"]).to_s.strip
+    if raw.present?
+      down = raw.downcase
+      return "Handheld ED-pXRF" if down == "pxrf" || down.include?("portable xrf")
+      return "WD-XRF" if down == "xrf" || down == "wdxrf" || down == "wd-xrf"
+      return "ICP-MS / ICP-AES" if down.match?(/\bicp/)
+      return raw.upcase if raw.length <= 10
+      return raw.truncate(32)
+    end
+
+    case source.to_s
+    when "usgs_ds801" then "4-Acid ICP + Rietveld QXRD"
+    when "community_verified_icpms" then "Lab ICP-MS"
+    when "community_verified_xrf" then "Lab XRF"
+    when "usgs_ngdb" then "WD-XRF / ICP"
+    end
+  end
 end

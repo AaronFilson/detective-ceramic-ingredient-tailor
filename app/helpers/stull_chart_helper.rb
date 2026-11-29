@@ -10,6 +10,10 @@ module StullChartHelper
 
   UNDERFIRED_MAX_AL2O3 = 0.30
   UNDERFIRED_MAX_SIO2  = 1.50
+  REFRACTORY_AL2O3_CAP = 1.05
+
+  STULL_CITATION = "Stull, R. T. (1912), 'Influences of Variable Silica and Alumina on Porcelain Glazes of Constant RO,' Trans. Amer. Ceram. Soc., 14, 62–70"
+  STULL_METHOD_NOTE = "Adapted from Stull (1912) Cone 11 constant-RO (0.3 K₂O · 0.7 CaO) phase map for Cone 6–10 studio UMF evaluation."
 
   STULL_ZONES = {
     unfused_refractory: {
@@ -70,6 +74,8 @@ module StullChartHelper
 
     zone_key = if si < UNDERFIRED_MAX_SIO2 && al < UNDERFIRED_MAX_AL2O3
       :underfired_high_flux
+    elsif al > REFRACTORY_AL2O3_CAP
+      :unfused_refractory
     elsif al <= 0.0001
       si < UNDERFIRED_MAX_SIO2 ? :underfired_high_flux : :crazing_high_silica
     else

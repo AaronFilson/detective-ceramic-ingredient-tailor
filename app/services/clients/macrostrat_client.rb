@@ -376,7 +376,14 @@ module Clients
         "liths" => liths,
         "descrip" => descrip,
         "color" => color,
-        "refs" => refs
+        "refs" => refs,
+        "ref_title" => present_string(props["ref_title"]),
+        "ref_authors" => present_string(props["ref_authors"]),
+        "ref_year" => present_string(props["ref_year"]),
+        "ref_source" => present_string(props["ref_source"]),
+        "isbn_doi" => present_string(props["isbn_doi"]),
+        "b_int_name" => present_string(props["b_int_name"]),
+        "t_int_name" => present_string(props["t_int_name"])
       }.compact
     end
 

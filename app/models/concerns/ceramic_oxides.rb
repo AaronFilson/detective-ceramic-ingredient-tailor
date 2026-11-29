@@ -127,8 +127,8 @@ module CeramicOxides
     "TiO2"  => "RO2",
     "ZrO2"  => "RO2",
     "SnO2"  => "RO2",
-    "P2O5"  => "RO2",
-    "V2O5"  => "RO2",
+    "P2O5"  => "R2O5",
+    "V2O5"  => "R2O5",
     "CeO2"  => "RO2"
   }.freeze
 

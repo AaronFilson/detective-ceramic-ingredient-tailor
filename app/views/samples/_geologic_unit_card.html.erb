@@ -30,6 +30,20 @@
                 <%= geologic_unit.age %>
               </span>
             <% end %>
+            <% if geologic_unit.chronostratigraphic_age_bounds.present? %>
+              <span
+                class="px-2 py-0.5 rounded-full font-mono text-[10px] font-semibold bg-stone-100 text-stone-700 border border-stone-300"
+                title="ICS numeric chronostratigraphic age bounds (Macrostrat b_age – t_age)"
+                data-geologic-age-bounds
+              >
+                <%= geologic_unit.chronostratigraphic_age_bounds %>
+              </span>
+            <% end %>
+            <% if geologic_unit.boundary.present? %>
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-mono bg-emerald-50 text-emerald-900 border border-emerald-200">
+                Polygon
+              </span>
+            <% end %>
           </div>
 
           <% if geologic_unit.strat_name.present? %>
@@ -38,11 +52,40 @@
               <%= geologic_unit.strat_name %>
             </p>
           <% end %>
+
+          <% if geologic_unit.map_scale_label.present? || geologic_unit.source_id.present? || geologic_unit.primary_reference_summary.present? %>
+            <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-stone-600 pt-0.5" data-geologic-provenance>
+              <% if geologic_unit.map_scale_label.present? %>
+                <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-white border border-stone-200 text-stone-700">
+                  Scale: <%= geologic_unit.map_scale_label %>
+                </span>
+              <% end %>
+              <% if geologic_unit.macrostrat_source_url.present? %>
+                <a
+                  href="<%= geologic_unit.macrostrat_source_url %>"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="font-mono text-[10px] text-[#1E4E79] hover:underline font-semibold"
+                >
+                  Survey Source #<%= geologic_unit.source_id %> &#8599;
+                </a>
+              <% end %>
+              <% if geologic_unit.primary_reference_summary.present? %>
+                <span class="text-stone-500 italic"><%= geologic_unit.primary_reference_summary %></span>
+              <% end %>
+            </div>
+          <% end %>
         </div>
 
-        <span class="shrink-0 font-mono text-[11px] px-2 py-0.5 rounded-md bg-white border border-stone-200 text-stone-600">
-          Macrostrat #<%= geologic_unit.macrostrat_id %>
-        </span>
+        <a
+          href="<%= geologic_unit.macrostrat_sift_url %>"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Inspect primary geological map unit on Macrostrat Sift"
+          class="shrink-0 font-mono text-[11px] px-2 py-0.5 rounded-md bg-white hover:bg-stone-50 border border-stone-200 text-[#1E4E79] hover:underline transition-colors"
+        >
+          Macrostrat #<%= geologic_unit.macrostrat_id %> &#8599;
+        </a>
       </div>
 
       <% terms = geologic_unit.lithology_terms %>
@@ -54,6 +97,21 @@
               <%= term %>
             </span>
           <% end %>
+        </div>
+      <% end %>
+
+      <% catchment_meta = local_assigns[:sample]&.catchment_metadata %>
+      <% if catchment_meta.is_a?(Hash) && catchment_meta.any? %>
+        <div class="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] text-[#1E4E79]" data-upstream-catchment-provenance>
+          <span class="px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold bg-sky-50 border border-sky-200 text-[#1E4E79]">
+            USGS NLDI Upstream Basin
+          </span>
+          <span>
+            COMID <strong class="font-mono"><%= catchment_meta["comid"] || "—" %></strong>
+            <% if catchment_meta["area_sq_km"].present? %>
+              · <%= catchment_meta["area_sq_km"] %> km² watershed provenance
+            <% end %>
+          </span>
         </div>
       <% end %>
 

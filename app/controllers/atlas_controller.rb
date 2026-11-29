@@ -195,6 +195,9 @@ class AtlasController < ApplicationController
     meta = assay.raw_metadata.is_a?(Hash) ? assay.raw_metadata : {}
     unit = meta["geologic_unit"] || meta["formation"] || meta["FORMATION"]
     parts << "Geologic Unit: #{unit}" if unit.present?
+    parts << "IGSN: #{assay.igsn}" if assay.igsn.present?
+    parts << "DOI: #{assay.doi}" if assay.doi.present?
+    parts << "Citation: #{assay.citation_text}" if assay.citation_text.present?
     parts << "Coordinates fuzzed (~2 km radius) per contributor privacy preference." if assay.fuzzed_coordinates?
     parts.join(" ")
   end
