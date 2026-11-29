@@ -724,6 +724,9 @@ module Lab
         entries << "Pegmatite pathfinder K/Rb mass ratio = #{hazard_report.k_rb_ratio.round(1)}#{' (fractionated LCT pegmatite lithium signal)' if hazard_report.k_rb_ratio < Chemistry::HazardScreenerService::LCT_KRB_THRESHOLD}."
       end
 
+      overlap_alert = Array(hazard_report&.alerts).find { |a| a[:code] == "pxrf_spectral_overlap" }
+      entries << "ED-XRF spectral interference check: #{overlap_alert[:detail]}" if overlap_alert.present?
+
       if comparison.present?
         entries << "Residual calibration vs spatial heuristic: MAE #{format('%.2f', comparison[:mae])} wt%, RMSE #{format('%.2f', comparison[:rmse])} wt%."
       end

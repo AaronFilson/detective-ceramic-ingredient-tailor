@@ -253,6 +253,28 @@
                 </div>
               </fieldset>
 
+              <%# Kiln Atmosphere (Iron Redox) Selector %>
+              <fieldset class="space-y-2">
+                <legend class="text-[11px] font-semibold uppercase tracking-wider text-stone-600">
+                  4. Kiln Atmosphere (Iron Redox)
+                </legend>
+                <div class="grid grid-cols-2 gap-2">
+                  <% [ [ "oxidation", "Oxidation", "Fe₂O₃ as R₂O₃" ], [ "reduction", "Reduction", "80% FeO RO Flux" ] ].each do |atm_val, title, subtitle| %>
+                    <label class="relative flex flex-col rounded-xl border border-[#D6C7B2] bg-[#FAF7F2] px-3 py-2.5 cursor-pointer hover:border-[#1E4E79] has-[:checked]:border-[#1E4E79] has-[:checked]:bg-[#1E4E79]/10 transition-colors">
+                      <input
+                        type="radio"
+                        name="atmosphere"
+                        value="<%= atm_val %>"
+                        <%= "checked" if (@atmosphere || "oxidation") == atm_val %>
+                        class="sr-only"
+                      >
+                      <span class="text-xs font-bold text-stone-900"><%= title %></span>
+                      <span class="text-[10px] font-mono text-stone-500"><%= subtitle %></span>
+                    </label>
+                  <% end %>
+                </div>
+              </fieldset>
+
               <%# Optional Custom Recipe Name %>
               <div>
                 <%= form.label :recipe_title, "Recipe Title (Optional)", class: "block text-[11px] font-semibold uppercase tracking-wider text-stone-600 mb-1.5" %>

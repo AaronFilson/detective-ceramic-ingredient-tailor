@@ -148,6 +148,11 @@
       heuristic_assay: sample.latest_heuristic_assay_result,
       verified_lab_assay: sample.latest_verified_lab_assay %>
 
+    <%# Petrological Weathering (A-CN-K / CIA), IUGS TAS, Winkler Texture & Normative Mineralogy %>
+    <%= render "samples/petrology_diagnostics_panel",
+      sample: sample,
+      assay_result: assay_result %>
+
     <%# Oxide Breakdown Table %>
     <div class="space-y-2">
       <div class="flex items-center justify-between">

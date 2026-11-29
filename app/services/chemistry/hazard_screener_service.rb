@@ -42,7 +42,9 @@ module Chemistry
     LCT_KRB_THRESHOLD = 160.0
 
     BARIUM_MINERALS_PATTERN = /\b(barite|witherite)\b/i
-    RADIOACTIVE_MINERALS_PATTERN = /\b(monazite|carnotite)\b/i
+    RADIOACTIVE_MINERALS_PATTERN = /\b(monazite|carnotite|uraninite|pitchblende|thorite|allanite)\b/i
+    BERYLLIUM_MINERALS_PATTERN = /\b(beryl|phenakite|bertrandite|chrysoberyl|aquamarine|emerald|helvite)\b/i
+    ASBESTIFORM_MINERALS_PATTERN = /\b(tremolite|actinolite|anthophyllite|chrysotile|crocidolite|amosite|asbestos|serpentine|serpentinite|erionite)\b/i
     CHROMIUM_MINERALS_PATTERN = /\bchromite\b/i
     MANGANESE_MINERALS_PATTERN = /\bpyrolusite\b/i
     FLUORINE_MINERALS_PATTERN = /\b(fluorite|lepidolite|topaz|cryolite)\b/i
@@ -81,10 +83,12 @@ module Chemistry
       @xrd_data = normalize_xrd_hash(resolve_nearby_xrd)
 
       screen_heavy_metals_and_radioactivity!
+      screen_beryllium_and_asbestiform!
       screen_fluorine!
       screen_sulfides!
       screen_hard_rock_processing!
       screen_pxrf_and_pegmatite_pathfinders!
+      screen_edxrf_spectral_overlaps!
       screen_xrd_mineralogy!
 
       sorted_alerts = @alerts.each_with_index.sort_by do |alert, idx|
@@ -142,7 +146,7 @@ module Chemistry
       end
 
       bao_pct = effective_minor_oxide_pct("BaO", "Ba")
-      ba_minerals = matched_minerals(BARIUM_MINERALS_PATTERN)
+      ba_minerals = allow_mineral_proximity_for?("Ba", "BaO") ? matched_minerals(BARIUM_MINERALS_PATTERN) : []
       if bao_pct > 2.0 || ba_minerals.any?
         @food_safe_caution = true
         triggers = []
@@ -160,25 +164,27 @@ module Chemistry
 
       u_ppm = trace_ppm("U")
       th_ppm = trace_ppm("Th")
-      rad_minerals = matched_minerals(RADIOACTIVE_MINERALS_PATTERN)
+      rad_minerals = allow_mineral_proximity_for?("U") ? matched_minerals(RADIOACTIVE_MINERALS_PATTERN) : []
       if u_ppm > 50.0 || th_ppm > 50.0 || rad_minerals.any?
         @food_safe_caution = true
         triggers = []
         triggers << "U #{format_ppm(u_ppm)} ppm" if u_ppm > 50.0
         triggers << "Th #{format_ppm(th_ppm)} ppm" if th_ppm > 50.0
         triggers << "nearby radioactive host minerals (#{rad_minerals.join(', ')})" if rad_minerals.any?
+        activity_bq_g = (u_ppm / 81.0) + (th_ppm / 246.0)
+        activity_note = activity_bq_g.positive? ? " Estimated secular-equilibrium specific activity A_eq ≈ #{format('%.2f', activity_bq_g)} Bq/g (IAEA/NRC NORM benchmark: 1.00 Bq/g)." : ""
         add_alert(
           severity: :danger,
           category: :health,
           code: "radioactive_minerals",
           title: "Radioactive Pegmatite / Heavy-Sand Warning (U / Th)",
-          detail: "Flagged by #{triggers.join(', ')}; uranium/thorium-bearing pegmatites and heavy mineral sands emit alpha/gamma radiation and radon.",
+          detail: "Flagged by #{triggers.join(', ')}; uranium/thorium-bearing pegmatites and heavy mineral sands emit alpha/gamma radiation and radon.#{activity_note}",
           recommendation: "Avoid indoor bulk dry storage, dry grinding, and functional food-contact ware; verify radioactivity before studio use."
         )
       end
 
       cr2o3_pct = effective_minor_oxide_pct("Cr2O3", "Cr")
-      cr_minerals = matched_minerals(CHROMIUM_MINERALS_PATTERN)
+      cr_minerals = allow_mineral_proximity_for?("Cr", "Cr2O3") ? matched_minerals(CHROMIUM_MINERALS_PATTERN) : []
       if cr2o3_pct > 0.5 || cr_minerals.any?
         @food_safe_caution = true
         triggers = []
@@ -195,7 +201,7 @@ module Chemistry
       end
 
       mno_pct = [ oxide_pct("MnO"), @minor_oxides["MnO"].to_f ].max
-      mn_minerals = matched_minerals(MANGANESE_MINERALS_PATTERN)
+      mn_minerals = allow_mineral_proximity_for?("Mn", "MnO") ? matched_minerals(MANGANESE_MINERALS_PATTERN) : []
       if mno_pct > 3.0 || mn_minerals.any?
         @food_safe_caution = true
         triggers = []
@@ -257,7 +263,7 @@ module Chemistry
 
     def screen_fluorine!
       f_pct = effective_minor_oxide_pct("F", "F")
-      f_minerals = matched_minerals(FLUORINE_MINERALS_PATTERN)
+      f_minerals = allow_mineral_proximity_for?("F") ? matched_minerals(FLUORINE_MINERALS_PATTERN) : []
       return unless f_pct > 0.2 || f_minerals.any?
 
       triggers = []
@@ -277,7 +283,7 @@ module Chemistry
     def screen_sulfides!
       so3_pct = @minor_oxides["SO3"].to_f
       s_ppm = trace_ppm("S")
-      sulfide_minerals = matched_minerals(SULFIDE_MINERALS_PATTERN)
+      sulfide_minerals = allow_mineral_proximity_for?("S", "SO3") ? matched_minerals(SULFIDE_MINERALS_PATTERN) : []
       return unless so3_pct > 0.2 || s_ppm > 2000.0 || sulfide_minerals.any?
 
       triggers = []
@@ -372,8 +378,76 @@ module Chemistry
       )
     end
 
+    def screen_beryllium_and_asbestiform!
+      be_ppm = trace_ppm("Be")
+      be_minerals = allow_mineral_proximity_for?("Be") ? matched_minerals(BERYLLIUM_MINERALS_PATTERN) : []
+      if be_ppm >= 15.0 || be_minerals.any?
+        @food_safe_caution = true
+        triggers = []
+        triggers << "Be #{format_ppm(be_ppm)} ppm (>= 15 ppm)" if be_ppm >= 15.0
+        triggers << "beryllium host minerals (#{be_minerals.join(', ')})" if be_minerals.any?
+        add_alert(
+          severity: :danger,
+          category: :health,
+          code: "beryllium_toxicity",
+          title: "Beryllium (Be) Pegmatite Dust & Berylliosis Hazard",
+          detail: "Flagged by #{triggers.join(' and ')}; beryl/phenakite-bearing LCT pegmatites pose severe chronic beryllium disease (CBD / berylliosis) inhalation and leaching risks.",
+          recommendation: "Do not dry-crush or ball-mill indoors; wear P100 respiratory protection, keep off food-contact ware, and screen out blue/green hexagonal beryl crystals."
+        )
+      end
+
+      unit_and_mineral_terms = (extract_geologic_unit_terms + @mineral_terms).uniq
+      asbestiform_hits = unit_and_mineral_terms.filter_map do |term|
+        m = term.match(ASBESTIFORM_MINERALS_PATTERN)
+        m ? m[0].downcase : nil
+      end.uniq
+      if asbestiform_hits.any?
+        add_alert(
+          severity: :danger,
+          category: :health,
+          code: "asbestiform_minerals",
+          title: "Asbestiform Amphibole / Serpentine / Erionite Inhalation Hazard",
+          detail: "Detected #{asbestiform_hits.join(', ')} in local geology or mineral occurrences; fibrous tremolite/actinolite (common in wild talc/ultramafics), chrysotile serpentine, and erionite zeolites release carcinogenic mineral fibers when crushed.",
+          recommendation: "Never dry-crush or grind unverified wild talc, serpentinite, or altered volcanic tuff; confirm non-asbestiform habit via polarized-light / XRD lab analysis before studio handling."
+        )
+      end
+    end
+
+    def screen_edxrf_spectral_overlaps!
+      analysis_method = @assay_result.respond_to?(:analysis_method) ? @assay_result.analysis_method.to_s : ""
+      return unless analysis_method == "pxrf"
+
+      overlaps = []
+      if trace_ppm("Pb") >= 30.0 && trace_ppm("As") >= 15.0
+        overlaps << "Pb Lα (10.55 keV) ↔ As Kα (10.54 keV) — verify As via As Kβ (11.72 keV) and Pb via Pb Lβ (12.61 keV)"
+      end
+      if (trace_ppm("Ba") >= 1000.0 || @minor_oxides["BaO"].to_f >= 0.12) && oxide_pct("TiO2") >= 0.4
+        overlaps << "Ba Lα (4.47 keV) ↔ Ti Kα (4.51 keV) — high Ba/Ti can cross-inflate one another in ED-XRF"
+      end
+      if oxide_pct("TiO2") >= 0.8 && trace_ppm("V") >= 100.0
+        overlaps << "Ti Kβ (4.93 keV) ↔ V Kα (4.95 keV) — apparent V may reflect Ti Kβ tailing"
+      end
+      if trace_ppm("Rb") >= 250.0 && trace_ppm("U") >= 10.0
+        overlaps << "Rb Kα (13.39 keV) ↔ U Lα (13.61 keV) — high pegmatite Rb can bias apparent U Lα"
+      end
+
+      return if overlaps.empty?
+
+      add_alert(
+        severity: :info,
+        category: :pxrf,
+        code: "pxrf_spectral_overlap",
+        title: "Handheld ED-XRF Spectral Line-Overlap Advisory",
+        detail: "Co-occurring analytes share overlapping X-ray emission energies: #{overlaps.join('; ')}.",
+        recommendation: "Confirm critical trace concentrations (especially As/Pb or U/Rb) using secondary Kβ/Lβ lines or laboratory ICP-MS."
+      )
+    end
+
     def screen_xrd_mineralogy!
-      return if @xrd_data.empty?
+      if @xrd_data.empty?
+        screen_normative_quartz_fallback!
+        return
+      end
 
       smectite = xrd_pct("smectite", "montmorillonite")
       if smectite >= 15.0
@@ -412,6 +486,38 @@ module Chemistry
       end
     end
 
+    def screen_normative_quartz_fallback!
+      return if oxide_pct("SiO2") < 66.0
+      return if @user_sample.respond_to?(:wood_ash?) && @user_sample.wood_ash?
+
+      cat = @user_sample.respond_to?(:material_category) ? @user_sample.material_category.to_s : "wild_clay"
+      norm = Chemistry::NormativeMineralogyService.call(@oxides, material_category: cat)
+      return unless norm && norm.free_quartz_pct >= 45.0
+
+      add_alert(
+        severity: :warning,
+        category: :mineralogy,
+        code: "normative_high_quartz",
+        title: "High Normative Free Quartz (~#{format_pct(norm.free_quartz_pct)}%)",
+        detail: "Rational mineralogy predicts ~#{format_pct(norm.free_quartz_pct)}% free quartz (>= 45% threshold), indicating short workability and 573°C α↔β quartz-inversion cooling dunting risk.",
+        recommendation: "Blend with plastic ball/stoneware clay for throwing strength and slow kiln cooling through 600–500°C."
+      )
+    end
+
+    def allow_mineral_proximity_for?(*measured_keys)
+      return true unless @nearby_minerals_arg.nil?
+      return false if @user_sample.respond_to?(:wood_ash?) && @user_sample.wood_ash?
+
+      if @assay_result.respond_to?(:verified_lab?) && @assay_result.verified_lab?
+        raw_traces = @assay_result.respond_to?(:trace_elements_ppm) && @assay_result.trace_elements_ppm.is_a?(Hash) ? @assay_result.trace_elements_ppm : {}
+        raw_minors = @assay_result.respond_to?(:minor_oxides) && @assay_result.minor_oxides.is_a?(Hash) ? @assay_result.minor_oxides : {}
+        already_measured = measured_keys.any? { |k| raw_traces.key?(k) || raw_traces.key?(k.downcase) || raw_minors.key?(k) }
+        return false if already_measured
+      end
+
+      true
+    end
+
     def add_alert(severity:, category:, code:, title:, detail:, recommendation:)
       @alerts << {
         severity: severity,
@@ -425,6 +531,7 @@ module Chemistry
 
     def resolve_nearby_minerals
       return @nearby_minerals_arg unless @nearby_minerals_arg.nil?
+      return [] if @user_sample.respond_to?(:wood_ash?) && @user_sample.wood_ash?
       return [] unless defined?(MineralOccurrence) && sample_has_coordinates?
 
       MineralOccurrence
