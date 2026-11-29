@@ -19,7 +19,7 @@ class MethodologyController < ApplicationController
       SiO2 Al2O3 Fe2O3 CaO MgO Na2O K2O TiO2 P2O5 MnO LOI
       cia pia icv iugs_tas_volcanic irvine_baragar_series
       norm_mode norm_free_quartz_pct norm_rmsd_wt_pct
-      umf_si_al_molar coe_ppm_per_c nbo_t_ox log10_eta_cone10_pa_s optical_basicity_lambda
+      umf_si_al_molar coe_ppm_per_c nbo_t_ox log10_eta_cone10_pa_s fragility_m optical_basicity_lambda
     ]
 
     csv_data = CSV.generate(headers: true) do |csv|
@@ -33,11 +33,12 @@ class MethodologyController < ApplicationController
           ev.qa_check.raw_sum_pct, ev.qa_check.status,
           *CeramicOxides::KEYS.map { |k| c.oxides[k].to_f.round(3) },
           w.cia, w.pia, w.icv,
-          (c.material_category == "crushed_rock" ? w.tas_volcanic_name : nil),
-          (c.material_category == "crushed_rock" ? w.tas_alkaline_series : nil),
+          (c.material_category == "crushed_rock" && !c.mineral_separate ? w.tas_volcanic_name : nil),
+          (c.material_category == "crushed_rock" && !c.mineral_separate ? w.tas_alkaline_series : nil),
           n&.mode, n&.free_quartz_pct, n&.rmsd_wt_pct,
           ev.umf_oxidation["si_al_ratio"], ev.coe_report.coe,
           ev.melt_oxidation.nbo_t, ev.melt_oxidation.cone_viscosities&.dig("10"),
+          ev.melt_oxidation.fragility_m,
           ev.melt_oxidation.optical_basicity
         ])
       end
@@ -61,6 +62,12 @@ class MethodologyController < ApplicationController
       notes: "Certified Reference Material (#{crm.locality}). #{crm.citation}. #{crm.petrological_note}"
     )
     assign_sample_ownership(sample)
+    sample.geologic_unit = GeologicUnit.where(
+      "boundary IS NOT NULL AND ST_Covers(ST_MakeValid(boundary), ST_SetSRID(ST_MakePoint(?, ?), 4326))",
+      crm.longitude,
+      crm.latitude
+    ).first
+    sample.soil_profile = SoilProfile.within_radius(crm.latitude, crm.longitude, 500).first
 
     UserSample.transaction do
       sample.save!
@@ -75,6 +82,7 @@ class MethodologyController < ApplicationController
         confidence_score: 0.99,
         promoted_to_reference: false,
         spatial_provenance: {
+          "crm_key" => crm.key,
           "raw_analytical_sum_pct" => ev.qa_check.raw_sum_pct,
           "analytical_sum_qa" => ev.qa_check.status.to_s
         },
@@ -84,6 +92,13 @@ class MethodologyController < ApplicationController
           crm.petrological_note
         ]
       )
+    end
+
+    begin
+      SoilProfileLookupJob.perform_later(sample.id) if sample.soil_profile_id.nil?
+      MineralOccurrenceLookupJob.perform_later(sample.id)
+    rescue StandardError
+      nil
     end
 
     redirect_to sample_path(sample),

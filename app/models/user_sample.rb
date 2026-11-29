@@ -48,22 +48,42 @@ class UserSample < ApplicationRecord
   end
 
   def latest_assay_result
-    assay_results.order(created_at: :desc, id: :desc).first
+    latest_verified_lab_assay || latest_heuristic_assay_result || newest_record(assay_results)
   end
 
   def latest_heuristic_assay_result
-    assay_results.spatial_heuristic_estimate.order(created_at: :desc, id: :desc).first
+    if assay_results.loaded?
+      assay_results
+        .select(&:spatial_heuristic_estimate?)
+        .max_by { |ar| [ ar.created_at || Time.at(0), ar.id || 0 ] }
+    else
+      assay_results.spatial_heuristic_estimate.order(created_at: :desc, id: :desc).first
+    end
   end
 
   def latest_verified_lab_assay
-    assay_results.where(source_type: [ :verified_lab_xrf, :verified_lab_icpms ]).order(created_at: :desc, id: :desc).first
+    if assay_results.loaded?
+      assay_results
+        .select(&:verified_lab?)
+        .max_by { |ar| [ ar.created_at || Time.at(0), ar.id || 0 ] }
+    else
+      assay_results.where(source_type: [ :verified_lab_xrf, :verified_lab_icpms ]).order(created_at: :desc, id: :desc).first
+    end
   end
 
   def latest_field_observation
-    field_observations.order(created_at: :desc, id: :desc).first
+    newest_record(field_observations)
   end
 
   private
+
+  def newest_record(relation)
+    if relation.loaded?
+      relation.max_by { |rec| [ rec.created_at || Time.at(0), rec.id || 0 ] }
+    else
+      relation.order(created_at: :desc, id: :desc).first
+    end
+  end
 
   def validate_outcrop_photos
     return unless outcrop_photos.attached?

@@ -53,6 +53,76 @@ module Exporters
         }
       BIB
       <<~BIB.strip,
+        @article{fedo1995unraveling,
+          author  = {Fedo, Christopher M. and Nesbitt, H. Wayne and Young, Grant M.},
+          title   = {Unraveling the Effects of Potassium Metasomatism in Sedimentary Rocks and Paleosols, with Implications for Paleoweathering Conditions and Provenance},
+          journal = {Geology},
+          year    = {1995},
+          volume  = {23},
+          number  = {10},
+          pages   = {921--924},
+          doi     = {10.1130/0091-7613(1995)023<0921:UTEOPM>2.3.CO;2}
+        }
+      BIB
+      <<~BIB.strip,
+        @article{cox1995influence,
+          author  = {Cox, Randal and Lowe, Donald R. and Cullers, Robert L.},
+          title   = {The Influence of Sediment Recycling and Basement Composition on Evolution of Mudrock Chemistry in the Southwestern {United States}},
+          journal = {Geochimica et Cosmochimica Acta},
+          year    = {1995},
+          volume  = {59},
+          number  = {14},
+          pages   = {2919--2940},
+          doi     = {10.1016/0016-7037(95)00185-9}
+        }
+      BIB
+      <<~BIB.strip,
+        @article{parker1970index,
+          author  = {Parker, Andrew},
+          title   = {An Index of Weathering for Silicate Rocks},
+          journal = {Geological Magazine},
+          year    = {1970},
+          volume  = {107},
+          number  = {6},
+          pages   = {501--504},
+          doi     = {10.1017/S0016756800058581}
+        }
+      BIB
+      <<~BIB.strip,
+        @article{middlemost1994naming,
+          author  = {Middlemost, Eric A. K.},
+          title   = {Naming Materials in the Magma/Igneous Rock System},
+          journal = {Earth-Science Reviews},
+          year    = {1994},
+          volume  = {37},
+          number  = {3--4},
+          pages   = {215--224},
+          doi     = {10.1016/0012-8252(94)90029-9}
+        }
+      BIB
+      <<~BIB.strip,
+        @article{winkler1954bedeutung,
+          author  = {Winkler, Helmut G. F.},
+          title   = {Bedeutung der Korngr{\\"o}ssenverteilung und des Mineralbestandes von Tonen f{\\"u}r die Herstellung grobkeramischer Erzeugnisse},
+          journal = {Berichte der Deutschen Keramischen Gesellschaft},
+          year    = {1954},
+          volume  = {31},
+          pages   = {337--343}
+        }
+      BIB
+      <<~BIB.strip,
+        @article{jochum2016georem,
+          author  = {Jochum, Klaus Peter and Weis, Ulrike and Schwager, B{\\"a}rbel and Stoll, Brigitte and Wilson, Stephen A. and Haug, Gerald H. and Andreae, Meinrat O. and Enzweiler, Jacinta},
+          title   = {Reference Values Following {ISO} Guidelines for Frequently Requested Rock Reference Materials},
+          journal = {Geostandards and Geoanalytical Research},
+          year    = {2016},
+          volume  = {40},
+          number  = {3},
+          pages   = {333--350},
+          doi     = {10.1111/ggr.12094}
+        }
+      BIB
+      <<~BIB.strip,
         @article{lebas1986tas,
           author  = {Le Bas, M. J. and Le Maitre, R. W. and Streckeisen, A. and Zanettin, B.},
           title   = {A Chemical Classification of Volcanic Rocks Based on the Total Alkali--Silica Diagram},
@@ -122,6 +192,18 @@ module Exporters
         }
       BIB
       <<~BIB.strip,
+        @article{angell1995formation,
+          author  = {Angell, C. Austen},
+          title   = {Formation of Glasses from Liquids and Biopolymers},
+          journal = {Science},
+          year    = {1995},
+          volume  = {267},
+          number  = {5206},
+          pages   = {1924--1935},
+          doi     = {10.1126/science.267.5206.1924}
+        }
+      BIB
+      <<~BIB.strip,
         @book{mysen1988silicate,
           author    = {Mysen, Bjorn O.},
           title     = {Structure and Properties of Silicate Melts},
@@ -186,6 +268,7 @@ module Exporters
     def call
       entries = []
       entries << build_sample_entry
+      entries << build_crm_entry
       entries << build_geologic_unit_entry if @sample.geologic_unit.present?
       entries << build_soil_entry if @sample.soil_profile.present?
       entries.concat(build_matched_specimen_entries)
@@ -194,6 +277,23 @@ module Exporters
     end
 
     private
+
+    def build_crm_entry
+      prov = @assay_result.spatial_provenance.is_a?(Hash) ? @assay_result.spatial_provenance : {}
+      crm_key = prov["crm_key"].presence || @assay_result.lab_report_ref.to_s.downcase.gsub(/[^a-z0-9]+/, "_")
+      crm = Chemistry::CertifiedReferenceMaterials.find(crm_key)
+      return nil unless crm
+
+      yr = crm.citation.to_s[/\b(19\d{2}|20\d{2})\b/, 1] || "2016"
+      <<~BIB.strip
+        @techreport{crm_#{crm.key},
+          title       = {#{escape_bib(crm.citation)}: #{escape_bib(crm.code)} (#{escape_bib(crm.name)})},
+          institution = {#{escape_bib(crm.agency)}},
+          year        = {#{yr}},
+          howpublished = {\\url{#{sanitize_bib_raw(crm.doi_or_url)}}}
+        }
+      BIB
+    end
 
     def build_sample_entry
       coords = if @sample.latitude.present? && @sample.longitude.present?
@@ -263,13 +363,14 @@ module Exporters
           key = "specimen_doi_#{ref.doi.gsub(/[^A-Za-z0-9]/, '_').downcase}"
           next if seen_keys[key]
           seen_keys[key] = true
+          yr = ref.citation_text.to_s[/\b(19\d{2}|20\d{2})\b/, 1] || "2026"
 
           <<~BIB.strip
             @misc{#{key},
               title        = {#{escape_bib(ref.citation_text || ref.display_title)}},
               author       = {{#{escape_bib(ref.source.to_s.upcase)}}},
-              year         = {2026},
-              doi          = {#{escape_bib(ref.doi)}},
+              year         = {#{yr}},
+              doi          = {#{sanitize_bib_raw(ref.doi)}},
               note         = {Specimen: #{escape_bib(ref.display_title)}#{ref.igsn && !ref.fuzzed_coordinates? ? " (IGSN: #{escape_bib(ref.igsn)})" : ''}}
             }
           BIB
@@ -277,17 +378,22 @@ module Exporters
           key = "specimen_igsn_#{ref.igsn.gsub(/[^A-Za-z0-9]/, '_').downcase}"
           next if seen_keys[key]
           seen_keys[key] = true
+          yr = ref.citation_text.to_s[/\b(19\d{2}|20\d{2})\b/, 1] || "2026"
 
           <<~BIB.strip
             @misc{#{key},
               title        = {SESAR / IGSN Specimen #{escape_bib(ref.igsn)}: #{escape_bib(ref.display_title)}},
               author       = {{#{escape_bib(ref.source.to_s.upcase)}}},
-              year         = {2026},
-              howpublished = {\\url{#{ref.igsn_url}}}
+              year         = {#{yr}},
+              howpublished = {\\url{#{sanitize_bib_raw(ref.igsn_url)}}}
             }
           BIB
         end
       end
+    end
+
+    def sanitize_bib_raw(text)
+      text.to_s.strip.gsub(/[{}]/, "")
     end
 
     def escape_bib(text)
@@ -295,8 +401,10 @@ module Exporters
         .gsub("\\", "\\textbackslash{}")
         .gsub("&", "\\&")
         .gsub("%", "\\%")
+        .gsub("$", "\\$")
         .gsub("#", "\\#")
         .gsub("_", "\\_")
+        .gsub("^", "\\textasciicircum{}")
         .gsub("{", "\\{")
         .gsub("}", "\\}")
     end

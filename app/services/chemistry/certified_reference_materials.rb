@@ -21,6 +21,7 @@ module Chemistry
       :minor_oxides,
       :trace_elements_ppm,
       :petrological_note,
+      :mineral_separate,
       keyword_init: true
     )
 
@@ -133,7 +134,7 @@ module Chemistry
           "Ba" => 1340.0, "Zr" => 550.0, "Ce" => 410.0, "Rb" => 245.0,
           "Sr" => 240.0, "Th" => 105.0, "Pb" => 42.0, "U" => 2.4
         }.freeze,
-        petrological_note: "Proterozoic high-K calc-alkaline granitoid (CIA = 52.4 ≈ Upper Continental Crust 52.8); monazite accessory elevates Th = 105 ppm, triggering DCI Tailor's NORM specific-activity screening."
+        petrological_note: "Proterozoic high-K calc-alkaline granitoid (CIA = 52.4 ≈ Upper Continental Crust 52.8; 5.38% K₂O shifts anhydrous alkalis just across the Le Bas O3/T Quartz Monzonite boundary); monazite Th = 105 ppm triggers NORM screening."
       ).freeze,
 
       CRM.new(
@@ -157,7 +158,7 @@ module Chemistry
           "Ba" => 842.0, "Zr" => 222.0, "Rb" => 147.0, "Sr" => 108.0,
           "Li" => 51.0, "Pb" => 20.0, "Th" => 14.5, "U" => 5.6
         }.freeze,
-        petrological_note: "Benchmark Subalkaline Rhyolite (R) with highly polymerized tectosilicate network (NBO/T ≈ 0.00, log₁₀ η ≈ 4.7 Pa·s at Cone 10) requiring CaO/wood-ash RO fluxing."
+        petrological_note: "Benchmark Subalkaline Rhyolite (R) with strong polymerized tectosilicate network (NBO/T ≈ 0.00, log₁₀ η ≈ 4.39 Pa·s at Cone 10, fragility m ≈ 24.7) requiring CaO/wood-ash RO fluxing."
       ).freeze,
 
       CRM.new(
@@ -202,7 +203,8 @@ module Chemistry
         }.freeze,
         minor_oxides: { "BaO" => 0.02 }.freeze,
         trace_elements_ppm: { "Rb" => 549.0, "Ba" => 179.0 }.freeze,
-        petrological_note: "Natural ceramic potash-spar benchmark: CIA = 51.0 (unweathered feldspar = 50.0) and UMF 0.99 R₂O : 1.04 Al₂O₃ : 6.63 SiO₂ (reflecting ~5.5 wt% intergrown quartz recovered by NNLS)."
+        mineral_separate: true,
+        petrological_note: "Monomineralic pegmatite potash-spar crystal separate (CIA = 51.1 vs stoichiometric feldspar 50.0; UMF 0.99 R₂O : 1.04 Al₂O₃ : 6.36 SiO₂; whole-rock volcanic TAS N/A)."
       ).freeze,
 
       CRM.new(
@@ -265,8 +267,7 @@ module Chemistry
       return nil unless crm
 
       qa = Chemistry::AnalyticalQaService.call(raw_oxides: crm.oxides, minor_oxides: crm.minor_oxides)
-      normalized = Exporters::GlazecalcMaterialSerializer.normalize_oxides(crm.oxides, minor_oxides: crm.minor_oxides)
-      majors = normalized.slice(*CeramicOxides::KEYS)
+      majors = CeramicOxides.normalize(crm.oxides, precision: 2)
       minors = crm.minor_oxides
 
       weathering = Chemistry::WeatheringIndicesService.call(majors)

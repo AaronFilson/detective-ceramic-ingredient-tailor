@@ -11,6 +11,7 @@ module StullChartHelper
   UNDERFIRED_MAX_AL2O3 = 0.30
   UNDERFIRED_MAX_SIO2  = 1.50
   REFRACTORY_AL2O3_CAP = 1.05
+  REFRACTORY_SIO2_CAP  = 6.20
 
   STULL_CITATION = "Stull, R. T. (1912), 'Influences of Variable Silica and Alumina on Porcelain Glazes of Constant RO,' Trans. Amer. Ceram. Soc., 14, 62–70"
   STULL_METHOD_NOTE = "Adapted from Stull (1912) Cone 11 constant-RO (0.3 K₂O · 0.7 CaO) phase map for Cone 6–10 studio UMF evaluation."
@@ -68,13 +69,15 @@ module StullChartHelper
     }
   }.freeze
 
-  def stull_zone_for(al2o3:, sio2:)
+  def stull_zone_for(al2o3:, sio2:, flux_total: 1.0)
     al = al2o3.to_f
     si = sio2.to_f
 
-    zone_key = if si < UNDERFIRED_MAX_SIO2 && al < UNDERFIRED_MAX_AL2O3
+    zone_key = if flux_total.to_f <= 0.0
+      :unfused_refractory
+    elsif si < UNDERFIRED_MAX_SIO2 && al < UNDERFIRED_MAX_AL2O3
       :underfired_high_flux
-    elsif al > REFRACTORY_AL2O3_CAP
+    elsif al > REFRACTORY_AL2O3_CAP || si > REFRACTORY_SIO2_CAP
       :unfused_refractory
     elsif al <= 0.0001
       si < UNDERFIRED_MAX_SIO2 ? :underfired_high_flux : :crazing_high_silica
@@ -115,7 +118,8 @@ module StullChartHelper
       (si / al).round(3)
     end
 
-    zone = stull_zone_for(al2o3: al, sio2: si)
+    flux_tot = umf.key?("flux_total") ? umf["flux_total"].to_f : 1.0
+    zone = stull_zone_for(al2o3: al, sio2: si, flux_total: flux_tot)
 
     {
       al2o3: al.round(4),
@@ -321,24 +325,44 @@ module StullChartHelper
   def build_zone_polygons(geometry)
     max_al = geometry[:max_al2o3]
     max_si = geometry[:max_sio2]
+    melt_al = [ max_al, REFRACTORY_AL2O3_CAP ].min
+    melt_si = [ max_si, REFRACTORY_SIO2_CAP ].min
+    craze_si = [ max_si, DEFAULT_MAX_SIO2 ].min
+
+    # Draw full-frame Unfused/Refractory backdrop first when axes expand past glaze caps,
+    # then overlay the bounded Crazing, Satin/Gloss, and Matte glaze corridors.
+    ref_meta = STULL_ZONES.fetch(:unfused_refractory)
+    ref_pts = if max_al > REFRACTORY_AL2O3_CAP || max_si > REFRACTORY_SIO2_CAP
+      [ [ 0.0, 0.0 ], [ 0.0, max_si ], [ max_al, max_si ], [ max_al, 0.0 ] ]
+    else
+      stull_wedge_vertices(min_slope: 0.0, max_slope: 3.5, max_al: max_al, max_si: max_si)
+    end
+    ref_label_al, ref_label_si = zone_label_anchor(:unfused_refractory, ref_pts, max_al, max_si)
 
     wedges = [
-      { key: :crazing_high_silica, min_slope: 10.0, max_slope: nil },
-      { key: :satin_gloss,         min_slope: 6.0,  max_slope: 10.0 },
-      { key: :matte,               min_slope: 3.5,  max_slope: 6.0 },
-      { key: :unfused_refractory,  min_slope: 0.0,  max_slope: 3.5 }
-    ].map do |spec|
+      ref_meta.merge(
+        points: ref_pts.map { |al, si| "#{stull_x(al, geometry)},#{stull_y(si, geometry)}" }.join(" "),
+        label_x: stull_x(ref_label_al, geometry),
+        label_y: stull_y(ref_label_si, geometry)
+      )
+    ]
+
+    [
+      { key: :crazing_high_silica, min_slope: 10.0, max_slope: nil, box_al: melt_al, box_si: craze_si },
+      { key: :satin_gloss,         min_slope: 6.0,  max_slope: 10.0, box_al: melt_al, box_si: melt_si },
+      { key: :matte,               min_slope: 3.5,  max_slope: 6.0,  box_al: melt_al, box_si: melt_si }
+    ].each do |spec|
       meta = STULL_ZONES.fetch(spec[:key])
       data_pts = stull_wedge_vertices(
         min_slope: spec[:min_slope],
         max_slope: spec[:max_slope],
-        max_al: max_al,
-        max_si: max_si
+        max_al: spec[:box_al],
+        max_si: spec[:box_si]
       )
       svg_pts = data_pts.map { |al, si| "#{stull_x(al, geometry)},#{stull_y(si, geometry)}" }.join(" ")
-      label_al, label_si = zone_label_anchor(spec[:key], data_pts, max_al, max_si)
+      label_al, label_si = zone_label_anchor(spec[:key], data_pts, spec[:box_al], spec[:box_si])
 
-      meta.merge(
+      wedges << meta.merge(
         points: svg_pts,
         label_x: stull_x(label_al, geometry),
         label_y: stull_y(label_si, geometry)

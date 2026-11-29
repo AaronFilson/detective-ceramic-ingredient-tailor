@@ -93,20 +93,20 @@
           <div class="rounded-xl bg-[#FAF7F2] border border-[#E8DFD0] p-4 space-y-2">
             <h3 class="font-bold text-stone-900">Cell Declustering &amp; Kish Effective Sample Size</h3>
             <p>
-              Geochemical databases exhibit severe drillhole/quarry clustering. Specimens are declustered over <code>0.0025&deg;</code> (~275 m) spatial cells ($w_i = w_{\text{source}} \cdot w_{\text{lith}} \cdot w_{\text{IDW}} / n_{\text{cell}}$), and sample-count evidence is governed by <strong>Kish's (1965) effective sample size</strong> bounded by unique spatial cells $C$:
+              Geochemical databases exhibit severe drillhole/quarry clustering. Specimens are declustered over <code>0.0025&deg;</code> (~275 m) spatial cells (<i>w<sub>i</sub></i> = <i>w</i><sub>source</sub> &middot; <i>w</i><sub>lith</sub> &middot; <i>w</i><sub>IDW</sub> / <i>n</i><sub>cell</sub>), and sample-count evidence is governed by <strong>Kish's (1965) effective sample size</strong> bounded by unique spatial cells <i>C</i>:
             </p>
             <div class="rounded-lg bg-white border border-stone-200 px-3 py-2 font-mono text-[11px] text-stone-900">
               n_eff = min( C, (&Sigma; w_i)&sup2; / &Sigma; w_i&sup2; )
             </div>
             <p class="text-[11px] text-stone-600">
-              Heuristic scores are explicitly labeled <strong>Calibration Index (0–95%)</strong> alongside non-parametric <strong>IQR (P25–P75)</strong> bars, never conflated with frequentist $1-\alpha$ confidence intervals.
+              Heuristic scores are explicitly labeled <strong>Calibration Index (0–95%)</strong> alongside non-parametric <strong>IQR (P25–P75)</strong> bars, never conflated with frequentist 1 &minus; &alpha; confidence intervals.
             </p>
           </div>
 
           <div class="rounded-xl bg-[#FAF7F2] border border-[#E8DFD0] p-4 space-y-2">
             <h3 class="font-bold text-stone-900">Aitchison (1986) Log-Ratio Simplex Center</h3>
             <p>
-              Component-wise medians violate constant-sum closure ($\mathcal{S}^{D}$) and artificially zero-bias anhydrous microprobe/XRF rows. DCI Tailor replaces below-detection zeros via <strong>Mart&iacute;n-Fern&aacute;ndez et al. (2003)</strong> multiplicative replacement ($\delta = 0.005\text{ wt\%}$) and computes weighted geometric centers on the 10-oxide volatile-free simplex:
+              Component-wise medians violate constant-sum closure (<i>S<sup>D</sup></i>) and artificially zero-bias anhydrous microprobe/XRF rows. DCI Tailor replaces below-detection zeros via <strong>Mart&iacute;n-Fern&aacute;ndez et al. (2003)</strong> multiplicative replacement (&delta; = 0.005 wt%) and computes weighted geometric centers on the 10-oxide volatile-free simplex:
             </p>
             <div class="rounded-lg bg-white border border-stone-200 px-3 py-2 font-mono text-[11px] text-stone-900">
               g_j = exp(&Sigma; w&#771;_i ln x_ij), &nbsp; x&#770;_j = (100 &minus; LOI*) &middot; g_j / &Sigma; g_k
@@ -129,7 +129,7 @@
           <div class="rounded-xl bg-[#FAF7F2] border border-[#E8DFD0] p-4 space-y-2">
             <h3 class="font-bold text-stone-900">CIA, PIA, ICV, WIP &amp; McLennan CaO*</h3>
             <p>
-              Molar oxide proportions quantify feldspar-to-kaolinite hydrolysis. Silicate $\text{CaO}^*$ subtracts fluorapatite ($\frac{10}{3}\text{P}_2\text{O}_5$) and applies <strong>McLennan's (1993)</strong> $\text{CaO}^* \le \text{Na}_2\text{O}$ cap when $\text{LOI} \ge 2.5\text{ wt\%}$:
+              Molar oxide proportions quantify feldspar-to-kaolinite hydrolysis. Silicate CaO* subtracts fluorapatite ((10/3) P₂O₅) and applies <strong>McLennan's (1993)</strong> CaO* &le; Na₂O cap when LOI &ge; 2.5 wt%:
             </p>
             <div class="rounded-lg bg-white border border-stone-200 px-3 py-2 font-mono text-[11px] text-stone-900 space-y-1">
               <div>CIA = 100 &middot; Al₂O₃ / (Al₂O₃ + CaO* + Na₂O + K₂O)</div>
@@ -137,14 +137,14 @@
               <div>ICV = (Fe₂O₃ + K₂O + Na₂O + CaO* + MgO + MnO + TiO₂) / Al₂O₃</div>
             </div>
             <p class="text-[11px] text-stone-600">
-              Non-silicate carbonates/ashes and low-$\text{Al}_2\text{O}_3$ ultramafics are explicitly gated so limestone or serpentinite is never misclassified as weathered kaolin.
+              Non-silicate carbonates/ashes, high-volatile kerogen marlstones, and low-Al₂O₃ ultramafics are explicitly gated so limestone, oil shale, or serpentinite is never misclassified as weathered kaolin or fresh feldspar.
             </p>
           </div>
 
           <div class="rounded-xl bg-[#FAF7F2] border border-[#E8DFD0] p-4 space-y-2">
             <h3 class="font-bold text-stone-900">IUGS TAS (Le Bas 1986) &amp; Irvine–Baragar (1971)</h3>
             <p>
-              Hard-rock samples are normalized to a 100% volatile-free basis across all 15 official IUGS polygons with <strong>Middlemost (1994)</strong> plutonic equivalents and the exact 6th-order <strong>Irvine &amp; Baragar (1971, Appendix II)</strong> magma-series divide ($A = \text{Na}_2\text{O}+\text{K}_2\text{O}$):
+              Whole-rock igneous samples are normalized to a 100% volatile-free basis across all 15 official IUGS polygons with <strong>Middlemost (1994)</strong> plutonic equivalents and the exact 6th-order <strong>Irvine &amp; Baragar (1971, Appendix II)</strong> magma-series divide (<i>A</i> = Na₂O + K₂O):
             </p>
             <div class="rounded-lg bg-white border border-stone-200 px-3 py-2 font-mono text-[10px] text-stone-900">
               SiO₂(A) = 39 + 3.9492A &minus; 2.1111A&sup2; + 0.86096A&sup3; &minus; 0.15188A&#8308; + 0.01203A&#8309; &minus; 0.00033539A&#8310;
@@ -154,7 +154,7 @@
           <div class="rounded-xl bg-[#FAF7F2] border border-[#E8DFD0] p-4 space-y-2">
             <h3 class="font-bold text-stone-900">Dual-Mode NNLS Normative Solver</h3>
             <p>
-              <code>NormativeMineralogyService</code> minimizes $\|W(Ax - b)\|_2^2$ subject to $x \ge 0$:
+              <code>NormativeMineralogyService</code> minimizes &Vert;<i>W</i>(<i>Ax</i> &minus; <i>b</i>)&Vert;<sub>2</sub><sup>2</sup> subject to <i>x</i> &ge; 0:
             </p>
             <ul class="list-disc pl-4 space-y-1 text-[11px]">
               <li><strong>MINSQ Clay/Sediment Basis</strong> (Herrmann &amp; Berry, 2002): Quartz, Kaolinite, Illite, Smectite, Chlorite, Albite, K-Feldspar, Anorthite, Calcite, Dolomite, Hematite, Anatase, Apatite (gating carbonates when <code>vinegar_fizz = none</code>).</li>
@@ -175,14 +175,14 @@
           <div class="rounded-xl bg-[#FAF7F2] border border-[#E8DFD0] p-4 space-y-2">
             <h3 class="font-bold text-stone-900">Redox-Aware Seger UMF &amp; Stull (1912)</h3>
             <p>
-              Unity Molecular Formula normalizes $\sum(\text{R}_2\text{O} + \text{RO}) = 1.000$ against $\text{R}_2\text{O}_3$ intermediates and $\text{RO}_2 + \text{R}_2\text{O}_5$ network formers. In <strong>Cone 10 Reduction</strong>, 80% of molar Fe partitions into divalent $\text{FeO}$ ($\text{RO}$ fayalite flux) while 20% remains $\text{Fe}_2\text{O}_3$, shifting $\text{SiO}_2$ and $\text{Al}_2\text{O}_3$ UMF coordinates on the <strong>Stull (1912)</strong> diagram.
+              Unity Molecular Formula normalizes &Sigma;(R₂O + RO) = 1.000 against R₂O₃ intermediates and RO₂ + R₂O₅ network formers. In <strong>Cone 10 Reduction</strong>, 80% of molar Fe partitions into divalent FeO (RO fayalite flux) while 20% remains Fe₂O₃, shifting SiO₂ and Al₂O₃ UMF coordinates on the <strong>Stull (1912)</strong> diagram.
             </p>
           </div>
 
           <div class="rounded-xl bg-[#FAF7F2] border border-[#E8DFD0] p-4 space-y-2">
-            <h3 class="font-bold text-stone-900">Mysen (1988) NBO/T &amp; Giordano et al. (2008) VFT</h3>
+            <h3 class="font-bold text-stone-900">Mysen (1988) NBO/T, Giordano VFT &amp; Angell Fragility m</h3>
             <p>
-              <code>MeltPhysicsService</code> computes Non-Bridging Oxygens per Tetrahedron after charge-balancing tetrahedral $\text{Al}^{\text{IV}}$, $\text{Fe}^{3+,\text{IV}}$, and Dell–Bray–Xiao $\text{B}^{\text{IV}}$ against $Q_{\text{mod}} = n_{\text{M}^+} + 2n_{\text{M}^{2+}}$, and evaluates <strong>Giordano, Russell &amp; Dingwell (2008, Table 1)</strong> non-Arrhenian melt viscosity at Cones 04, 6, and 10:
+              <code>MeltPhysicsService</code> computes Non-Bridging Oxygens per Tetrahedron after charge-balancing tetrahedral Al<sup>IV</sup>, Fe<sup>3+,IV</sup>, and Dell–Bray–Xiao B<sup>IV</sup> against <i>Q</i><sub>mod</sub> = <i>n</i><sub>M<sup>+</sup></sub> + 2<i>n</i><sub>M<sup>2+</sup></sub>, and evaluates <strong>Giordano, Russell &amp; Dingwell (2008, Table 1)</strong> non-Arrhenian melt viscosity plus <strong>Angell (1995)</strong> kinetic fragility <i>m</i> = <i>B&middot;T<sub>g</sub></i> / (<i>T<sub>g</sub></i> &minus; <i>C</i>)&sup2;:
             </p>
             <div class="rounded-lg bg-white border border-stone-200 px-3 py-2 font-mono text-[11px] text-stone-900">
               log₁₀ &eta; (Pa&middot;s) = &minus;4.55 + B(X) / (T(K) &minus; C(X))
@@ -192,7 +192,7 @@
           <div class="rounded-xl bg-[#FAF7F2] border border-[#E8DFD0] p-4 space-y-2">
             <h3 class="font-bold text-stone-900">Optical Basicity &Lambda; &amp; Linear COE</h3>
             <p>
-              Oxygen-equivalent weighted <strong>Duffy &amp; Ingram (1976)</strong> optical basicity ($\Lambda = \sum n_i z_{\text{O},i}\Lambda_i / \sum n_i z_{\text{O},i}$) predicts transition-metal ($\text{Fe, Cu, Co, Mn}$) valence/coordination color shifts, while <strong>English–Turner / Mayer–Havas</strong> factors predict linear glaze thermal expansion in $\times 10^{-6}\text{ /}^\circ\text{C}$ ($\text{ppm/K}$).
+              Oxygen-equivalent weighted <strong>Duffy &amp; Ingram (1976)</strong> optical basicity (&Lambda; = &Sigma; <i>n<sub>i</sub> z</i><sub>O,<i>i</i></sub> &Lambda;<sub><i>i</i></sub> / &Sigma; <i>n<sub>i</sub> z</i><sub>O,<i>i</i></sub>) predicts transition-metal (Fe, Cu, Co, Mn) valence/coordination color shifts, while <strong>English–Turner / Mayer–Havas</strong> factors predict linear glaze thermal expansion in &times; 10<sup>&minus;6</sup> /&deg;C (ppm/K).
             </p>
           </div>
         </div>
@@ -209,14 +209,14 @@
           <div class="rounded-xl bg-[#FAF7F2] border border-[#E8DFD0] p-4 space-y-1.5">
             <h3 class="font-bold text-stone-900">Washington (1917) / Rollinson (1993) Closure &amp; Ferrous LOI</h3>
             <p>
-              Pre-normalization lab XRF totals are audited against the standard <code>98.0–101.5 wt%</code> acceptance window before 100% closure, avoiding <code>FeOT/Fe₂O₃*</code> double-counting and permitting negative gravimetric <code>LOI &isin; [-2.5%, 0%)</code> on fresh ferrous basalts ($2\text{FeO} + \frac{1}{2}\text{O}_2 \to \text{Fe}_2\text{O}_3$, $+0.11135\text{ wt\%}$ oxygen gain; Lechler &amp; Desilets, 1987). USGS DS-801 4-acid ICP analyses reconstruct volatilized $\text{SiF}_4\uparrow$ silica from Rietveld QXRD mineral stoichiometries (including amorphous volcanic glass).
+              Pre-normalization lab XRF totals are audited against the standard <code>98.0–101.5 wt%</code> acceptance window before 100% closure, avoiding <code>FeOT/Fe₂O₃*</code> double-counting and permitting negative gravimetric <code>LOI &isin; [-2.5%, 0%)</code> on fresh ferrous basalts (2FeO + &frac12;O₂ &rarr; Fe₂O₃, +0.11135 wt% oxygen gain; Lechler &amp; Desilets, 1987). USGS DS-801 4-acid ICP analyses reconstruct volatilized SiF₄&uarr; silica from Rietveld QXRD mineral stoichiometries (including amorphous volcanic glass).
             </p>
           </div>
 
           <div class="rounded-xl bg-[#FAF7F2] border border-[#E8DFD0] p-4 space-y-1.5">
             <h3 class="font-bold text-stone-900">Toxic Trace, NORM, Fibrous Silicate &amp; pXRF Line-Overlap Screening</h3>
             <p>
-              <code>HazardScreenerService</code> screens toxic heavy metals (<code>Pb, Cd, As, Ba, Cr, Mn, V</code>), pegmatite <strong>Beryllium (<code>Be &ge; 15 ppm</code> / beryl)</strong>, <strong>asbestiform amphiboles/serpentines/erionite</strong>, secular-equilibrium radioactivity ($A_{\text{eq}} = \text{U}/81 + \text{Th}/246\text{ Bq/g}$), LCT pegmatite <code>K/Rb &lt; 160</code> lithium pathfinders, and handheld ED-pXRF spectral interferences (<code>Pb L&alpha;/As K&alpha;</code>, <code>Ba L&alpha;/Ti K&alpha;</code>, <code>Ti K&beta;/V K&alpha;</code>, <code>Rb K&alpha;/U L&alpha;</code>).
+              <code>HazardScreenerService</code> screens toxic heavy metals (<code>Pb, Cd, As, Ba, Cr, Mn, V</code>), pegmatite <strong>Beryllium (<code>Be &ge; 15 ppm</code> / beryl)</strong>, <strong>asbestiform amphiboles/serpentines/erionite</strong>, secular-equilibrium radioactivity (<i>A</i><sub>eq</sub> = U/81 + Th/246 Bq/g), LCT pegmatite <code>K/Rb &lt; 160</code> lithium pathfinders, and handheld ED-pXRF spectral interferences (<code>Pb L&alpha;/As K&alpha;</code>, <code>Ba L&alpha;/Ti K&alpha;</code>, <code>Ti K&beta;/V K&alpha;</code>, <code>Rb K&alpha;/U L&alpha;</code>).
             </p>
           </div>
         </div>
@@ -295,7 +295,7 @@
                 <circle cx="<%= pt[:x] %>" cy="<%= pt[:y] %>" r="5.2" fill="<%= pt[:clay] ? '#1F5C4A' : '#1E4E79' %>" stroke="#FFFFFF" stroke-width="1.8">
                   <title><%= pt[:full_label] %></title>
                 </circle>
-                <text x="<%= pt[:x] + 7 %>" y="<%= pt[:y] + 3 %>" font-size="8.5" font-weight="700" fill="#1C1917"><%= pt[:code] %></text>
+                <text x="<%= pt[:label_x] %>" y="<%= pt[:label_y] %>" font-size="8.5" font-weight="700" fill="#1C1917"><%= pt[:code] %></text>
               <% end %>
               <text x="<%= ag[:top_x] %>" y="<%= ag[:top_y] - 14 %>" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1C1917">A (Al₂O₃ · Kaolinite CIA=100)</text>
               <text x="<%= ag[:left_x] %>" y="<%= ag[:bottom_y] + 16 %>" text-anchor="start" font-size="9.5" font-weight="700" fill="#1C1917">CN (CaO* + Na₂O)</text>
@@ -336,7 +336,10 @@
                     </span>
                   </td>
                   <td class="py-2.5 px-2 whitespace-nowrap">
-                    <% if c.material_category == "crushed_rock" && w.tas_volcanic_name.present? %>
+                    <% if c.mineral_separate %>
+                      <div class="font-semibold text-stone-800">Mineral Separate (K-Feldspar)</div>
+                      <div class="font-mono text-[10px] text-stone-500">TAS N/A · CIA <%= w.cia || "N/A" %></div>
+                    <% elsif c.material_category == "crushed_rock" && w.tas_volcanic_name.present? %>
                       <div class="font-semibold text-[#1E4E79]"><%= w.tas_volcanic_name %></div>
                       <div class="font-mono text-[10px] text-stone-500"><%= w.tas_alkaline_series || "Silicate" %> · CIA <%= w.cia || "N/A" %></div>
                     <% elsif w.cia.present? %>
@@ -362,7 +365,7 @@
                     <div class="text-[10px] text-stone-500">COE <%= format("%.2f", ev.coe_report.coe) %></div>
                   </td>
                   <td class="py-2.5 px-2 font-mono text-right tabular-nums whitespace-nowrap">
-                    <div>NBO/T <strong><%= format("%.2f", mp.nbo_t) %></strong></div>
+                    <div>NBO/T <strong><%= format("%.2f", mp.nbo_t) %></strong><% if mp.fragility_m.present? %> · m <strong><%= format("%.1f", mp.fragility_m) %></strong><% end %></div>
                     <div class="text-[10px] text-stone-500">
                       η₁₀ <%= mp.cone_viscosities ? format("%.2f", mp.cone_viscosities["10"]) : "sub-liq" %> · Λ <%= mp.optical_basicity ? format("%.2f", mp.optical_basicity) : "—" %>
                     </div>

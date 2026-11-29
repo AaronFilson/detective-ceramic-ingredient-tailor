@@ -43,6 +43,9 @@
           <strong>Target:</strong> Cone <%= @blend_result.target_cone %> <%= @blend_result.surface.capitalize %> (<%= band[:label] %>)
         </span>
         <span>
+          <strong>Atmosphere:</strong> <%= @blend_result.reduction? ? "Reduction (80% FeO RO Flux)" : "Oxidation" %>
+        </span>
+        <span>
           <strong>Stull Zone:</strong> <%= optimal.stull_zone %> (<%= format("%.1f%%", optimal.fit_score) %> Fit)
         </span>
         <% if coe_report.present? %>
@@ -188,6 +191,29 @@
       <div class="text-xs border border-stone-400 p-2">
         <strong>Glaze Fit Note (<%= format("%.2f", coe_report.coe) %> ×10⁻⁶ /°C — <%= coe_report.risk_label %>):</strong>
         <%= coe_report.guidance %>
+      </div>
+    <% end %>
+
+    <% mp = optimal.respond_to?(:melt_physics) ? optimal.melt_physics : nil %>
+    <% if mp.present? %>
+      <div class="border border-stone-800 p-2.5 space-y-2 bg-white" data-print-blend-melt-physics>
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+          <span>
+            <strong>Melt Polymerization (NBO/T):</strong> <%= format("%.3f", mp.nbo_t) %> (<%= mp.polymerization_label %>)
+          </span>
+          <% if mp.target_cone_log10_eta.present? %>
+            <span>
+              <strong>Giordano (2008) log₁₀ η(Δ<%= @blend_result.target_cone %>):</strong> <%= format("%.2f", mp.target_cone_log10_eta) %> Pa·s
+              <% if mp.fragility_m.present? %> · <strong>m = <%= format("%.1f", mp.fragility_m) %></strong> (<%= mp.fragility_label %>)<% end %>
+            </span>
+          <% end %>
+          <% if mp.optical_basicity.present? %>
+            <span><strong>Optical Basicity Λ:</strong> <%= format("%.3f", mp.optical_basicity) %></span>
+          <% end %>
+        </div>
+        <% if mp.grd_applicable %>
+          <%= render "shared/vft_viscosity_chart", melt_physics: mp, target_cone: @blend_result.target_cone %>
+        <% end %>
       </div>
     <% end %>
   </section>

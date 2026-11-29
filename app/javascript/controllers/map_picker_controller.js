@@ -223,6 +223,9 @@ export default class extends Controller {
     const lat = parseFloat(event.params.lat)
     const lng = parseFloat(event.params.lng)
     const zoom = parseInt(event.params.zoom, 10) || 10
+    if (event.params.category && this.hasCategoryInputTarget) {
+      this.categoryInputTarget.value = event.params.category
+    }
     this.selectPoint(lat, lng, { pan: true, zoom })
   }
 
@@ -382,6 +385,7 @@ export default class extends Controller {
       case "usgs_mrds": return "USGS MRDS"
       case "mindat": return "Mindat"
       case "pnw_seed":
+      case "pnw_curated_atlas":
       case "curated_pnw": return "PNW Atlas"
       default: return source ? String(source).replace(/_/g, " ") : "Mineral"
     }

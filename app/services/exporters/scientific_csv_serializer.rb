@@ -17,7 +17,7 @@ module Exporters
         cia pia icv wip iugs_tas_volcanic iugs_tas_plutonic irvine_baragar_series
         norm_mode norm_free_quartz_pct norm_phyllosilicates_pct norm_feldspars_pct norm_carbonates_pct norm_rmsd_wt_pct
         umf_r2o umf_ro umf_al2o3 umf_sio2 umf_si_al_molar coe_ppm_per_c
-        nbo_t_ox nbo_t_red log10_eta_cone6_pa_s log10_eta_cone10_pa_s optical_basicity_lambda
+        nbo_t_ox nbo_t_red log10_eta_cone6_pa_s log10_eta_cone10_pa_s fragility_m optical_basicity_lambda
       ]
     ).freeze
 
@@ -88,6 +88,7 @@ module Exporters
             melt_red.nbo_t,
             melt_ox.cone_viscosities&.dig("6"),
             melt_ox.cone_viscosities&.dig("10"),
+            melt_ox.fragility_m,
             melt_ox.optical_basicity
           ]
         )

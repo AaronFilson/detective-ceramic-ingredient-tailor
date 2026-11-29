@@ -623,7 +623,11 @@ module Chemistry
       blended_minors = normalized.slice(*BLENDABLE_MINOR_KEYS).select { |_, val| val.positive? }
 
       umf = Chemistry::UmfCalculator.call(blended_majors, minor_oxides: blended_minors, atmosphere: @atmosphere)
-      coe_report = Chemistry::CoeCalculator.call(umf, oxides: blended_majors, minor_oxides: blended_minors)
+      coe_report = if @atmosphere == "reduction"
+        Chemistry::CoeCalculator.call(umf)
+      else
+        Chemistry::CoeCalculator.call(umf, oxides: blended_majors, minor_oxides: blended_minors)
+      end
       melt_physics = Chemistry::MeltPhysicsService.call(
         umf,
         oxides: blended_majors,

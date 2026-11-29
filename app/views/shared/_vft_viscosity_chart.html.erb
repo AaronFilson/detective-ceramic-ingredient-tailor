@@ -1,0 +1,71 @@
+<% vft_svg = vft_viscosity_svg_data(
+  local_assigns[:melt_physics],
+  target_cone: local_assigns[:target_cone],
+  comparison_melt: local_assigns[:comparison_melt]
+) %>
+<% if vft_svg.present? %>
+  <div class="rounded-lg bg-[#FCFBF8] border border-stone-200 p-2.5 space-y-1" data-vft-viscosity-chart>
+    <div class="flex flex-wrap items-center justify-between gap-2 text-[10px]">
+      <span class="font-bold uppercase tracking-wider text-stone-700">
+        Non-Arrhenian VFT Melt Viscosity Curve (900–1400 °C)
+      </span>
+      <span class="font-mono text-stone-500">
+        Shaded green: Mature Glaze Window (2.3–4.0 log₁₀ Pa·s)
+      </span>
+    </div>
+    <svg
+      viewBox="0 0 <%= vft_svg[:width] %> <%= vft_svg[:height] %>"
+      role="img"
+      aria-label="Giordano et al. (2008) VFT silicate melt viscosity versus temperature curve across Orton cones"
+      class="w-full h-auto"
+    >
+      <defs>
+        <clipPath id="<%= vft_svg[:clip_id] %>">
+          <rect x="<%= vft_svg[:left] %>" y="<%= vft_svg[:top] %>" width="<%= vft_svg[:plot_w] %>" height="<%= vft_svg[:plot_h] %>" />
+        </clipPath>
+      </defs>
+
+      <rect x="<%= vft_svg[:left] %>" y="<%= vft_svg[:top] %>" width="<%= vft_svg[:plot_w] %>" height="<%= vft_svg[:plot_h] %>" fill="#FAF7F2" stroke="#44403C" stroke-width="1.1" />
+      <rect x="<%= vft_svg[:left] %>" y="<%= vft_svg[:corridor_y] %>" width="<%= vft_svg[:plot_w] %>" height="<%= vft_svg[:corridor_h] %>" fill="#D8EDE3" fill-opacity="0.65" />
+      <rect x="<%= vft_svg[:left] %>" y="<%= vft_svg[:runny_y] %>" width="<%= vft_svg[:plot_w] %>" height="<%= vft_svg[:runny_h] %>" fill="#FDE8E8" fill-opacity="0.35" />
+
+      <line x1="<%= vft_svg[:left] %>" y1="<%= vft_svg[:corridor_y] %>" x2="<%= vft_svg[:right] %>" y2="<%= vft_svg[:corridor_y] %>" stroke="#2F6F5E" stroke-width="0.9" stroke-dasharray="3,3" />
+      <line x1="<%= vft_svg[:left] %>" y1="<%= vft_svg[:runny_y] %>" x2="<%= vft_svg[:right] %>" y2="<%= vft_svg[:runny_y] %>" stroke="#963B1D" stroke-width="0.8" stroke-dasharray="3,3" />
+      <text x="<%= vft_svg[:left] + 6 %>" y="<%= vft_svg[:corridor_y] + 11 %>" font-size="8" font-weight="700" fill="#1E4B3F">Mature Glaze Window (2.3–4.0)</text>
+      <text x="<%= vft_svg[:left] + 6 %>" y="<%= vft_svg[:bottom] - 5 %>" font-size="7.5" fill="#963B1D">Runny / Off-Pot Risk (&lt;2.3)</text>
+
+      <% vft_svg[:y_ticks].each do |yt| %>
+        <line x1="<%= vft_svg[:left] %>" y1="<%= yt[:y] %>" x2="<%= vft_svg[:right] %>" y2="<%= yt[:y] %>" stroke="#E5DEC9" stroke-width="0.6" />
+        <line x1="<%= vft_svg[:left] - 4 %>" y1="<%= yt[:y] %>" x2="<%= vft_svg[:left] %>" y2="<%= yt[:y] %>" stroke="#44403C" stroke-width="1" />
+        <text x="<%= vft_svg[:left] - 7 %>" y="<%= yt[:y] + 3 %>" text-anchor="end" font-size="8.5" font-family="monospace" fill="#57534E"><%= yt[:val] %></text>
+      <% end %>
+
+      <% vft_svg[:x_ticks].each do |xt| %>
+        <line x1="<%= xt[:x] %>" y1="<%= vft_svg[:bottom] %>" x2="<%= xt[:x] %>" y2="<%= vft_svg[:bottom] + 4 %>" stroke="#44403C" stroke-width="1" />
+        <text x="<%= xt[:x] %>" y="<%= vft_svg[:bottom] + 14 %>" text-anchor="middle" font-size="8.5" font-family="monospace" fill="#57534E"><%= xt[:val] %></text>
+      <% end %>
+
+      <% vft_svg[:cones].each do |cone| %>
+        <line x1="<%= cone[:x] %>" y1="<%= vft_svg[:top] %>" x2="<%= cone[:x] %>" y2="<%= vft_svg[:bottom] %>" stroke="<%= cone[:active] ? '#1E4E79' : '#A8A29E' %>" stroke-width="<%= cone[:active] ? '1.2' : '0.8' %>" stroke-dasharray="2,2" />
+        <text x="<%= cone[:label_x] %>" y="<%= vft_svg[:top] - 5 %>" text-anchor="middle" font-size="8" font-family="monospace" font-weight="<%= cone[:active] ? '700' : '600' %>" fill="<%= cone[:active] ? '#1E4E79' : '#57534E' %>"><%= cone[:short_label] %></text>
+      <% end %>
+
+      <g clip-path="url(#<%= vft_svg[:clip_id] %>)">
+        <% if vft_svg[:comparison_polyline].present? %>
+          <polyline points="<%= vft_svg[:comparison_polyline] %>" fill="none" stroke="#1E4E79" stroke-width="1.6" stroke-dasharray="4,3" />
+        <% end %>
+        <polyline points="<%= vft_svg[:curve_polyline] %>" fill="none" stroke="#B84A27" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+      </g>
+
+      <% vft_svg[:cones].each do |cone| %>
+        <% next unless cone[:y].present? %>
+        <circle cx="<%= cone[:x] %>" cy="<%= cone[:y] %>" r="<%= cone[:active] ? '4.8' : '3.6' %>" fill="<%= cone[:active] ? '#1E4E79' : '#B84A27' %>" stroke="#FFFFFF" stroke-width="1.5">
+          <title><%= cone[:short_label] %> (<%= cone[:temp_c] %> °C): log₁₀ η = <%= format("%.2f", cone[:eta]) %> Pa·s</title>
+        </circle>
+      <% end %>
+
+      <text x="<%= vft_svg[:left] + (vft_svg[:plot_w] / 2.0) %>" y="<%= vft_svg[:height] - 5 %>" text-anchor="middle" font-size="9" font-weight="700" fill="#1C1917">Temperature (°C · Orton Cones Δ06–Δ12)</text>
+      <text x="12" y="<%= vft_svg[:top] + (vft_svg[:plot_h] / 2.0) %>" text-anchor="middle" font-size="9" font-weight="700" fill="#1C1917" transform="rotate(-90 12 <%= vft_svg[:top] + (vft_svg[:plot_h] / 2.0) %>)">log₁₀ η (Pa·s)</text>
+    </svg>
+  </div>
+<% end %>

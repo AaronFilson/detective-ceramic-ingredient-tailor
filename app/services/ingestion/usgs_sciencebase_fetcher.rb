@@ -208,7 +208,7 @@ module Ingestion
     def discover_csv_urls
       response_body = http_get_with_retries(
         @catalog_url,
-        params: { q: @query, format: "json", max: @max_items },
+        params: { q: @query, format: "json", max: @max_items, fields: "files,webLinks,title,summary" },
         accept: "application/json"
       )
       payload = parse_json!(response_body)
@@ -345,7 +345,7 @@ module Ingestion
     def filter_csv_to_bbox(csv_body, bbox)
       cleaned = csv_body.to_s.encode("UTF-8", invalid: :replace, undef: :replace, replace: "").sub(/\A\uFEFF/, "")
       first_line = cleaned.lines.find { |l| !l.strip.empty? } || ""
-      col_sep = first_line.include?("\t") && !first_line.include?(",") ? "\t" : ","
+      col_sep = first_line.count("\t") > first_line.count(",") ? "\t" : ","
 
       table = CSV.parse(cleaned, headers: true, col_sep: col_sep, liberal_parsing: true)
       headers = table.headers
