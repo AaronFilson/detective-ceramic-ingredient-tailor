@@ -125,6 +125,7 @@
       <%# Dominant Clay-Rich Digging Depth Banner %>
       <% if best_horizon.present? %>
         <% depth_range = [ best_horizon["top_cm"], best_horizon["bottom_cm"] ].compact.join("–") %>
+        <% best_hz_decoded = decode_pedogenic_horizon(best_horizon["hzname"]) %>
         <div class="rounded-lg bg-[#B84A27]/10 border border-[#B84A27]/25 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div class="text-stone-900">
             <span class="font-bold text-[#963B1D]">Best clay horizon:</span>
@@ -136,6 +137,11 @@
             <strong><%= number_with_precision(best_horizon["clay_pct"].to_f, precision: 1, strip_insignificant_zeros: true) %>% clay</strong><% if best_horizon["plasticity_index"].present? %>,
               <span class="font-mono">PI <%= number_with_precision(best_horizon["plasticity_index"].to_f, precision: 1, strip_insignificant_zeros: true) %></span><% elsif best_horizon["cec_cmol_kg"].present? %>,
               <span class="font-mono">CEC <%= number_with_precision(best_horizon["cec_cmol_kg"].to_f, precision: 1, strip_insignificant_zeros: true) %> cmol/kg</span><% end %>
+            <% if best_hz_decoded.present? %>
+              <div class="text-[11px] text-stone-600 mt-0.5" data-pedogenic-horizon-decoded>
+                <%= best_hz_decoded %>
+              </div>
+            <% end %>
           </div>
 
           <% if high_carbonate %>
@@ -173,13 +179,21 @@
                 <% is_best = best_horizon.present? && hz == best_horizon %>
                 <% clay_val = hz["clay_pct"].present? ? hz["clay_pct"].to_f.clamp(0.0, 100.0) : nil %>
                 <% depth_str = [ hz["top_cm"], hz["bottom_cm"] ].compact.join("–") %>
+                <% hz_decoded = decode_pedogenic_horizon(hz["hzname"]) %>
                 <tr class="<%= is_best ? 'bg-[#B84A27]/[0.06]' : 'hover:bg-[#FAF7F2]/70' %>">
-                  <td class="py-1.5 pl-3 pr-2 font-mono font-bold text-stone-900 whitespace-nowrap">
-                    <span><%= hz["hzname"].presence || "—" %></span>
-                    <% if is_best %>
-                      <span class="ml-1 px-1.5 py-0.5 rounded text-[9px] font-sans font-bold uppercase bg-[#B84A27] text-white">
-                        Dig
-                      </span>
+                  <td class="py-1.5 pl-3 pr-2 text-stone-900" <% if hz_decoded.present? %>title="<%= hz_decoded %>"<% end %>>
+                    <div class="font-mono font-bold whitespace-nowrap">
+                      <span><%= hz["hzname"].presence || "—" %></span>
+                      <% if is_best %>
+                        <span class="ml-1 px-1.5 py-0.5 rounded text-[9px] font-sans font-bold uppercase bg-[#B84A27] text-white">
+                          Dig
+                        </span>
+                      <% end %>
+                    </div>
+                    <% if hz_decoded.present? %>
+                      <div class="font-sans font-normal text-[10px] text-stone-500 leading-tight max-w-[190px] truncate">
+                        <%= hz_decoded %>
+                      </div>
                     <% end %>
                   </td>
                   <td class="py-1.5 px-2 font-mono text-stone-600 tabular-nums whitespace-nowrap">

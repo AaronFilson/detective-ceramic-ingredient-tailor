@@ -33,7 +33,7 @@ module Chemistry
     MINOR_RO_OXIDES           = MINOR_FIRED_OXIDES.select { |ox| CeramicOxides::ALL_OXIDE_GROUPS[ox] == "RO" }.freeze
     MINOR_FLUX_OXIDES         = (MINOR_RO_OXIDES + MINOR_R2O_OXIDES).freeze
     MINOR_INTERMEDIATE_OXIDES = MINOR_FIRED_OXIDES.select { |ox| CeramicOxides::ALL_OXIDE_GROUPS[ox] == "R2O3" }.freeze
-    MINOR_GLASS_FORMER_OXIDES = MINOR_FIRED_OXIDES.select { |ox| CeramicOxides::ALL_OXIDE_GROUPS[ox] == "RO2" }.freeze
+    MINOR_GLASS_FORMER_OXIDES = MINOR_FIRED_OXIDES.select { |ox| %w[RO2 R2O5].include?(CeramicOxides::ALL_OXIDE_GROUPS[ox]) }.freeze
 
     ALL_R2O_OXIDES          = (R2O_OXIDES + MINOR_R2O_OXIDES).freeze
     ALL_RO_OXIDES           = (RO_OXIDES + MINOR_RO_OXIDES).freeze

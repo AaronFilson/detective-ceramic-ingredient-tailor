@@ -2,11 +2,11 @@
 
 module SamplesHelper
   OXIDE_ROLES = {
-    "SiO2"  => { label: "Glass Former", badge: "bg-[#1E4E79]/10 text-[#1E4E79] border-[#1E4E79]/20" },
+    "SiO2"  => { label: "Glass Former / RO2", badge: "bg-[#1E4E79]/10 text-[#1E4E79] border-[#1E4E79]/20" },
     "TiO2"  => { label: "Opacifier / RO2", badge: "bg-[#1E4E79]/10 text-[#1E4E79] border-[#1E4E79]/20" },
-    "P2O5"  => { label: "Glass Former", badge: "bg-[#1E4E79]/10 text-[#1E4E79] border-[#1E4E79]/20" },
-    "Al2O3" => { label: "Stabilizer", badge: "bg-[#B84A27]/10 text-[#963B1D] border-[#B84A27]/20" },
-    "Fe2O3" => { label: "Colorant / R2O3", badge: "bg-red-900/10 text-red-900 border-red-900/20" },
+    "P2O5"  => { label: "Glass Former / R2O5", badge: "bg-[#1E4E79]/10 text-[#1E4E79] border-[#1E4E79]/20" },
+    "Al2O3" => { label: "Stabilizer / R2O3", badge: "bg-[#B84A27]/10 text-[#963B1D] border-[#B84A27]/20" },
+    "Fe2O3" => { label: "Total Iron / R2O3", badge: "bg-red-900/10 text-red-900 border-red-900/20" },
     "MnO"   => { label: "RO Flux / Color", badge: "bg-amber-700/10 text-amber-900 border-amber-700/25" },
     "CaO"   => { label: "RO Flux", badge: "bg-amber-700/10 text-amber-900 border-amber-700/25" },
     "MgO"   => { label: "RO Flux", badge: "bg-amber-700/10 text-amber-900 border-amber-700/25" },
@@ -14,6 +14,59 @@ module SamplesHelper
     "K2O"   => { label: "R2O Flux", badge: "bg-emerald-800/10 text-emerald-900 border-emerald-800/20" },
     "LOI"   => { label: "Volatile Loss", badge: "bg-stone-200 text-stone-700 border-stone-300" }
   }.freeze
+
+  OXIDE_DISPLAY_LABELS = {
+    "SiO2"  => "SiO₂",
+    "Al2O3" => "Al₂O₃",
+    "Fe2O3" => "Fe₂O₃(T)",
+    "FeO"   => "FeO",
+    "CaO"   => "CaO",
+    "MgO"   => "MgO",
+    "Na2O"  => "Na₂O",
+    "K2O"   => "K₂O",
+    "TiO2"  => "TiO₂",
+    "P2O5"  => "P₂O₅",
+    "MnO"   => "MnO",
+    "Li2O"  => "Li₂O",
+    "B2O3"  => "B₂O₃",
+    "ZrO2"  => "ZrO₂",
+    "SnO2"  => "SnO₂",
+    "Cr2O3" => "Cr₂O₃",
+    "V2O5"  => "V₂O₅",
+    "CeO2"  => "CeO₂",
+    "Pr2O3" => "Pr₂O₃",
+    "SO3"   => "SO₃",
+    "LOI"   => "LOI"
+  }.freeze
+
+  MASTER_HORIZON_LABELS = {
+    "O" => "Organic litter/humus layer",
+    "A" => "Mineral topsoil",
+    "E" => "Eluvial leached silt/sand horizon",
+    "B" => "Pedogenic subsoil",
+    "C" => "Weathered parent material / substratum",
+    "R" => "Consolidated hard bedrock",
+    "L" => "Limnic lacustrine sediment"
+  }.freeze
+
+  SUBORDINATE_HORIZON_SUFFIXES = [
+    [ "ss", "vertic slickensides (high-shrinkage smectite)" ],
+    [ "kk", "petrocalcic indurated caliche" ],
+    [ "t",  "argillic illuvial silicate clay accumulation" ],
+    [ "k",  "calcic pedogenic CaCO₃ accumulation" ],
+    [ "g",  "strong gleying (reduced Fe²⁺ gray matrix)" ],
+    [ "p",  "plowed or disturbed surface" ],
+    [ "w",  "cambic color/structural development" ],
+    [ "r",  "weathered/soft saprolitic bedrock" ],
+    [ "x",  "dense brittle fragipan" ],
+    [ "h",  "illuvial humus accumulation" ],
+    [ "s",  "illuvial sesquioxide (Fe/Al) accumulation" ],
+    [ "y",  "gypsic CaSO₄ accumulation (sulfate risk)" ],
+    [ "z",  "salic soluble salts" ],
+    [ "n",  "natric exchangeable Na⁺ dispersion" ],
+    [ "b",  "buried paleosol horizon" ],
+    [ "d",  "dense glacigenic till / root restriction" ]
+  ].freeze
 
   RAW_COLOR_SWATCHES = [
     { label: "Red / Terracotta", value: "Red terracotta", swatch: "bg-[#B84A27]" },
@@ -94,6 +147,73 @@ module SamplesHelper
 
   def oxide_role(key)
     OXIDE_ROLES.fetch(key.to_s, { label: "Oxide", badge: "bg-stone-100 text-stone-700 border-stone-200" })
+  end
+
+  def oxide_display_label(key)
+    OXIDE_DISPLAY_LABELS.fetch(key.to_s, key.to_s)
+  end
+
+  # Decodes USDA-NRCS soil horizon nomenclature (master horizons + lithologic discontinuity
+  # prefixes + subordinate pedogenic distinctions such as t=argillic clay, k=calcic CaCO3,
+  # g=gleyed reduced Fe, r=saprolite, p=plowed, w=cambic, x=fragipan, ss=slickensides).
+  def decode_pedogenic_horizon(hzname)
+    raw = hzname.to_s.strip
+    return nil if raw.empty? || raw.match?(/\A\d+\s*[-–]\s*\d+/)
+
+    match = raw.match(/\A(\d+)?([OAEBCWLR\/]+)(.*)\z/)
+    return nil unless match
+
+    discontinuity = match[1]
+    masters_str = match[2]
+    rest = match[3].to_s
+
+    master_codes = masters_str.delete("/").chars.uniq
+    master_desc = if master_codes.size > 1
+      "Transitional #{masters_str} (#{master_codes.filter_map { |c| MASTER_HORIZON_LABELS[c] }.join(' → ')})"
+    else
+      MASTER_HORIZON_LABELS[master_codes.first]
+    end
+    return nil if master_desc.nil?
+
+    suffix_letters = rest.gsub(/[^a-z]/, "")
+    sub_descs = []
+    remaining = suffix_letters.dup
+    SUBORDINATE_HORIZON_SUFFIXES.each do |token, meaning|
+      if remaining.include?(token)
+        sub_descs << meaning
+        remaining.gsub!(token, "")
+      end
+    end
+
+    parts = []
+    parts << "2nd parent material (#{discontinuity}#{masters_str})" if discontinuity.present? && discontinuity.to_i >= 2
+    parts << master_desc
+    parts.concat(sub_descs)
+    parts.join(" · ")
+  end
+
+  def reference_source_label(source)
+    case source.to_s
+    when "community_verified_xrf" then "Community XRF / pXRF"
+    when "community_verified_icpms" then "Community ICP-MS"
+    when "usgs_ngdb" then "USGS NGDB"
+    when "usgs_ds801" then "USGS DS-801 QXRD"
+    when "earthchem" then "EarthChem"
+    when "georoc" then "GEOROC 2.0"
+    when "navdat" then "NAVDAT"
+    else source.to_s.tr("_", " ").upcase
+    end
+  end
+
+  def haversine_distance_km(lat1, lng1, lat2, lng2)
+    return nil if [ lat1, lng1, lat2, lng2 ].any?(&:nil?)
+
+    rad = Math::PI / 180.0
+    dlat = (lat2.to_f - lat1.to_f) * rad
+    dlng = (lng2.to_f - lng1.to_f) * rad
+    a = (Math.sin(dlat / 2.0)**2) +
+      Math.cos(lat1.to_f * rad) * Math.cos(lat2.to_f * rad) * (Math.sin(dlng / 2.0)**2)
+    (6371.0088 * 2.0 * Math.atan2(Math.sqrt(a), Math.sqrt([ 1.0 - a, 0.0 ].max))).round(1)
   end
 
   def oxide_range_bar(key, value, ranges_hash)

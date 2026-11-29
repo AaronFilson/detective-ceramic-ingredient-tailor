@@ -17,8 +17,39 @@ class AssayResult < ApplicationRecord
     numericality: { greater_than_or_equal_to: 0, less_than_or_equal_to: 1 },
     allow_nil: true
 
+  STRATEGY_LABELS = {
+    "same_unit_polygon" => "Tier 0 · Same Macrostrat Unit Polygon (ST_Covers)",
+    "upstream_catchment" => "Tier 0b · Upstream Fluvial Catchment (USGS NLDI)",
+    "local_15km" => "Tier 1 · Local 15 km Spheroidal Radius",
+    "regional_50km" => "Tier 2 · Regional 50 km Spheroidal Radius",
+    "regional_50km_unfiltered" => "Tier 2b · Regional 50 km Compatible Family",
+    "lithology_global" => "Tier 3 · Global Lithology Reference Prior",
+    "category_default" => "Tier 4 · Material Category Baseline"
+  }.freeze
+
   def verified_lab?
     verified_lab_xrf? || verified_lab_icpms?
+  end
+
+  def matched_assay_ids
+    prov = spatial_provenance.is_a?(Hash) ? spatial_provenance : {}
+    Array(prov["matched_assay_ids"]).filter_map { |id| id.to_i if id.to_i.positive? }
+  end
+
+  def matched_reference_assays(limit: 12)
+    ids = matched_assay_ids.first(limit)
+    return [] if ids.empty?
+
+    by_id = ReferenceAssay.publicly_visible.where(id: ids).index_by(&:id)
+    ids.filter_map { |id| by_id[id] }
+  end
+
+  def spatial_strategy_label
+    prov = spatial_provenance.is_a?(Hash) ? spatial_provenance : {}
+    strat = prov["strategy"].to_s
+    return nil if strat.blank?
+
+    STRATEGY_LABELS[strat] || strat.tr("_", " ").titleize
   end
 
   private

@@ -9,6 +9,8 @@ module Inference
       :trace_elements_ppm,
       :confidence_score,
       :sample_count,
+      :kish_n_eff,
+      :unique_spatial_cells,
       :search_radius_meters,
       :strategy,
       :reasoning_log,
@@ -555,6 +557,10 @@ module Inference
       minor_oxides, trace_elements_ppm, rb_p50_ppm = propagate_minor_and_trace_chemistry(assays, weights)
       oxide_ranges["K2O"]["rb_p50_ppm"] = rb_p50_ppm if rb_p50_ppm&.positive?
 
+      n_kish = kish_effective_n(weights)
+      effective_n = (declustered_cells.positive? ? [ n_kish, declustered_cells.to_f ].min : n_kish).round(2)
+      ranked_ids = assays.zip(weights).sort_by { |(_, w)| -w.to_f }.map { |(a, _)| a.id }
+
       Result.new(
         oxide_ranges: oxide_ranges,
         oxides: normalized_oxides,
@@ -562,10 +568,12 @@ module Inference
         trace_elements_ppm: trace_elements_ppm,
         confidence_score: confidence,
         sample_count: assays.size,
+        kish_n_eff: effective_n,
+        unique_spatial_cells: declustered_cells,
         search_radius_meters: search_radius,
         strategy: strategy,
         reasoning_log: @reasoning_log,
-        matched_assay_ids: assays.map(&:id)
+        matched_assay_ids: ranked_ids
       )
     end
 
@@ -584,6 +592,8 @@ module Inference
         trace_elements_ppm: {},
         confidence_score: confidence,
         sample_count: 0,
+        kish_n_eff: 0.0,
+        unique_spatial_cells: 0,
         search_radius_meters: nil,
         strategy: :category_default,
         reasoning_log: @reasoning_log,
