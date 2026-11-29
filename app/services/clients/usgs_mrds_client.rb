@@ -598,6 +598,8 @@ module Clients
         .map(&:first)
     end
 
+    GENERIC_REVERSE_MATCH_STOPWORDS = %w[stone rock clay sand ore mineral gravel soil].freeze
+
     def ceramic_relevance_score(feature, search_tokens)
       haystack = (
         Array(feature[:commodities]) +
@@ -606,7 +608,10 @@ module Clients
       ).map { |t| t.to_s.downcase }
 
       search_tokens.count do |token|
-        haystack.any? { |term| term.include?(token) || (term.length >= 3 && token.include?(term)) }
+        haystack.any? do |term|
+          term.include?(token) ||
+            (term.length >= 4 && !GENERIC_REVERSE_MATCH_STOPWORDS.include?(term) && token.include?(term))
+        end
       end
     end
 

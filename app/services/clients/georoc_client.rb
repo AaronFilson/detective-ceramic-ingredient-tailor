@@ -18,7 +18,7 @@ module Clients
 
     class NetworkError < Error; end
 
-    DEFAULT_BASE_URL = "https://api-test.georoc.eu"
+    DEFAULT_BASE_URL = "https://api.georoc.eu"
     PING_PATH = "/api/v1/ping"
     SAMPLES_PATH = "/api/v1/queries/samples"
     API_KEY_HEADER = "DIGIS-API-ACCESSKEY"

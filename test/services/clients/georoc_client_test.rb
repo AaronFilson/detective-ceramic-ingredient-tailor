@@ -4,7 +4,7 @@ require "test_helper"
 
 module Clients
   class GeorocClientTest < ActiveSupport::TestCase
-    BASE_URL = "https://api-test.georoc.eu"
+    BASE_URL = "https://api.georoc.eu"
 
     setup do
       WebMock.reset!

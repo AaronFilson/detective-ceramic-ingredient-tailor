@@ -125,7 +125,7 @@ module Inference
       assert_not assay.reasoning_log.any? { |line| line.include?("CaCO3") }
     end
 
-    test "clamps combined confidence_score into 0.0..1.0" do
+    test "clamps combined confidence_score into 0.0..MAX_HEURISTIC_CONFIDENCE below verified lab score" do
       high_conf_estimator = ->(_sample) do
         BaselineStubResult.new(
           oxides: @baseline_oxides,
@@ -148,7 +148,8 @@ module Inference
         baseline_estimator: high_conf_estimator
       )
 
-      assert_equal BigDecimal("1.0"), assay.confidence_score
+      assert_equal BigDecimal("0.95"), assay.confidence_score
+      assert_operator assay.confidence_score, :<, Lab::VerifiedAssayImporter::VERIFIED_CONFIDENCE_SCORE
     end
 
     test "falls back to category defaults when baseline_estimator is omitted and spatial baseline service is absent" do

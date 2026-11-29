@@ -179,6 +179,64 @@ module SamplesHelper
     format("%.3f", val.to_f)
   end
 
+  # Normalizes bulk-soil CEC by organic carbon humus contribution (~250 cmol(+)/kg OC,
+  # i.e. 0.25 cmol(+)/kg per 1 g/kg OC) and clay mass fraction to classify clay-mineral
+  # activity per USDA Soil Taxonomy CEC/clay activity classes (< 0.24 Kaolinitic,
+  # 0.24–0.60 Illitic / Mixed-Layer, > 0.60 Smectitic; Grim, 1968).
+  def soil_clay_activity_hint(soil_profile)
+    return nil unless soil_profile&.cec.present?
+
+    cec_val = soil_profile.cec.to_f
+    best_hz = soil_profile.clay_rich_horizon
+    clay_pct = (best_hz&.dig("clay_pct") || soil_profile.max_clay_pct).to_f
+    oc_g_kg = if best_hz&.dig("soc_g_kg").present? && best_hz&.dig("cec_cmol_kg").to_f == cec_val
+      best_hz["soc_g_kg"].to_f
+    elsif soil_profile.organic_carbon.present?
+      soil_profile.organic_carbon.to_f
+    else
+      0.0
+    end
+
+    if clay_pct >= 5.0
+      humus_cec = [ oc_g_kg * 0.25, cec_val * 0.75 ].min
+      mineral_cec = [ cec_val - humus_cec, 0.0 ].max
+      activity = mineral_cec / (clay_pct / 100.0)
+      ratio = (activity / 100.0).round(2)
+
+      if activity < 24.0
+        {
+          label: "Kaolinitic",
+          activity_cmol_kg_clay: activity.round(1),
+          cec_clay_ratio: ratio,
+          classes: "bg-sky-50 text-sky-900 border-sky-200",
+          tooltip: "Mineral CEC/clay = #{format('%.2f', ratio)} (#{format('%.0f', activity)} cmol(+)/kg clay after OC correction) — low-activity 1:1 kaolinitic clay (< 0.24)"
+        }
+      elsif activity <= 60.0
+        {
+          label: "Illitic",
+          activity_cmol_kg_clay: activity.round(1),
+          cec_clay_ratio: ratio,
+          classes: "bg-stone-100 text-stone-800 border-stone-300",
+          tooltip: "Mineral CEC/clay = #{format('%.2f', ratio)} (#{format('%.0f', activity)} cmol(+)/kg clay after OC correction) — moderate-activity 2:1 illitic / mixed-layer clay (0.24–0.60)"
+        }
+      else
+        {
+          label: "Smectitic · High Shrinkage",
+          activity_cmol_kg_clay: activity.round(1),
+          cec_clay_ratio: ratio,
+          classes: "bg-amber-100 text-amber-950 border-amber-300",
+          tooltip: "Mineral CEC/clay = #{format('%.2f', ratio)} (#{format('%.0f', activity)} cmol(+)/kg clay after OC correction) — high-activity 2:1 expandable smectitic clay (> 0.60)"
+        }
+      end
+    elsif cec_val < 15.0
+      { label: "Kaolinitic", classes: "bg-sky-50 text-sky-900 border-sky-200", tooltip: "Bulk CEC < 15 cmol(+)/kg (clay % unavailable for CEC/clay normalization)" }
+    elsif cec_val <= 40.0
+      { label: "Illitic", classes: "bg-stone-100 text-stone-800 border-stone-300", tooltip: "Bulk CEC 15–40 cmol(+)/kg (clay % unavailable for CEC/clay normalization)" }
+    else
+      { label: "Smectitic · High Shrinkage", classes: "bg-amber-100 text-amber-950 border-amber-300", tooltip: "Bulk CEC > 40 cmol(+)/kg (clay % unavailable for CEC/clay normalization)" }
+    end
+  end
+
   # Practical ceramic studio body-fit & firing guidance matching Glaze Vault's body checks
   # (e.g., maxDryingShrinkage = 7.5% and boiling-water absorption vitrification tiers).
   def body_fit_assessment(field_observation)

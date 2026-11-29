@@ -8,21 +8,25 @@ module Chemistry
   #   - Inputs (UMF formula hash OR raw/normalized major + minor oxide wt% hashes)
   #     are converted onto a 100% volatile-free fired oxide weight-% basis
   #     (excluding LOI, SO3, and F).
-  #   - Each oxide's fired wt% is multiplied by its Appen / English-Turner linear
-  #     expansion factor (cubical factor / 30) to yield linear COE on the classic
-  #     studio ceramic scale (reported in units of x10^-7 /°C, where balanced
-  #     stoneware glazes fall around 5.5-7.4, high-alkali glazes exceed 8.0-8.4
-  #     with high crazing risk, and high-SiO2/B2O3/Li2O/MgO glazes drop below 5.5).
+  #   - Each oxide's fired wt% is multiplied by its English-Turner / Mayer-Havas
+  #     linear expansion factor (cubical factor in 10^-7 K^-1 divided by 30: 3 for
+  #     isotropic cubical-to-linear conversion × 10 for 10^-7 -> 10^-6 scaling) to
+  #     yield linear thermal expansion α in units of ×10^-6 /°C (ppm/°C) — matching
+  #     the Digitalfire / Glazy studio ceramic numeric scale where balanced
+  #     stoneware glazes fall around 5.5-7.4 ×10^-6 /°C, high-alkali glazes exceed
+  #     8.0-8.4 ×10^-6 /°C with high crazing risk, and high-SiO2/B2O3/Li2O/MgO
+  #     glazes drop below 5.5 ×10^-6 /°C.
   class CoeCalculator
-    # Fired weight-% linear expansion factors (Appen / English-Turner / Hall
-    # ceramic glaze basis). Multiply fired wt% (0..100) by factor and sum.
+    # Fired weight-% linear expansion factors in ×10^-6 /°C per 1 wt% oxide
+    # (English-Turner / Mayer-Havas / Winkelmann-Schott ceramic glaze basis).
+    # Multiply volatile-free fired wt% (0..100) by factor and sum.
     OXIDE_FACTORS = {
-      "Na2O"  => 0.432, # English-Turner 12.96 / 30 (strongest crazing driver)
-      "K2O"   => 0.390, # English-Turner 11.70 / 30
-      "Cr2O3" => 0.170, # Mayer-Havas 5.10 / 30
-      "CaO"   => 0.163, # English-Turner 4.89 / 30
-      "SrO"   => 0.155, # Appen alkaline-earth interpolation (CaO-BaO)
-      "CoO"   => 0.147, # Mayer-Havas 4.40 / 30
+      "Na2O"  => 0.432, # English-Turner cubical 12.96 / 30 (strongest crazing driver)
+      "K2O"   => 0.390, # English-Turner cubical 11.70 / 30
+      "Cr2O3" => 0.170, # Mayer-Havas cubical 5.10 / 30
+      "CaO"   => 0.163, # English-Turner cubical 4.89 / 30
+      "SrO"   => 0.155, # Alkaline-earth interpolation (CaO-BaO)
+      "CoO"   => 0.147, # Mayer-Havas cubical 4.40 / 30
       "BaO"   => 0.140, # English-Turner 4.20 / 30
       "TiO2"  => 0.137, # English-Turner 4.10 / 30
       "Fe2O3" => 0.133, # Hall / Mayer-Havas 4.00 / 30

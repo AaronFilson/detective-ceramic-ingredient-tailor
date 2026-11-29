@@ -129,12 +129,31 @@ module Inference
 
     def apply_vinegar_fizz_rule!
       fizz = read_obs(:vinegar_fizz)&.to_s
-      return if fizz.nil? || fizz.empty? || fizz == "none"
+      return if fizz.nil? || fizz.empty?
 
       cao_range = @baseline_ranges["CaO"]
       upper_spread = [ cao_range["q3"] - cao_range["median"], 0.0 ].max
 
       case fizz
+      when "none"
+        # Only dampen when the prior predicted a calcareous marl/caliche clay/soil
+        # (high CaO paired with high carbonate LOI in a silicate matrix) — preserving
+        # silicate-bound CaO in low-LOI basalts/gabbros and high-CaO wood ash.
+        if @working["CaO"] >= 6.5 && @working["LOI"] >= 8.5 && @working["SiO2"] >= 30.0
+          target_silicate_cao = [ cao_range["q1"], 3.5 ].max
+          excess_cao = @working["CaO"] - target_silicate_cao
+          if excess_cao >= 1.0
+            delta_cao = (excess_cao * 0.5).clamp(0.8, 4.5)
+            delta_loi = (delta_cao * CACO3_LOI_PER_CAO).clamp(0.6, 3.6)
+            @working["CaO"] -= delta_cao
+            @working["LOI"] -= delta_loi
+            @confidence_adjustment += 0.03
+            @reasoning_log << format(
+              "No vinegar effervescence on a carbonate-rich baseline prior: dampened excess free-carbonate CaO -%.2f%% and LOI -%.2f%% (retaining silicate-bound CaO).",
+              delta_cao, delta_loi
+            )
+          end
+        end
       when "vigorous"
         delta_cao = [ upper_spread, 5.0 ].max.clamp(3.0, 8.0)
         delta_loi = (delta_cao * CACO3_LOI_PER_CAO).clamp(2.0, 7.0)
@@ -439,7 +458,9 @@ module Inference
           h = entry.transform_keys(&:to_s)
           raw_min = h["min"]&.to_f
           raw_max = h["max"]&.to_f
-          median = if !h["median"].nil?
+          median = if !h["weighted_median"].nil?
+            h["weighted_median"].to_f
+          elsif !h["median"].nil?
             h["median"].to_f
           elsif raw_min && raw_max
             (raw_min + raw_max) / 2.0

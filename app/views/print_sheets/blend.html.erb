@@ -47,7 +47,7 @@
         </span>
         <% if coe_report.present? %>
           <span class="font-mono px-1.5 py-0.5 border border-stone-800 bg-stone-50 font-semibold">
-            COE <%= format("%.2f", coe_report.coe) %> ×10⁻⁷ /°C · <%= coe_report.risk_label %>
+            COE <%= format("%.2f", coe_report.coe) %> ×10⁻⁶ /°C · <%= coe_report.risk_label %>
           </span>
         <% end %>
       </div>
@@ -186,7 +186,7 @@
 
     <% if coe_report.present? %>
       <div class="text-xs border border-stone-400 p-2">
-        <strong>Glaze Fit Note (<%= format("%.2f", coe_report.coe) %> ×10⁻⁷ /°C — <%= coe_report.risk_label %>):</strong>
+        <strong>Glaze Fit Note (<%= format("%.2f", coe_report.coe) %> ×10⁻⁶ /°C — <%= coe_report.risk_label %>):</strong>
         <%= coe_report.guidance %>
       </div>
     <% end %>

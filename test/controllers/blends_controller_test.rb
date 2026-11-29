@@ -131,7 +131,7 @@ class BlendsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Cone 10 Matte"
     assert_includes response.body, "0% / 100%"
     assert_includes response.body, "100% / 0%"
-    assert_includes response.body, "×10⁻⁷"
+    assert_includes response.body, "×10⁻⁶"
     assert_includes response.body, "/blends/export_glazecalc"
     assert_includes response.body, "/blends/export_glaze_vault"
   end

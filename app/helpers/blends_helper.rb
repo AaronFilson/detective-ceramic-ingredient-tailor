@@ -148,7 +148,7 @@ module BlendsHelper
     return "—" unless candidate.coe.present?
 
     risk = candidate.coe_report&.risk_label || "Unrated"
-    "#{format('%.1f', candidate.coe)} ×10⁻⁷ /°C (#{risk})"
+    "#{format('%.1f', candidate.coe)} ×10⁻⁶ /°C (#{risk})"
   end
 
   private

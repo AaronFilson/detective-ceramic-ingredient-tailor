@@ -25,12 +25,15 @@ module Ingestion
 
     MISSING_TOKENS = /\A(?:|na|n\/a|nd|bdl|ns|n\.s\.|n|null|none|nan|--+|-)\z/i
 
+    MIN_APPARENT_LOI_PCT = -2.5
+
     OXIDE_PATTERNS = {
       "SiO2" => /\Asio2(?:_(?:wt_?pct|wt|pct|percent|xrf|icp|icpms|oes|aes|tot|total))*\z/,
       "Al2O3" => /\Aal2o3(?:_(?:wt_?pct|wt|pct|percent|xrf|icp|icpms|oes|aes|tot|total))*\z/,
-      "Fe2O3T" => /\Afe2o3(?:t|_?tot(?:al)?)(?:_(?:wt_?pct|wt|pct|percent|xrf|icp|icpms|oes|aes))*\z/,
+      "Fe2O3T" => /\Afe2o3(?:_?t|_?tot(?:al)?)(?:_(?:wt_?pct|wt|pct|percent|xrf|icp|icpms|oes|aes))*\z/,
+      "FeOT" => /\Afeo(?:_?t|_?tot(?:al)?)(?:_(?:wt_?pct|wt|pct|percent|xrf|icp|icpms|oes|aes))*\z/,
       "Fe2O3" => /\Afe2o3(?:_(?:wt_?pct|wt|pct|percent|xrf|icp|icpms|oes|aes))*\z/,
-      "FeO" => /\Afeo(?:t|_?tot(?:al)?)?(?:_(?:wt_?pct|wt|pct|percent|xrf|icp|icpms|oes|aes))*\z/,
+      "FeO" => /\Afeo(?:_(?:wt_?pct|wt|pct|percent|xrf|icp|icpms|oes|aes))*\z/,
       "CaO" => /\Acao(?:_(?:wt_?pct|wt|pct|percent|xrf|icp|icpms|oes|aes|tot|total))*\z/,
       "MgO" => /\Amgo(?:_(?:wt_?pct|wt|pct|percent|xrf|icp|icpms|oes|aes|tot|total))*\z/,
       "Na2O" => /\Ana2o(?:_(?:wt_?pct|wt|pct|percent|xrf|icp|icpms|oes|aes|tot|total))*\z/,
@@ -65,9 +68,11 @@ module Ingestion
     }.freeze
 
     CLAY_MINERAL_KEYS = %w[kaolinite illite smectite chlorite].freeze
-    SILICATE_XRD_KEYS = %w[quartz k_feldspar plagioclase total_clays kaolinite illite smectite chlorite hornblende].freeze
+    SILICATE_XRD_KEYS = %w[quartz k_feldspar plagioclase total_clays kaolinite illite smectite chlorite hornblende amorphous].freeze
 
     # Stoichiometric SiO2, Al2O3, and volatile LOI weight fractions by XRD mineral phase.
+    # Amorphous fraction in DS-801 soils reflects hydrated volcanic glass / allophane /
+    # opal-A (intermediate tephra + allophanic average: ~56% SiO2, ~18% Al2O3, ~8% H2O).
     XRD_SIO2_FRACTIONS = {
       "quartz" => 1.000,
       "k_feldspar" => 0.648,
@@ -77,7 +82,8 @@ module Ingestion
       "smectite" => 0.550,
       "chlorite" => 0.300,
       "total_clays" => 0.500,
-      "hornblende" => 0.450
+      "hornblende" => 0.450,
+      "amorphous" => 0.560
     }.freeze
 
     XRD_AL2O3_FRACTIONS = {
@@ -88,7 +94,8 @@ module Ingestion
       "smectite" => 0.200,
       "chlorite" => 0.180,
       "total_clays" => 0.260,
-      "hornblende" => 0.110
+      "hornblende" => 0.110,
+      "amorphous" => 0.180
     }.freeze
 
     XRD_LOI_FRACTIONS = {
@@ -100,7 +107,9 @@ module Ingestion
       "calcite" => 0.440,
       "dolomite" => 0.477,
       "gypsum" => 0.209,
-      "hornblende" => 0.020
+      "pyrite" => 0.334,
+      "hornblende" => 0.020,
+      "amorphous" => 0.080
     }.freeze
 
     def initialize(input, source: DEFAULT_SOURCE, bulk: false)
@@ -303,22 +312,30 @@ module Ingestion
     def extract_major_oxides(normalized_row)
       direct = {}
       fe2o3_total = nil
+      feot_total = nil
       fe2o3_ferric = nil
       feo_val = nil
 
       normalized_row.each do |key, raw_val|
-        val = parse_float(raw_val, allow_negative: false)
+        is_loi_key = key.match?(OXIDE_PATTERNS["LOI"])
+        val = parse_float(raw_val, allow_negative: is_loi_key)
         next if val.nil?
 
-        if key.match?(OXIDE_PATTERNS["Fe2O3T"])
+        if is_loi_key
+          next if val < MIN_APPARENT_LOI_PCT
+
+          direct["LOI"] ||= [ val, 0.0 ].max
+        elsif key.match?(OXIDE_PATTERNS["Fe2O3T"])
           fe2o3_total ||= val
+        elsif key.match?(OXIDE_PATTERNS["FeOT"])
+          feot_total ||= val
         elsif key.match?(OXIDE_PATTERNS["Fe2O3"])
           fe2o3_ferric ||= val
         elsif key.match?(OXIDE_PATTERNS["FeO"])
           feo_val ||= val
         else
           OXIDE_PATTERNS.each do |oxide, pattern|
-            next if oxide == "Fe2O3T" || oxide == "Fe2O3" || oxide == "FeO"
+            next if %w[Fe2O3T FeOT Fe2O3 FeO LOI].include?(oxide)
 
             if key.match?(pattern)
               direct[oxide] ||= val
@@ -330,6 +347,8 @@ module Ingestion
 
       if !fe2o3_total.nil?
         direct["Fe2O3"] = fe2o3_total
+      elsif !feot_total.nil?
+        direct["Fe2O3"] = feot_total * CeramicOxides::FEO_TO_FE2O3_FACTOR
       elsif !fe2o3_ferric.nil? || !feo_val.nil?
         direct["Fe2O3"] = (fe2o3_ferric || 0.0) + ((feo_val || 0.0) * CeramicOxides::FEO_TO_FE2O3_FACTOR)
       end
@@ -422,7 +441,10 @@ module Ingestion
         end
       end
 
-      c_org = parse_float(normalized_row["c_org_pct"] || normalized_row["org_c_pct"] || normalized_row["organic_carbon_pct"], allow_negative: false)
+      c_org = parse_float(
+        normalized_row["c_org_pct"] || normalized_row["c_org"] || normalized_row["org_c_pct"] || normalized_row["organic_carbon_pct"],
+        allow_negative: false
+      )
       loi += [ c_org * 1.724, 12.0 ].min if c_org&.positive?
 
       if loi <= 0.0 && al2o3_val.to_f.positive?
@@ -626,6 +648,9 @@ module Ingestion
         .to_s
         .sub(/\A\uFEFF/, "")
         .strip
+        .gsub("*", "_t")
+        .gsub("+", "_plus")
+        .gsub(/h2o\s*-/i, "h2o_minus")
         .gsub("%", "_pct")
         .downcase
         .gsub(/[^a-z0-9]+/, "_")
