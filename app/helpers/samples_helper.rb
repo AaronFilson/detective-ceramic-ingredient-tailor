@@ -46,7 +46,8 @@ module SamplesHelper
     "B" => "Pedogenic subsoil",
     "C" => "Weathered parent material / substratum",
     "R" => "Consolidated hard bedrock",
-    "L" => "Limnic lacustrine sediment"
+    "L" => "Limnic lacustrine sediment",
+    "W" => "Water / submerged layer"
   }.freeze
 
   SUBORDINATE_HORIZON_SUFFIXES = [
@@ -59,6 +60,11 @@ module SamplesHelper
     [ "w",  "cambic color/structural development" ],
     [ "r",  "weathered/soft saprolitic bedrock" ],
     [ "x",  "dense brittle fragipan" ],
+    [ "m",  "pedogenic cementation/induration" ],
+    [ "q",  "secondary silica cementation" ],
+    [ "c",  "Fe/Mn concretions or nodules" ],
+    [ "v",  "iron-rich plinthite" ],
+    [ "f",  "permafrost / frozen ground" ],
     [ "h",  "illuvial humus accumulation" ],
     [ "s",  "illuvial sesquioxide (Fe/Al) accumulation" ],
     [ "y",  "gypsic CaSO₄ accumulation (sulfate risk)" ],
@@ -66,6 +72,12 @@ module SamplesHelper
     [ "n",  "natric exchangeable Na⁺ dispersion" ],
     [ "b",  "buried paleosol horizon" ],
     [ "d",  "dense glacigenic till / root restriction" ]
+  ].freeze
+
+  ORGANIC_HORIZON_SUFFIXES = [
+    [ "i", "fibric slightly decomposed organic matter" ],
+    [ "e", "hemic moderately decomposed organic matter" ],
+    [ "a", "sapric highly decomposed organic matter" ]
   ].freeze
 
   RAW_COLOR_SWATCHES = [
@@ -160,24 +172,43 @@ module SamplesHelper
     raw = hzname.to_s.strip
     return nil if raw.empty? || raw.match?(/\A\d+\s*[-–]\s*\d+/)
 
-    match = raw.match(/\A(\d+)?([OAEBCWLR\/]+)(.*)\z/)
+    match = raw.match(/\A(\d+)?(.+)\z/)
     return nil unless match
 
     discontinuity = match[1]
-    masters_str = match[2]
-    rest = match[3].to_s
+    body = match[2].to_s
+    is_combination = body.include?("/")
+    segments = body.split("/").filter_map do |seg|
+      m = seg.match(/\A([OAEBCWLR]+)(.*)\z/)
+      next unless m
 
-    master_codes = masters_str.delete("/").chars.uniq
-    master_desc = if master_codes.size > 1
-      "Transitional #{masters_str} (#{master_codes.filter_map { |c| MASTER_HORIZON_LABELS[c] }.join(' → ')})"
-    else
-      MASTER_HORIZON_LABELS[master_codes.first]
+      [ m[1], m[2].to_s ]
     end
-    return nil if master_desc.nil?
+    return nil if segments.empty?
 
-    suffix_letters = rest.gsub(/[^a-z]/, "")
+    master_codes = segments.flat_map { |masters, _| masters.chars }.uniq
+    master_labels = master_codes.filter_map { |c| MASTER_HORIZON_LABELS[c] }
+    return nil if master_labels.empty?
+
+    master_desc = if is_combination && segments.size > 1
+      "Combination #{segments.map(&:first).join('/')} (#{master_labels.join(' & ')})"
+    elsif master_codes.size > 1
+      "Transitional #{master_codes.join} (#{master_labels.join(' → ')})"
+    else
+      master_labels.first
+    end
+
+    suffix_letters = segments.map(&:last).join.gsub(/[^a-z]/, "")
     sub_descs = []
     remaining = suffix_letters.dup
+    if master_codes.include?("O")
+      ORGANIC_HORIZON_SUFFIXES.each do |token, meaning|
+        if remaining.include?(token)
+          sub_descs << meaning
+          remaining.gsub!(token, "")
+        end
+      end
+    end
     SUBORDINATE_HORIZON_SUFFIXES.each do |token, meaning|
       if remaining.include?(token)
         sub_descs << meaning
@@ -186,7 +217,9 @@ module SamplesHelper
     end
 
     parts = []
-    parts << "2nd parent material (#{discontinuity}#{masters_str})" if discontinuity.present? && discontinuity.to_i >= 2
+    if discontinuity.present? && discontinuity.to_i >= 2
+      parts << "#{discontinuity.to_i.ordinalize} parent material (#{discontinuity}#{segments.first.first})"
+    end
     parts << master_desc
     parts.concat(sub_descs)
     parts.join(" · ")
@@ -272,7 +305,9 @@ module SamplesHelper
     text = entry.is_a?(Hash) ? (entry["message"] || entry["detail"] || entry.values.join(" — ")) : entry.to_s
     down = text.downcase
 
-    tag = if down.match?(/vinegar|carbonate|caco3|fizz/)
+    tag = if down.match?(/qa\/qc|analytical sum|rollinson|washington/)
+      { label: "Analytical QA/QC", classes: "bg-amber-100 text-amber-950 border-amber-300" }
+    elsif down.match?(/vinegar|carbonate|caco3|fizz/)
       { label: "Vinegar / CaCO3", classes: "bg-amber-100 text-amber-950 border-amber-300" }
     elsif down.match?(/color|fe2o3|iron|terracotta|buff|burnout/)
       { label: "Iron / Color", classes: "bg-red-100 text-red-950 border-red-200" }
@@ -455,6 +490,21 @@ module SamplesHelper
 
   def export_glaze_vault_path(sample, download: false)
     base = "/samples/#{sample.id}/export/glaze_vault.json"
+    download ? "#{base}?download=1" : base
+  end
+
+  def export_geojson_path(sample, download: false)
+    base = "/samples/#{sample.id}/export/geojson"
+    download ? "#{base}?download=1" : base
+  end
+
+  def export_citations_path(sample, download: false)
+    base = "/samples/#{sample.id}/export/citations"
+    download ? "#{base}?download=1" : base
+  end
+
+  def export_scientific_csv_path(sample, download: false)
+    base = "/samples/#{sample.id}/export/csv"
     download ? "#{base}?download=1" : base
   end
 

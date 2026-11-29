@@ -350,16 +350,21 @@ module Inference
           si_trim
         )
       when "short_non_plastic"
-        @working["SiO2"] += 3.0
-        @working["K2O"] += 1.0
-        @working["Na2O"] += 0.75
-        loi_drop = [ @working["LOI"], 3.0 ].min
-        @working["LOI"] -= loi_drop
-        @confidence_adjustment += 0.05
-        @reasoning_log << format(
-          "Short/non-plastic workability weights composition toward feldspar/quartz rock profiles: increased SiO2 (+3.00%%), K2O (+1.00%%), and Na2O (+0.75%%), reduced LOI (-%.2f%%).",
-          loi_drop
-        )
+        if @working["LOI"] >= 2.5 && @working["SiO2"] >= 25.0
+          @working["SiO2"] += 3.0
+          @working["K2O"] += 1.0
+          @working["Na2O"] += 0.75
+          loi_drop = [ @working["LOI"], 3.0 ].min
+          @working["LOI"] -= loi_drop
+          @confidence_adjustment += 0.05
+          @reasoning_log << format(
+            "Short/non-plastic workability weights composition toward feldspar/quartz rock profiles: increased SiO2 (+3.00%%), K2O (+1.00%%), and Na2O (+0.75%%), reduced LOI (-%.2f%%).",
+            loi_drop
+          )
+        else
+          @confidence_adjustment += 0.02
+          @reasoning_log << "Short/non-plastic workability corroborates an anhydrous crushed-rock, carbonate, or ash baseline without altering primary silicate chemistry."
+        end
       when "moderate"
         @confidence_adjustment += 0.02
         @reasoning_log << "Moderate plasticity corroborates a balanced clay/silt ceramic body profile."

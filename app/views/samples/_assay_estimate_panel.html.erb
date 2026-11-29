@@ -459,6 +459,34 @@
           class: "inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-stone-100 text-stone-900 border border-[#D6C7B2] text-xs font-semibold transition-colors" %>
       </div>
 
+      <%# Scientific & GIS Research Exports (RFC 7946 GeoJSON, BibTeX, Tidy CSV, Methodology) %>
+      <div class="pt-2.5 border-t border-[#E8DFD0] space-y-2" data-scientific-exports>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-[10px] uppercase tracking-wider font-bold text-stone-500">
+            Scientific &amp; GIS Research Exports
+          </span>
+          <%= link_to "Methodology & CRM Validation →",
+            methodology_path,
+            class: "font-mono text-[11px] font-semibold text-[#1E4E79] hover:underline" %>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <%= link_to "Download GeoJSON (RFC 7946)",
+            export_geojson_path(sample, download: true),
+            data: { turbo: false },
+            class: "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-stone-100 text-stone-800 border border-[#D6C7B2] text-[11px] font-semibold transition-colors" %>
+
+          <%= link_to "Download BibTeX (.bib)",
+            export_citations_path(sample, download: true),
+            data: { turbo: false },
+            class: "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-stone-100 text-stone-800 border border-[#D6C7B2] text-[11px] font-semibold transition-colors" %>
+
+          <%= link_to "Download Geochemistry CSV",
+            export_scientific_csv_path(sample, download: true),
+            data: { turbo: false },
+            class: "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-stone-100 text-stone-800 border border-[#D6C7B2] text-[11px] font-semibold transition-colors" %>
+        </div>
+      </div>
+
       <%# Read-only Copyable API URL Badge %>
       <div class="pt-2 border-t border-[#E8DFD0] flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2 min-w-0">

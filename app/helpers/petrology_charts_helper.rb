@@ -98,10 +98,12 @@ module PetrologyChartsHelper
     { x: x.round(2), y: y.round(2) }
   end
 
-  def acnk_ternary_svg_data(assay_result, sample: nil)
+  def acnk_ternary_svg_data(assay_result, sample: nil, weathering: nil, regional_assays: nil)
     return nil unless assay_result&.oxides.present?
 
-    weathering = Chemistry::WeatheringIndicesService.call(assay_result.oxides)
+    weathering ||= Chemistry::WeatheringIndicesService.call(assay_result.oxides)
+    return nil unless weathering&.a_cn_k
+
     geom = petrology_ternary_geometry(width: 380, height: 325, padding: 46)
     sample_pt = petrology_ternary_point(weathering.a_cn_k[:a], weathering.a_cn_k[:cn], weathering.a_cn_k[:k], geom)
 
@@ -130,7 +132,8 @@ module PetrologyChartsHelper
       anc.merge(x: pt[:x], y: pt[:y])
     end
 
-    regional_pts = load_petrology_regional_assays(sample).filter_map do |ref|
+    reg_source = regional_assays.nil? ? load_petrology_regional_assays(sample) : regional_assays
+    regional_pts = Array(reg_source).filter_map do |ref|
       coords = Chemistry::WeatheringIndicesService.acnk_coordinates(ref.oxides)
       next unless coords
 
@@ -150,11 +153,11 @@ module PetrologyChartsHelper
     }
   end
 
-  def tas_diagram_svg_data(assay_result, sample: nil)
+  def tas_diagram_svg_data(assay_result, sample: nil, weathering: nil, regional_assays: nil)
     return nil unless assay_result&.oxides.present?
 
-    weathering = Chemistry::WeatheringIndicesService.call(assay_result.oxides)
-    return nil unless weathering.tas_sio2
+    weathering ||= Chemistry::WeatheringIndicesService.call(assay_result.oxides)
+    return nil unless weathering&.tas_sio2
 
     width = 410.0
     height = 325.0
@@ -164,7 +167,7 @@ module PetrologyChartsHelper
     min_si = 35.0
     max_si = 85.0
     min_alk = 0.0
-    max_alk = 16.5
+    max_alk = 16.0
 
     map_xy = lambda do |si, alk|
       clamped_si = si.to_f.clamp(min_si, max_si)
@@ -190,14 +193,15 @@ module PetrologyChartsHelper
       }
     end
 
-    # Irvine & Baragar (1971) alkaline/subalkaline curve
-    ib_pts = (45..70).step(2.5).map do |si|
-      alk = -3.3539 + (0.1203 * si) + (0.000538 * si * si)
+    # Exact Irvine & Baragar (1971, Appendix II) 6th-order alkaline/subalkaline curve
+    ib_pts = (1.0..9.8).step(0.4).map do |alk|
+      si = Chemistry::WeatheringIndicesService.irvine_baragar_sio2(alk)
       pt = map_xy.call(si, alk)
       "#{pt[:x]},#{pt[:y]}"
     end.join(" ")
 
-    regional_pts = load_petrology_regional_assays(sample).filter_map do |ref|
+    reg_source = regional_assays.nil? ? load_petrology_regional_assays(sample) : regional_assays
+    regional_pts = Array(reg_source).filter_map do |ref|
       tas = Chemistry::WeatheringIndicesService.tas_coordinates(ref.oxides)
       next unless tas && tas[:sio2].between?(min_si, max_si) && tas[:alkalis].between?(min_alk, max_alk)
 
@@ -235,16 +239,16 @@ module PetrologyChartsHelper
     return nil if horizons.empty?
 
     geom = petrology_ternary_geometry(width: 380, height: 315, padding: 44)
-    best_hz = soil_profile.clay_rich_horizon
+    best_hz = horizons.max_by { |h| [ h["clay_pct"].to_f, -(h["top_cm"].to_f) ] }
 
     zones = WINKLER_ZONES.map do |zone|
       pts = zone[:vertices].map { |c, sa, si| petrology_ternary_point(c, sa, si, geom) }
-      zone.merge(points_attr: pts.map { |p| "#{p[:x]},#{p[:y]}" }.join(" "))
+      zone.merge(pts: pts, points_attr: pts.map { |p| "#{p[:x]},#{p[:y]}" }.join(" "))
     end
 
     horizon_pts = horizons.map do |h|
       pt = petrology_ternary_point(h["clay_pct"], h["sand_pct"], h["silt_pct"], geom)
-      is_best = best_hz && h["hzname"] == best_hz["hzname"] && h["top_cm"] == best_hz["top_cm"]
+      is_best = best_hz.equal?(h)
       {
         hzname: h["hzname"].presence || "Hz",
         clay: h["clay_pct"].to_f.round(1),
@@ -256,17 +260,25 @@ module PetrologyChartsHelper
       }
     end
 
-    winkler_assessment = if best_hz && best_hz["clay_pct"].present? && best_hz["sand_pct"].present?
-      c = best_hz["clay_pct"].to_f
-      sa = best_hz["sand_pct"].to_f
-      if c > 45.0
-        "Fat / High-Shrinkage Clay (>45% clay) — add 15–25% sand or grog to enter Winkler Zone I"
-      elsif c.between?(22.0, 45.0) && sa <= 45.0
-        "Winkler Zone I — Prime Wheel-Throwing & Thin-Walled Ceramic Body"
-      elsif c.between?(15.0, 32.0)
-        "Winkler Zone II — Tile, Slab & Extruded Body"
+    best_pt = horizon_pts.find { |p| p[:best] }
+    winkler_assessment = if best_pt
+      total_tex = [ best_pt[:clay] + best_pt[:sand] + best_pt[:silt], 1.0 ].max
+      c_norm = (best_pt[:clay] / total_tex) * 100.0
+      si_norm = (best_pt[:silt] / total_tex) * 100.0
+      matched_zone = zones.reverse.find { |z| svg_point_in_polygon?(best_pt[:x], best_pt[:y], z[:pts]) }
+
+      if matched_zone
+        case matched_zone[:code]
+        when "I" then "Winkler Zone I — Prime Wheel-Throwing & Thin-Walled Ceramic Body"
+        when "II" then "Winkler Zone II — Tile, Slab & Extruded Body"
+        else "Winkler Zone III — Heavy Brick / Structural Body"
+        end
+      elsif c_norm > 42.0
+        "Fat / High-Shrinkage Clay (>42% clay) — add 15–25% sand or grog to enter Winkler Zone I"
+      elsif si_norm > 55.0
+        "Silty / Short Loessic Body (>55% silt) — low green strength; blend 20–30% plastic ball/stoneware clay"
       else
-        "Winkler Zone III / Lean Sandy Body — levigate coarse sand or blend plastic clay"
+        "Lean / Sandy Body — levigate coarse sand or blend plastic clay"
       end
     end
 
@@ -281,8 +293,27 @@ module PetrologyChartsHelper
 
   private
 
+  def svg_point_in_polygon?(px, py, pts)
+    inside = false
+    n = pts.length
+    j = n - 1
+    (0...n).each do |i|
+      xi = pts[i][:x]
+      yi = pts[i][:y]
+      xj = pts[j][:x]
+      yj = pts[j][:y]
+      if (yi > py) != (yj > py)
+        x_int = ((xj - xi) * (py - yi) / (yj - yi).to_f) + xi
+        inside = !inside if px <= x_int
+      end
+      j = i
+    end
+    inside
+  end
+
   def load_petrology_regional_assays(sample)
     return [] unless sample.respond_to?(:latitude) && sample.latitude.present? && sample.longitude.present?
+    return [] if sample.respond_to?(:wood_ash?) && sample.wood_ash?
 
     ReferenceAssay
       .publicly_visible

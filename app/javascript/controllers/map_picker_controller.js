@@ -6,6 +6,7 @@ export default class extends Controller {
     "canvas",
     "latInput",
     "lngInput",
+    "categoryInput",
     "geologicUnitIdInput",
     "geologicFrame",
     "macrostratToggle",
@@ -53,8 +54,8 @@ export default class extends Controller {
 
   initMap() {
     const L = window.L
-    const initialLat = this.latValue || 47.2529
-    const initialLng = this.lngValue || -122.4443
+    const initialLat = Number.isFinite(this.latValue) ? this.latValue : 47.2529
+    const initialLng = Number.isFinite(this.lngValue) ? this.lngValue : -122.4443
 
     this.map = L.map(this.canvasTarget, {
       center: [initialLat, initialLng],
@@ -190,6 +191,9 @@ export default class extends Controller {
     const url = new URL(this.lookupUrlValue, window.location.origin)
     url.searchParams.set("lat", lat.toFixed(5))
     url.searchParams.set("lng", lng.toFixed(5))
+    if (this.hasCategoryInputTarget && this.categoryInputTarget.value) {
+      url.searchParams.set("material_category", this.categoryInputTarget.value)
+    }
     if (this.sampleIdValue) {
       url.searchParams.set("sample_id", this.sampleIdValue)
     }
@@ -199,6 +203,18 @@ export default class extends Controller {
       this.geologicFrameTarget.reload()
     } else {
       this.geologicFrameTarget.src = nextSrc
+    }
+  }
+
+  // Triggered when Material Category dropdown changes so Quaternary vs bedrock unit re-resolves
+  refreshForCategoryChange() {
+    if (this.hasGeologicUnitIdInputTarget) {
+      this.geologicUnitIdInputTarget.value = ""
+    }
+    const lat = this.hasLatInputTarget ? parseFloat(this.latInputTarget.value) : this.latValue
+    const lng = this.hasLngInputTarget ? parseFloat(this.lngInputTarget.value) : this.lngValue
+    if (Number.isFinite(lat) && Number.isFinite(lng)) {
+      this.reloadGeologicUnitFrame(lat, lng)
     }
   }
 
@@ -397,7 +413,7 @@ export default class extends Controller {
       }).addTo(this.map)
 
       if (label) {
-        this.boundaryLayer.bindTooltip(label, { sticky: true })
+        this.boundaryLayer.bindTooltip(this.escapeHtml(label), { sticky: true })
       }
     } catch (_err) {
       // Ignore malformed boundary GeoJSON cleanly

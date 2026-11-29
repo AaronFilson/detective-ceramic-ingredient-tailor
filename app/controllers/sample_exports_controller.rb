@@ -32,13 +32,64 @@ class SampleExportsController < ActionController::API
     render json: { error: e.message }, status: :unprocessable_content
   end
 
+  # GET /samples/:id/export/geojson
+  def geojson
+    assay_result = @sample.latest_assay_result
+    return render_not_found("No assay result available for sample #{@sample.id}") if assay_result.nil?
+
+    payload = Exporters::GeojsonSampleSerializer.call(assay_result)
+    filename = "#{sample_slug}.geojson"
+    response.headers["Content-Disposition"] = if download_requested?
+      %(attachment; filename="#{filename}")
+    else
+      %(inline; filename="#{filename}")
+    end
+    render body: JSON.pretty_generate(payload), content_type: "application/geo+json; charset=utf-8"
+  rescue ArgumentError => e
+    render json: { error: e.message }, status: :unprocessable_content
+  end
+
+  # GET /samples/:id/export/citations
+  def citations
+    assay_result = @sample.latest_assay_result
+    return render_not_found("No assay result available for sample #{@sample.id}") if assay_result.nil?
+
+    payload = Exporters::BibtexCitationSerializer.call(assay_result)
+    filename = "#{sample_slug}-citations.bib"
+    response.headers["Content-Disposition"] = if download_requested?
+      %(attachment; filename="#{filename}")
+    else
+      %(inline; filename="#{filename}")
+    end
+    render plain: payload, content_type: "application/x-bibtex; charset=utf-8"
+  rescue ArgumentError => e
+    render json: { error: e.message }, status: :unprocessable_content
+  end
+
+  # GET /samples/:id/export/csv
+  def csv
+    assay_result = @sample.latest_assay_result
+    return render_not_found("No assay result available for sample #{@sample.id}") if assay_result.nil?
+
+    payload = Exporters::ScientificCsvSerializer.call(assay_result)
+    filename = "#{sample_slug}-geochemistry.csv"
+    response.headers["Content-Disposition"] = if download_requested?
+      %(attachment; filename="#{filename}")
+    else
+      %(inline; filename="#{filename}")
+    end
+    render plain: payload, content_type: "text/csv; charset=utf-8"
+  rescue ArgumentError => e
+    render json: { error: e.message }, status: :unprocessable_content
+  end
+
   private
 
   def set_sample
     scope = resolve_export_scope
     return if performed?
 
-    @sample = scope.includes(:geologic_unit, :field_observations).find(params[:id])
+    @sample = scope.includes(:geologic_unit, :soil_profile, :field_observations).find(params[:id])
   rescue ActiveRecord::RecordNotFound
     render_not_found("Sample not found")
   end

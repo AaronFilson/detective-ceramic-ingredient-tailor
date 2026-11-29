@@ -11,6 +11,7 @@ Rails.application.routes.draw do
 
   draw(:auth)
   draw(:atlas)
+  draw(:methodology)
   draw(:admin)
   draw(:exports)
   draw(:lab_assays)

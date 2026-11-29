@@ -22,9 +22,9 @@ class AssayResult < ApplicationRecord
     "upstream_catchment" => "Tier 0b · Upstream Fluvial Catchment (USGS NLDI)",
     "local_15km" => "Tier 1 · Local 15 km Spheroidal Radius",
     "regional_50km" => "Tier 2 · Regional 50 km Spheroidal Radius",
-    "regional_50km_unfiltered" => "Tier 2b · Regional 50 km Compatible Family",
-    "lithology_global" => "Tier 3 · Global Lithology Reference Prior",
-    "category_default" => "Tier 4 · Material Category Baseline"
+    "regional_50km_unfiltered" => "Tier 3 · Regional 50 km (All Local Lithologies)",
+    "lithology_global" => "Tier 4 · Global Lithology Reference Prior",
+    "category_default" => "Tier 5 · Material Category Baseline"
   }.freeze
 
   def verified_lab?
@@ -50,6 +50,17 @@ class AssayResult < ApplicationRecord
     return nil if strat.blank?
 
     STRATEGY_LABELS[strat] || strat.tr("_", " ").titleize
+  end
+
+  def raw_analytical_sum_pct
+    prov = spatial_provenance.is_a?(Hash) ? spatial_provenance : {}
+    val = prov["raw_analytical_sum_pct"]
+    val.nil? ? nil : val.to_f.round(2)
+  end
+
+  def analytical_sum_qa
+    prov = spatial_provenance.is_a?(Hash) ? spatial_provenance : {}
+    prov["analytical_sum_qa"].presence
   end
 
   private

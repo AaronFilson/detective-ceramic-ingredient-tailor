@@ -111,6 +111,10 @@ module Inference
         .order(created_at: :desc, id: :desc)
         .first || @user_sample.assay_results.build(source_type: :spatial_heuristic_estimate)
 
+      if attributes[:spatial_provenance].blank? && assay_result.persisted? && assay_result.spatial_provenance.present?
+        attributes = attributes.except(:spatial_provenance)
+      end
+
       assay_result.assign_attributes(attributes)
       assay_result.save!
       assay_result

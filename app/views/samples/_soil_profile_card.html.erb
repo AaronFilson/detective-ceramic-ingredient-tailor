@@ -11,6 +11,11 @@
       best_horizon = soil_profile.clay_rich_horizon
       horizons = Array(soil_profile.horizons).select { |h| h.is_a?(Hash) }
       high_carbonate = soil_profile.max_caco3_pct.to_f >= 2.0 || horizons.any? { |h| h["caco3_pct"].to_f >= 2.0 }
+      best_hz_calcareous = if best_horizon && best_horizon.key?("caco3_pct") && !best_horizon["caco3_pct"].nil?
+        best_horizon["caco3_pct"].to_f >= 2.0
+      else
+        high_carbonate
+      end
       has_chemistry_badges = soil_profile.soil_ph.present? ||
         soil_profile.cec.present? ||
         soil_profile.organic_carbon.present? ||
@@ -144,9 +149,13 @@
             <% end %>
           </div>
 
-          <% if high_carbonate %>
+          <% if best_hz_calcareous %>
             <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-950 border border-amber-300">
               CaCO₃ ≥ 2% · Expect Vinegar Fizz
+            </span>
+          <% elsif high_carbonate %>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-stone-100 text-stone-700 border border-stone-300">
+              Subsoil Caliche Below · Dig Above CaCO₃ Layer
             </span>
           <% end %>
         </div>

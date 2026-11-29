@@ -44,7 +44,8 @@ module Chemistry
       { key: "quartz",     label: "Quartz (Free SiO₂)", group: :quartz,    oxides: { "SiO2" => 100.0 } },
       { key: "kaolinite",  label: "Kaolinite",          group: :clay,      oxides: { "SiO2" => 46.55, "Al2O3" => 39.50, "LOI" => 13.95 } },
       { key: "illite",     label: "Illite / Muscovite", group: :clay,      oxides: { "SiO2" => 50.40, "Al2O3" => 33.00, "K2O" => 9.80, "MgO" => 1.20, "LOI" => 5.60 } },
-      { key: "smectite",   label: "Smectite / Chlorite", group: :clay,     oxides: { "SiO2" => 52.00, "Al2O3" => 19.00, "Fe2O3" => 4.50, "CaO" => 1.80, "MgO" => 8.70, "Na2O" => 0.50, "LOI" => 13.50 } },
+      { key: "smectite",   label: "Smectite",           group: :clay,      oxides: { "SiO2" => 54.50, "Al2O3" => 20.00, "Fe2O3" => 3.50, "CaO" => 1.80, "MgO" => 6.20, "Na2O" => 0.50, "LOI" => 13.50 } },
+      { key: "chlorite",   label: "Chlorite",           group: :clay,      oxides: { "SiO2" => 28.50, "Al2O3" => 19.50, "Fe2O3" => 18.00, "MgO" => 22.00, "LOI" => 12.00 } },
       { key: "albite",     label: "Albite (Na-Plag)",   group: :feldspar,  oxides: { "SiO2" => 68.74, "Al2O3" => 19.44, "Na2O" => 11.82 } },
       { key: "k_feldspar", label: "K-Feldspar",         group: :feldspar,  oxides: { "SiO2" => 64.76, "Al2O3" => 18.32, "K2O" => 16.92 } },
       { key: "anorthite",  label: "Anorthite (Ca-Plag)", group: :feldspar, oxides: { "SiO2" => 43.19, "Al2O3" => 36.65, "CaO" => 20.16 } },
@@ -55,34 +56,41 @@ module Chemistry
       { key: "apatite",    label: "Apatite",            group: :accessory, oxides: { "CaO" => 55.60, "P2O5" => 42.40, "LOI" => 2.00 } }
     ].freeze
 
-    IGNEOUS_COMMON_MEMBERS = [
+    # Base CIPW-compatible igneous minerals shared across saturation branches.
+    # Ilmenite (FeTiO3) expressed on total-iron Fe2O3(T) basis: 79.87 g TiO2 : 79.845 g (0.5 Fe2O3) -> 50.01% TiO2, 49.99% Fe2O3(T).
+    IGNEOUS_BASE_MEMBERS = [
       { key: "orthoclase", label: "Orthoclase (Or)",   group: :feldspar,  oxides: { "SiO2" => 64.76, "Al2O3" => 18.32, "K2O" => 16.92 } },
       { key: "albite",     label: "Albite (Ab)",       group: :feldspar,  oxides: { "SiO2" => 68.74, "Al2O3" => 19.44, "Na2O" => 11.82 } },
       { key: "anorthite",  label: "Anorthite (An)",    group: :feldspar,  oxides: { "SiO2" => 43.19, "Al2O3" => 36.65, "CaO" => 20.16 } },
       { key: "diopside",   label: "Diopside (Cpx)",    group: :mafic,     oxides: { "SiO2" => 55.49, "CaO" => 25.90, "MgO" => 18.61 } },
-      { key: "hypersthene", label: "Hypersthene (Opx)", group: :mafic,    oxides: { "SiO2" => 54.00, "Fe2O3" => 16.00, "MgO" => 30.00 } },
       { key: "magnetite",  label: "Magnetite / Hem.",  group: :oxide,     oxides: { "Fe2O3" => 98.50, "MnO" => 1.50 } },
-      { key: "ilmenite",   label: "Ilmenite (Ilm)",    group: :oxide,     oxides: { "TiO2" => 52.65, "Fe2O3" => 47.35 } },
+      { key: "ilmenite",   label: "Ilmenite (Ilm)",    group: :oxide,     oxides: { "TiO2" => 50.01, "Fe2O3" => 49.99 } },
       { key: "apatite",    label: "Apatite (Ap)",      group: :accessory, oxides: { "CaO" => 55.60, "P2O5" => 42.40, "LOI" => 2.00 } },
       { key: "calcite",    label: "Calcite (Cc)",      group: :carbonate, oxides: { "CaO" => 56.03, "LOI" => 43.97 } }
     ].freeze
 
-    IGNEOUS_OVERSATURATED = ([
-      { key: "quartz", label: "Quartz (Q)", group: :quartz, oxides: { "SiO2" => 100.0 } }
-    ] + IGNEOUS_COMMON_MEMBERS).freeze
+    HYPERSTHENE_MEMBER = { key: "hypersthene", label: "Hypersthene (Opx)", group: :mafic, oxides: { "SiO2" => 52.00, "Fe2O3" => 24.00, "MgO" => 24.00 } }.freeze
+    OLIVINE_MEMBER     = { key: "olivine",     label: "Olivine (Ol)",      group: :mafic, oxides: { "SiO2" => 38.50, "Fe2O3" => 21.50, "MgO" => 40.00 } }.freeze
+    NEPHELINE_MEMBER   = { key: "nepheline",   label: "Nepheline (Ne)",    group: :feldspar, oxides: { "SiO2" => 42.30, "Al2O3" => 35.90, "Na2O" => 21.80 } }.freeze
+    QUARTZ_MEMBER      = { key: "quartz",      label: "Quartz (Q)",        group: :quartz, oxides: { "SiO2" => 100.0 } }.freeze
+    CORUNDUM_MEMBER    = { key: "corundum",    label: "Corundum (C)",      group: :oxide, oxides: { "Al2O3" => 100.0 } }.freeze
 
-    IGNEOUS_UNDERSATURATED = (IGNEOUS_COMMON_MEMBERS + [
-      { key: "olivine",   label: "Olivine (Ol)",   group: :mafic,    oxides: { "SiO2" => 39.20, "Fe2O3" => 15.80, "MgO" => 45.00 } },
-      { key: "nepheline", label: "Nepheline (Ne)", group: :feldspar, oxides: { "SiO2" => 42.30, "Al2O3" => 35.90, "Na2O" => 21.80 } }
-    ]).freeze
+    # Three mutually phase-compatible CIPW branches (Cross et al., 1902):
+    #   1. Oversaturated: Quartz + Hypersthene + Corundum (no Olivine, no Nepheline)
+    #   2. Olivine-hypersthene saturated: Hypersthene + Olivine (no Quartz, no Nepheline)
+    #   3. Strongly silica-undersaturated: Olivine + Nepheline (no Quartz, no Hypersthene)
+    IGNEOUS_OVERSATURATED     = ([ QUARTZ_MEMBER ] + IGNEOUS_BASE_MEMBERS + [ HYPERSTHENE_MEMBER, CORUNDUM_MEMBER ]).freeze
+    IGNEOUS_OLIVINE_SATURATED = (IGNEOUS_BASE_MEMBERS + [ HYPERSTHENE_MEMBER, OLIVINE_MEMBER ]).freeze
+    IGNEOUS_UNDERSATURATED    = (IGNEOUS_BASE_MEMBERS + [ OLIVINE_MEMBER, NEPHELINE_MEMBER ]).freeze
 
-    def self.call(oxides_hash, material_category: "wild_clay")
-      new(oxides_hash, material_category: material_category).call
+    def self.call(oxides_hash, material_category: "wild_clay", carbonate_free: false)
+      new(oxides_hash, material_category: material_category, carbonate_free: carbonate_free).call
     end
 
-    def initialize(oxides_hash, material_category: "wild_clay")
+    def initialize(oxides_hash, material_category: "wild_clay", carbonate_free: false)
       @raw_oxides = (oxides_hash.is_a?(Hash) ? oxides_hash : {}).transform_keys(&:to_s)
       @material_category = material_category.to_s
+      @carbonate_free = !!carbonate_free
     end
 
     def call
@@ -93,14 +101,22 @@ module Chemistry
       is_igneous = @material_category == "crushed_rock" && loi < 3.0 && normalized["SiO2"].to_f >= 35.0
 
       if is_igneous
-        over_fit = solve_assemblage(normalized, IGNEOUS_OVERSATURATED)
-        under_fit = solve_assemblage(normalized, IGNEOUS_UNDERSATURATED)
-        # Prefer oversaturated if Quartz > 0.5% or residual is better/tied
-        chosen = over_fit[:rmsd] <= (under_fit[:rmsd] + 0.05) ? over_fit : under_fit
+        branches = [
+          solve_assemblage(normalized, IGNEOUS_OVERSATURATED),
+          solve_assemblage(normalized, IGNEOUS_OLIVINE_SATURATED),
+          solve_assemblage(normalized, IGNEOUS_UNDERSATURATED)
+        ]
+        min_rmsd = branches.map { |b| b[:rmsd] }.min
+        chosen = branches.find { |b| b[:rmsd] <= min_rmsd + 0.005 } || branches.first
         mode = :cipw_igneous
         mode_label = "CIPW-Style Igneous Norm (Anhydrous Hard-Rock)"
       else
-        chosen = solve_assemblage(normalized, CLAY_END_MEMBERS)
+        clay_members = if @carbonate_free
+          CLAY_END_MEMBERS.reject { |m| m[:group] == :carbonate }
+        else
+          CLAY_END_MEMBERS
+        end
+        chosen = solve_assemblage(normalized, clay_members)
         mode = :rational_clay
         mode_label = "Rational Mineralogy (MINSQ Clay / Sediment Basis)"
       end

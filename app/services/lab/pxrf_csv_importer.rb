@@ -189,6 +189,8 @@ module Lab
       comparison = nil
       hazard_report = nil
 
+      pxrf_raw_sum = ((CeramicOxides::KEYS - [ "LOI" ]).sum { |k| normalized_input[k].to_f } + effective_loi.to_f).round(2)
+
       AssayResult.transaction do
         assay_result = @user_sample.assay_results.build(
           source_type: :verified_lab_xrf,
@@ -202,6 +204,7 @@ module Lab
           lab_name: @lab_name || "Handheld pXRF",
           lab_report_ref: @lab_report_ref || @detected_sample_id,
           promoted_to_reference: false,
+          spatial_provenance: { "raw_analytical_sum_pct" => pxrf_raw_sum },
           reasoning_log: []
         )
 

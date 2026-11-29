@@ -31,10 +31,23 @@ class ReferenceAssay < ApplicationRecord
   scope :within_polygon, ->(geometry) {
     if geometry.present?
       wkt = geometry.respond_to?(:as_text) ? geometry.as_text : geometry.to_s
-      where(
-        "reference_assays.location IS NOT NULL AND ST_Covers(ST_GeomFromText(?, 4326), reference_assays.location::geometry)",
+      rel = where(
+        "reference_assays.location IS NOT NULL AND ST_Covers(ST_MakeValid(ST_GeomFromText(?, 4326)), reference_assays.location::geometry)",
         wkt
       )
+      if geometry.respond_to?(:envelope) && (env = geometry.envelope) && env.respond_to?(:exterior_ring) && env.exterior_ring
+        xs = env.exterior_ring.points.map(&:x)
+        ys = env.exterior_ring.points.map(&:y)
+        if xs.any? && ys.any?
+          c_lat = (ys.min + ys.max) / 2.0
+          c_lng = (xs.min + xs.max) / 2.0
+          half_lat_km = ((ys.max - ys.min) / 2.0) * KM_PER_DEGREE_LAT
+          half_lng_km = ((xs.max - xs.min) / 2.0) * KM_PER_DEGREE_LAT
+          bound_meters = ([ Math.hypot(half_lat_km, half_lng_km) * 1.25, 5.0 ].max * 1000.0).round
+          rel = rel.within_radius(c_lat, c_lng, bound_meters)
+        end
+      end
+      rel
     else
       none
     end

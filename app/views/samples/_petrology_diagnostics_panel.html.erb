@@ -1,15 +1,34 @@
 <%
-  acnk_data = acnk_ternary_svg_data(assay_result, sample: sample)
-  tas_data  = tas_diagram_svg_data(assay_result, sample: sample)
+  weathering = Chemistry::WeatheringIndicesService.call(assay_result.oxides)
+  regional_assays = load_petrology_regional_assays(sample)
+  acnk_data = acnk_ternary_svg_data(assay_result, sample: sample, weathering: weathering, regional_assays: regional_assays)
+  tas_data  = tas_diagram_svg_data(assay_result, sample: sample, weathering: weathering, regional_assays: regional_assays)
   winkler_data = winkler_texture_ternary_svg_data(sample.soil_profile)
-  weathering = acnk_data&.dig(:weathering)
+  latest_obs = sample.respond_to?(:latest_field_observation) ? sample.latest_field_observation : nil
+  soil_hz_caco3 = sample.soil_profile&.clay_rich_horizon&.dig("caco3_pct")
+  confirmed_carbonate_free = latest_obs&.vinegar_fizz == "none" ||
+    (latest_obs&.vinegar_fizz.blank? && !soil_hz_caco3.nil? && soil_hz_caco3.to_f <= 0.0)
   normative = Chemistry::NormativeMineralogyService.call(
     assay_result.oxides,
-    material_category: sample.material_category
+    material_category: sample.material_category,
+    carbonate_free: confirmed_carbonate_free
   )
   fe2o3_wt = assay_result.oxides["Fe2O3"].to_f
+  is_sedimentary_tas_projection = !sample.crushed_rock? || assay_result.oxides["LOI"].to_f >= 3.0
   reduction_umf = if fe2o3_wt >= 1.5
     Chemistry::UmfCalculator.call(
+      assay_result.oxides,
+      minor_oxides: assay_result.minor_oxides,
+      atmosphere: "reduction"
+    )
+  end
+  melt_ox = Chemistry::MeltPhysicsService.call(
+    assay_result.oxides,
+    minor_oxides: assay_result.minor_oxides,
+    atmosphere: "oxidation"
+  )
+  melt_red = if fe2o3_wt >= 1.5
+    Chemistry::MeltPhysicsService.call(
       assay_result.oxides,
       minor_oxides: assay_result.minor_oxides,
       atmosphere: "reduction"
@@ -126,7 +145,9 @@
       <% if tas_data.present? %>
         <div class="rounded-xl bg-white border border-[#E8DFD0] p-3 space-y-1.5" data-tas-chart>
           <div class="flex items-center justify-between gap-2 flex-wrap">
-            <span class="text-[11px] font-bold text-stone-800">IUGS Le Bas et al. (1986) TAS Diagram</span>
+            <span class="text-[11px] font-bold text-stone-800">
+              IUGS Le Bas et al. (1986) TAS Diagram<%= is_sedimentary_tas_projection ? " (Protolith Projection)" : "" %>
+            </span>
             <span class="font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#1E4E79]/10 text-[#1E4E79]">
               <%= weathering.tas_volcanic_name %> / <%= weathering.tas_plutonic_name %>
             </span>
@@ -253,6 +274,79 @@
             </span>
           <% end %>
         </div>
+      </div>
+    <% end %>
+
+    <%# Silicate Melt Polymerization (NBO/T), Magmatic/Glaze Viscosity (Giordano 2008) & Optical Basicity (Λ) %>
+    <% if melt_ox.present? && melt_ox.optical_basicity.present? %>
+      <div class="rounded-xl bg-white border border-[#E8DFD0] p-3.5 space-y-2.5" data-melt-physics>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h4 class="text-[11px] font-bold uppercase tracking-wider text-stone-800">
+              Silicate Melt Polymerization, Rheology &amp; Optical Basicity
+            </h4>
+            <p class="text-[10px] text-stone-500 font-mono">
+              Mysen (1988) NBO/T · Giordano, Russell &amp; Dingwell (2008) VFT log₁₀ η · Duffy &amp; Ingram (1976) Λ
+            </p>
+          </div>
+          <% if melt_ox.peraluminous %>
+            <span class="px-2 py-0.5 rounded font-mono text-[10px] font-semibold bg-stone-100 text-stone-700 border border-stone-300" title="Aluminum Saturation Index Al / (Na + K + Li + 2[Ca + Mg + Sr + Ba + Zn + Mn + Fe2+])">
+              Peraluminous (ASI <%= format("%.2f", melt_ox.asi) %>)
+            </span>
+          <% end %>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
+          <%# Card 1: NBO/T %>
+          <div class="rounded-lg bg-[#FAF7F2] border border-[#E8DFD0] p-2.5 space-y-1">
+            <div class="text-[10px] font-mono uppercase tracking-wider text-stone-500">Melt Polymerization (NBO/T)</div>
+            <div class="font-mono text-base font-bold text-[#1E4E79] tabular-nums">
+              <%= format("%.3f", melt_ox.nbo_t) %>
+              <% if melt_red.present? && (melt_red.nbo_t - melt_ox.nbo_t).abs >= 0.01 %>
+                <span class="text-xs font-semibold text-[#963B1D]">→ <%= format("%.3f", melt_red.nbo_t) %> red.</span>
+              <% end %>
+            </div>
+            <div class="text-[11px] font-semibold text-stone-800"><%= melt_ox.polymerization_label %></div>
+            <p class="text-[10px] text-stone-600 leading-snug"><%= melt_ox.polymerization_summary %></p>
+          </div>
+
+          <%# Card 2: Giordano et al. (2008) Viscosity %>
+          <div class="rounded-lg bg-[#FAF7F2] border border-[#E8DFD0] p-2.5 space-y-1">
+            <div class="text-[10px] font-mono uppercase tracking-wider text-stone-500">Giordano (2008) log₁₀ η (Pa·s)</div>
+            <% if melt_ox.grd_applicable && melt_ox.cone_viscosities.present? %>
+              <div class="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 font-mono text-xs tabular-nums">
+                <span>Δ04: <strong><%= format("%.2f", melt_ox.cone_viscosities["04"]) %></strong></span>
+                <span>Δ6: <strong class="text-[#1E4E79]"><%= format("%.2f", melt_ox.cone_viscosities["6"]) %></strong></span>
+                <span>Δ10: <strong class="text-[#963B1D]"><%= format("%.2f", melt_ox.cone_viscosities["10"]) %></strong></span>
+              </div>
+              <div class="text-[11px] font-semibold text-stone-800">
+                <%= melt_ox.viscosity_regime_label %>
+              </div>
+              <p class="text-[10px] text-stone-600 font-mono">
+                T<sub>g</sub> ≈ <%= format("%.0f", melt_ox.tg_celsius) %> °C (log₁₀ η = 12)
+              </p>
+            <% else %>
+              <div class="text-xs font-semibold text-stone-700">Sub-Liquidus / Outside GRD08 Domain</div>
+              <p class="text-[10px] text-stone-600 leading-snug"><%= melt_ox.grd_out_of_domain_reason %></p>
+            <% end %>
+          </div>
+
+          <%# Card 3: Optical Basicity Lambda %>
+          <div class="rounded-lg bg-[#FAF7F2] border border-[#E8DFD0] p-2.5 space-y-1">
+            <div class="text-[10px] font-mono uppercase tracking-wider text-stone-500">Optical Basicity (Λ)</div>
+            <div class="font-mono text-base font-bold text-stone-900 tabular-nums">
+              <%= format("%.3f", melt_ox.optical_basicity) %>
+            </div>
+            <div class="text-[11px] font-semibold text-stone-800"><%= melt_ox.basicity_regime_label %></div>
+            <p class="text-[10px] text-stone-600 leading-snug"><%= melt_ox.chromophore_guidance %></p>
+          </div>
+        </div>
+
+        <% if melt_ox.grd_warnings.any? %>
+          <div class="text-[10px] font-mono text-stone-600 border-t border-[#E8DFD0] pt-1.5">
+            <%= melt_ox.grd_warnings.first %>
+          </div>
+        <% end %>
       </div>
     <% end %>
 

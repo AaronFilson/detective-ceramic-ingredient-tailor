@@ -26,8 +26,8 @@ module Chemistry
     GLASS_FORMER_OXIDES = %w[SiO2 TiO2 P2O5].freeze
     FIRED_OXIDES        = (CeramicOxides::KEYS - [ "LOI" ]).freeze
 
-    # Non-volatile minor ceramic oxides aligned with glazecalc (excludes SO3 and F volatiles).
-    MINOR_FIRED_OXIDES        = (ALL_MOLECULAR_WEIGHTS.keys - FIRED_OXIDES).freeze
+    # Non-volatile minor ceramic oxides aligned with glazecalc (excludes SO3, F volatiles, and redox FeO).
+    MINOR_FIRED_OXIDES        = (CeramicOxides::ALL_OXIDE_MOLAR_WEIGHTS.keys - FIRED_OXIDES).freeze
     ALL_FIRED_OXIDES          = (FIRED_OXIDES + MINOR_FIRED_OXIDES).freeze
     MINOR_R2O_OXIDES          = MINOR_FIRED_OXIDES.select { |ox| CeramicOxides::ALL_OXIDE_GROUPS[ox] == "R2O" }.freeze
     MINOR_RO_OXIDES           = MINOR_FIRED_OXIDES.select { |ox| CeramicOxides::ALL_OXIDE_GROUPS[ox] == "RO" }.freeze
@@ -49,7 +49,7 @@ module Chemistry
     def initialize(oxides_hash = nil, minor_oxides: nil, atmosphere: "oxidation", **keyword_oxides)
       base = (oxides_hash.is_a?(Hash) ? oxides_hash : {}).merge(keyword_oxides).transform_keys(&:to_s)
       minors = (minor_oxides.is_a?(Hash) ? minor_oxides : {}).transform_keys(&:to_s)
-      @source = base.merge(minors.slice(*MINOR_FIRED_OXIDES))
+      @source = base.merge(minors.slice(*(MINOR_FIRED_OXIDES + [ "FeO" ])))
       atm = atmosphere.to_s.strip.downcase
       @atmosphere = VALID_ATMOSPHERES.include?(atm) ? atm : "oxidation"
     end
@@ -64,14 +64,19 @@ module Chemistry
       active_intermediate_oxides = INTERMEDIATE_OXIDES + (active_minor_oxides & MINOR_INTERMEDIATE_OXIDES)
       active_glass_former_oxides = GLASS_FORMER_OXIDES + (active_minor_oxides & MINOR_GLASS_FORMER_OXIDES)
 
+      if numeric_value("FeO").positive?
+        active_ro_oxides |= [ "FeO" ]
+        active_fired_oxides |= [ "FeO" ]
+      end
+
       moles_per_100g = compute_moles_per_100g(active_fired_oxides)
       if @atmosphere == "reduction" && moles_per_100g["Fe2O3"].to_f.positive?
         fe2o3_total = moles_per_100g["Fe2O3"]
         # 1 mol Fe2O3 -> 2 mol FeO; in Cone 10 reduction ~80% of Fe reduces to divalent FeO RO flux.
-        moles_per_100g["FeO"] = 2.0 * fe2o3_total * REDUCTION_FEO_MOLAR_FRACTION
+        moles_per_100g["FeO"] = moles_per_100g["FeO"].to_f + (2.0 * fe2o3_total * REDUCTION_FEO_MOLAR_FRACTION)
         moles_per_100g["Fe2O3"] = fe2o3_total * (1.0 - REDUCTION_FEO_MOLAR_FRACTION)
-        active_ro_oxides = active_ro_oxides + [ "FeO" ]
-        active_fired_oxides = active_fired_oxides + [ "FeO" ]
+        active_ro_oxides |= [ "FeO" ]
+        active_fired_oxides |= [ "FeO" ]
       end
       active_flux_oxides = active_ro_oxides + active_r2o_oxides
 

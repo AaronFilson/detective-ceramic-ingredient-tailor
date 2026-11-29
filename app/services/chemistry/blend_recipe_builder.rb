@@ -92,6 +92,7 @@ module Chemistry
       :minor_oxides,
       :umf,
       :coe_report,
+      :melt_physics,
       :penalty,
       :fit_score,
       :stull_zone,
@@ -132,6 +133,18 @@ module Chemistry
 
       def crazing_risk
         coe_report&.risk_level
+      end
+
+      def nbo_t
+        melt_physics&.nbo_t
+      end
+
+      def optical_basicity
+        melt_physics&.optical_basicity
+      end
+
+      def target_cone_log10_eta
+        melt_physics&.target_cone_log10_eta
       end
 
       def all_in_band?
@@ -282,6 +295,11 @@ module Chemistry
       if chosen.coe_report.present?
         provenance["coe"] = chosen.coe
         provenance["crazing_risk"] = chosen.crazing_risk.to_s
+      end
+      if chosen.melt_physics.present?
+        provenance["nbo_t"] = chosen.nbo_t
+        provenance["optical_basicity"] = chosen.optical_basicity
+        provenance["log10_viscosity_pa_s"] = chosen.target_cone_log10_eta if chosen.target_cone_log10_eta.present?
       end
 
       {
@@ -448,6 +466,13 @@ module Chemistry
         )
       end
 
+      if candidate.melt_physics.present?
+        mp = candidate.melt_physics
+        eta_str = mp.target_cone_log10_eta.present? ? format(", log10 eta(Cone %s) %.2f Pa·s", blend_result.target_cone, mp.target_cone_log10_eta) : ""
+        ob_str = mp.optical_basicity.present? ? format(", Optical Basicity Lambda %.3f", mp.optical_basicity) : ""
+        parts << format("Melt Physics: NBO/T %.3f%s%s.", mp.nbo_t, eta_str, ob_str)
+      end
+
       parts << "Batch: #{candidate.positive_weights.map { |w| "#{w[:percentage]}% #{w[:sample].title}" }.join(', ')}."
       parts.join(" ")
     end
@@ -599,6 +624,13 @@ module Chemistry
 
       umf = Chemistry::UmfCalculator.call(blended_majors, minor_oxides: blended_minors, atmosphere: @atmosphere)
       coe_report = Chemistry::CoeCalculator.call(umf, oxides: blended_majors, minor_oxides: blended_minors)
+      melt_physics = Chemistry::MeltPhysicsService.call(
+        umf,
+        oxides: blended_majors,
+        minor_oxides: blended_minors,
+        atmosphere: @atmosphere,
+        target_cone: @target_cone
+      )
       stull_zone = self.class.classify_stull_zone(umf)
       penalty, band_checks = score_candidate(umf, stull_zone)
       fit_score = (100.0 / (1.0 + penalty)).round(1)
@@ -609,6 +641,7 @@ module Chemistry
         minor_oxides: blended_minors,
         umf: umf,
         coe_report: coe_report,
+        melt_physics: melt_physics,
         penalty: penalty.round(4),
         fit_score: fit_score,
         stull_zone: stull_zone,

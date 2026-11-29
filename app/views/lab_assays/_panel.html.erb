@@ -26,6 +26,18 @@
                 </span>
               <% end %>
 
+              <% if verified_lab_assay.raw_analytical_sum_pct.present? && !is_pxrf %>
+                <% sum_val = verified_lab_assay.raw_analytical_sum_pct %>
+                <% sum_ok = sum_val.between?(98.0, 101.5) %>
+                <span
+                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-mono text-[10px] font-semibold border <%= sum_ok ? 'bg-emerald-50 text-emerald-900 border-emerald-200' : 'bg-amber-100 text-amber-950 border-amber-300' %>"
+                  title="Pre-normalization whole-rock oxide + LOI sum (Rollinson 1993 WD-XRF acceptance window: 98.0–101.5 wt%)"
+                  data-raw-analytical-sum
+                >
+                  Raw Sum <%= format("%.2f%%", sum_val) %><%= sum_ok ? " · QA/QC Pass" : " · Check QA/QC" %>
+                </span>
+              <% end %>
+
               <% if verified_lab_assay.promoted_to_reference? %>
                 <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#1E4E79]/10 text-[#1E4E79] border border-[#1E4E79]/25">
                   Promoted to Spatial Atlas

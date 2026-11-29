@@ -11,12 +11,7 @@
     if occ.has_attribute?(:distance_meters) && occ.read_attribute(:distance_meters).present?
       (occ.read_attribute(:distance_meters).to_f / 1000.0).round(1)
     elsif has_coords && occ.latitude.present? && occ.longitude.present?
-      rad = Math::PI / 180.0
-      dlat = (occ.latitude - pin_lat.to_f) * rad
-      dlng = (occ.longitude - pin_lng.to_f) * rad
-      a = (Math.sin(dlat / 2.0)**2) +
-        Math.cos(pin_lat.to_f * rad) * Math.cos(occ.latitude * rad) * (Math.sin(dlng / 2.0)**2)
-      (6371.0 * 2.0 * Math.atan2(Math.sqrt(a), Math.sqrt(1.0 - a))).round(1)
+      haversine_distance_km(pin_lat, pin_lng, occ.latitude, occ.longitude)
     end
   end
 
