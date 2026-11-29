@@ -7,7 +7,8 @@ class FieldObservationsController < ApplicationController
     @field_observation = @sample.field_observations.build(field_observation_params)
 
     if @field_observation.save
-      @assay_result = SamplesController.estimate_sample(@sample, field_observation: @field_observation)
+      SamplesController.estimate_sample(@sample, field_observation: @field_observation)
+      @assay_result = @sample.reload.latest_assay_result
 
       respond_to do |format|
         format.turbo_stream
@@ -35,7 +36,8 @@ class FieldObservationsController < ApplicationController
     @field_observation = @sample.field_observations.find(params[:id])
 
     if @field_observation.update(field_observation_params)
-      @assay_result = SamplesController.estimate_sample(@sample, field_observation: @field_observation)
+      SamplesController.estimate_sample(@sample, field_observation: @field_observation)
+      @assay_result = @sample.reload.latest_assay_result
 
       respond_to do |format|
         format.turbo_stream { render :create }

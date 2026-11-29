@@ -208,11 +208,15 @@
                         style="left: <%= bar[:val_pct] %>%;"
                       ></div>
                     </div>
-                    <div class="flex justify-between font-mono text-[10px] text-stone-500 tabular-nums">
-                      <span><%= format("%.1f", bar[:min]) %></span>
-                      <span class="text-stone-600">IQR <%= format("%.1f–%.1f", bar[:q1], bar[:q3]) %></span>
-                      <span><%= format("%.1f", bar[:max]) %></span>
-                    </div>
+                     <div class="flex justify-between font-mono text-[10px] text-stone-500 tabular-nums">
+                       <% if assay_result.verified_lab? && ranges.blank? %>
+                         <span class="text-stone-600">Certified / Lab Value (<%= format_oxide_pct(val) %>)</span>
+                       <% else %>
+                         <span><%= format("%.1f", bar[:min]) %></span>
+                         <span class="text-stone-600">IQR <%= format("%.1f–%.1f", bar[:q1], bar[:q3]) %></span>
+                         <span><%= format("%.1f", bar[:max]) %></span>
+                       <% end %>
+                     </div>
                   </div>
                 </td>
                 <td class="py-2 pl-2 pr-3.5 text-right hidden sm:table-cell">

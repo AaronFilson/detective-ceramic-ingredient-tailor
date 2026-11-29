@@ -167,7 +167,7 @@ module PetrologyChartsHelper
     min_si = 35.0
     max_si = 85.0
     min_alk = 0.0
-    max_alk = 16.0
+    max_alk = 18.0
 
     map_xy = lambda do |si, alk|
       clamped_si = si.to_f.clamp(min_si, max_si)
@@ -288,6 +288,88 @@ module PetrologyChartsHelper
       horizons: horizon_pts,
       trajectory_points: horizon_pts.map { |p| "#{p[:x]},#{p[:y]}" }.join(" "),
       assessment: winkler_assessment
+    }
+  end
+
+  # Builds server-rendered inline SVG geometry for the Giordano, Russell & Dingwell (2008)
+  # non-Arrhenian Vogel-Fulcher-Tammann (VFT) melt viscosity curve across 900-1400 °C
+  # (log10 eta = 0..8 Pa·s) with Orton Standard Cone markers and Mature Glaze Melt Corridor.
+  def vft_viscosity_svg_data(melt_physics, target_cone: nil, comparison_melt: nil)
+    return nil unless melt_physics&.grd_applicable && melt_physics.vft_b.present? && melt_physics.vft_c.present?
+
+    width = 460.0
+    height = 236.0
+    pad = { left: 42.0, right: 16.0, top: 22.0, bottom: 34.0 }
+    plot_w = width - pad[:left] - pad[:right]
+    plot_h = height - pad[:top] - pad[:bottom]
+    min_t = 900.0
+    max_t = 1400.0
+    min_eta = 0.0
+    max_eta = 8.0
+
+    map_x = ->(t_c) { (pad[:left] + (((t_c.to_f - min_t) / (max_t - min_t)) * plot_w)).round(2) }
+    map_y = ->(eta) { (pad[:top] + (((max_eta - eta.to_f) / (max_eta - min_eta)) * plot_h)).round(2) }
+
+    curve_points = (900..1400).step(10).filter_map do |t_c|
+      eta = melt_physics.log10_eta_at_celsius(t_c)
+      next if eta.nil? || eta < -2.0 || eta > 14.0
+
+      "#{map_x.call(t_c)},#{map_y.call(eta)}"
+    end.join(" ")
+
+    comp_points = if comparison_melt&.grd_applicable && comparison_melt.vft_b.present?
+      (900..1400).step(10).filter_map do |t_c|
+        eta = comparison_melt.log10_eta_at_celsius(t_c)
+        next if eta.nil? || eta < -2.0 || eta > 14.0
+
+        "#{map_x.call(t_c)},#{map_y.call(eta)}"
+      end.join(" ")
+    end
+
+    cone_specs = [
+      [ "06", "Δ06", 999.0,  0.0 ],
+      [ "04", "Δ04", 1060.0, 0.0 ],
+      [ "6",  "Δ6",  1222.0, 0.0 ],
+      [ "10", "Δ10", 1305.0, -4.0 ],
+      [ "12", "Δ12", 1326.0, 6.0 ]
+    ]
+    cones = cone_specs.map do |code, short, temp_c, label_dx|
+      eta = melt_physics.log10_eta_at_celsius(temp_c)
+      in_frame = !eta.nil? && eta.between?(min_eta, max_eta)
+      {
+        code: code,
+        short_label: short,
+        temp_c: temp_c.to_i,
+        x: map_x.call(temp_c),
+        label_x: (map_x.call(temp_c) + label_dx).round(2),
+        eta: eta ? eta.round(2) : nil,
+        y: in_frame ? map_y.call(eta) : nil,
+        active: target_cone.to_s == code
+      }
+    end
+
+    corridor_top = map_y.call(4.0)
+    corridor_bottom = map_y.call(2.3)
+
+    {
+      clip_id: "vft-clip-#{melt_physics.object_id}",
+      width: width,
+      height: height,
+      left: pad[:left],
+      right: width - pad[:right],
+      top: pad[:top],
+      bottom: height - pad[:bottom],
+      plot_w: plot_w,
+      plot_h: plot_h,
+      corridor_y: corridor_top,
+      corridor_h: (corridor_bottom - corridor_top).round(2),
+      runny_y: corridor_bottom,
+      runny_h: (height - pad[:bottom] - corridor_bottom).round(2),
+      x_ticks: [ 900, 1000, 1100, 1200, 1300, 1400 ].map { |t| { val: t, x: map_x.call(t) } },
+      y_ticks: [ 0, 2, 4, 6, 8 ].map { |e| { val: e, y: map_y.call(e) } },
+      curve_polyline: curve_points,
+      comparison_polyline: comp_points.presence,
+      cones: cones
     }
   end
 

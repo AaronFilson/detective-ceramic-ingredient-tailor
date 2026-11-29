@@ -40,6 +40,11 @@ module Chemistry
       :vft_b,
       :vft_c,
       :tg_celsius,
+      :tg_kelvin,
+      :fragility_m,
+      :fragility_regime,
+      :fragility_label,
+      :fragility_guidance,
       :cone_viscosities,
       :target_cone,
       :target_cone_log10_eta,
@@ -48,7 +53,16 @@ module Chemistry
       :basicity_regime_label,
       :chromophore_guidance,
       keyword_init: true
-    )
+    ) do
+      def log10_eta_at_celsius(temp_c)
+        return nil unless grd_applicable && vft_b && vft_c
+
+        denom = (temp_c.to_f + 273.15) - vft_c
+        return nil unless denom > 25.0
+
+        ((vft_a || -4.55) + (vft_b / denom)).round(3)
+      end
+    end
 
     VOLATILE_KEYS = %w[LOI SO3 F].freeze
     MOLAR_WEIGHTS = CeramicOxides::ALL_OXIDE_MOLAR_WEIGHTS.merge("FeO" => 71.84).freeze
@@ -56,9 +70,11 @@ module Chemistry
     VFT_A = -4.55
 
     ORTON_CONES = {
+      "06" => { label: "Cone 06", temp_c: 999.0,  temp_k: 1272.15 }.freeze,
       "04" => { label: "Cone 04", temp_c: 1060.0, temp_k: 1333.15 }.freeze,
       "6"  => { label: "Cone 6",  temp_c: 1222.0, temp_k: 1495.15 }.freeze,
-      "10" => { label: "Cone 10", temp_c: 1305.0, temp_k: 1578.15 }.freeze
+      "10" => { label: "Cone 10", temp_c: 1305.0, temp_k: 1578.15 }.freeze,
+      "12" => { label: "Cone 12", temp_c: 1326.0, temp_k: 1599.15 }.freeze
     }.freeze
 
     DIVALENT_MODIFIER_OXIDES = %w[CaO MgO SrO BaO ZnO MnO FeO CuO CoO NiO].freeze
@@ -146,6 +162,11 @@ module Chemistry
         vft_b: grd_data[:vft_b],
         vft_c: grd_data[:vft_c],
         tg_celsius: grd_data[:tg_celsius],
+        tg_kelvin: grd_data[:tg_kelvin],
+        fragility_m: grd_data[:fragility_m],
+        fragility_regime: grd_data[:fragility_regime],
+        fragility_label: grd_data[:fragility_label],
+        fragility_guidance: grd_data[:fragility_guidance],
         cone_viscosities: grd_data[:cone_viscosities],
         target_cone: @target_cone,
         target_cone_log10_eta: grd_data[:target_cone_log10_eta],
@@ -381,6 +402,11 @@ module Chemistry
       tg_k = vft_c + (vft_b / (12.0 - VFT_A))
       tg_c = (tg_k - 273.15).round(1)
 
+      # Angell (1995, Science 267:1924-1935) / Giordano & Dingwell (2003, EPSL 208:337-349)
+      # kinetic melt fragility (steepness) index at Tg: m = d(log10 eta)/d(Tg/T)|_{T=Tg} = B*Tg / (Tg - C)^2
+      frag_m = ((vft_b * tg_k) / ((tg_k - vft_c)**2)).round(1)
+      frag_regime, frag_label, frag_guidance = classify_fragility(frag_m)
+
       ref_cone = ORTON_CONES.key?(@target_cone) ? @target_cone : "10"
       target_eta = cone_visc[ref_cone]
 
@@ -393,6 +419,11 @@ module Chemistry
         vft_b: vft_b.round(1),
         vft_c: vft_c.round(1),
         tg_celsius: tg_c,
+        tg_kelvin: tg_k.round(1),
+        fragility_m: frag_m,
+        fragility_regime: frag_regime,
+        fragility_label: frag_label,
+        fragility_guidance: frag_guidance,
         cone_viscosities: cone_visc,
         target_cone_log10_eta: ORTON_CONES.key?(@target_cone) ? cone_visc[@target_cone] : nil,
         viscosity_regime_label: classify_viscosity_regime(target_eta, ref_cone)
@@ -409,10 +440,37 @@ module Chemistry
         vft_b: nil,
         vft_c: nil,
         tg_celsius: nil,
+        tg_kelvin: nil,
+        fragility_m: nil,
+        fragility_regime: nil,
+        fragility_label: nil,
+        fragility_guidance: nil,
         cone_viscosities: nil,
         target_cone_log10_eta: nil,
         viscosity_regime_label: "Sub-Liquidus / Outside GRD08 Domain"
       }
+    end
+
+    def classify_fragility(frag_m)
+      if frag_m < 30.0
+        [
+          :strong,
+          "Strong Melt (Arrhenian)",
+          "Low kinetic fragility (m < 30): polymerized tectosilicate network with gradual viscosity change across kiln cones and wide firing tolerance."
+        ]
+      elsif frag_m < 38.0
+        [
+          :intermediate,
+          "Intermediate Melt",
+          "Balanced aluminosilicate kinetic fragility (m 30–38): controlled softening and reliable bubble healing across stoneware firing schedules."
+        ]
+      else
+        [
+          :fragile,
+          "Fragile Melt (Non-Arrhenian)",
+          "High kinetic fragility (m ≥ 38): steep non-Arrhenian viscosity drop above Tg — fluid melt mobility and footring run sensitivity if overfired."
+        ]
+      end
     end
 
     def classify_viscosity_regime(eta, cone_key)
@@ -519,6 +577,11 @@ module Chemistry
         vft_b: nil,
         vft_c: nil,
         tg_celsius: nil,
+        tg_kelvin: nil,
+        fragility_m: nil,
+        fragility_regime: nil,
+        fragility_label: nil,
+        fragility_guidance: nil,
         cone_viscosities: nil,
         target_cone: @target_cone,
         target_cone_log10_eta: nil,

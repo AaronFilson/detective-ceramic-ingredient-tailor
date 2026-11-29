@@ -164,6 +164,8 @@ module Exporters
         "grd08_applicable" => mp.grd_applicable,
         "log10_eta_pa_s_cones" => mp.cone_viscosities,
         "tg_celsius" => mp.tg_celsius,
+        "angell_fragility_m" => mp.fragility_m,
+        "fragility_regime" => mp.fragility_label,
         "optical_basicity_lambda" => mp.optical_basicity
       }
     end

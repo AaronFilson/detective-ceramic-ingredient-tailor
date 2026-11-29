@@ -638,7 +638,7 @@ module Ingestion
 
     def detect_separator(content)
       first_line = content.lines.find { |l| !l.strip.empty? } || ""
-      first_line.include?("\t") && !first_line.include?(",") ? "\t" : ","
+      first_line.count("\t") > first_line.count(",") ? "\t" : ","
     end
 
     def canonicalize_header(header)

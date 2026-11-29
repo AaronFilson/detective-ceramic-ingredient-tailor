@@ -192,7 +192,8 @@ module Chemistry
       end
 
       ultramafic = ultramafic_magnesian_silicate?
-      skip_acnk = non_silicate || ultramafic
+      volatile_marl = volatile_marl_or_evaporite?
+      skip_acnk = non_silicate || ultramafic || volatile_marl
 
       acnk_sum = m_al2o3 + m_cao_star + m_na2o + m_k2o
       cia = !skip_acnk && acnk_sum.positive? ? ((m_al2o3 / acnk_sum) * 100.0).round(1) : nil
@@ -259,11 +260,22 @@ module Chemistry
       wt("Al2O3") < 5.0 && (wt("MgO") + wt("Fe2O3")) >= 20.0
     end
 
+    def volatile_marl_or_evaporite?
+      wt("LOI") >= 28.0 && !non_silicate_carbonate_or_ash?
+    end
+
     def classify_weathering_regime(cia, icv, non_silicate: false)
       if non_silicate
         return [
           "Carbonate / Non-Silicate Flux System (CIA N/A)",
           "Low-silica carbonate, dolostone, or botanical ash chemistry — acts as an RO/R₂O glaze flux; aluminosilicate CIA/TAS indices do not apply."
+        ]
+      end
+
+      if volatile_marl_or_evaporite?
+        return [
+          "Carbonate / Organic-Rich Marlstone (LOI ≥ 28% · CIA N/A)",
+          "High-volatile carbonate/kerogen/evaporite sediment — authigenic carbonates and organic loss invalidate aluminosilicate CIA/PIA hydrolysis indices."
         ]
       end
 

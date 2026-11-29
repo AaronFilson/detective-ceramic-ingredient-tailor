@@ -41,12 +41,48 @@
       </span>
     </div>
 
-    <div class="text-xs text-stone-700">
-      <strong>Geologic Formation (Macrostrat):</strong>
-      <% if unit.present? %>
-        <%= [ unit.name, unit.strat_name, unit.age.present? ? "(#{unit.age})" : nil, unit.chronostratigraphic_age_bounds, "Macrostrat ##{unit.macrostrat_id}" ].compact_blank.uniq.join(" · ") %>
-      <% else %>
-        Unmapped / Field-logged locality
+    <div class="text-xs text-stone-700 space-y-1">
+      <div>
+        <strong>Geologic Formation (Macrostrat):</strong>
+        <% if unit.present? %>
+          <%= [
+            unit.name,
+            unit.strat_name,
+            unit.age.present? ? "(#{unit.age})" : nil,
+            unit.chronostratigraphic_age_bounds,
+            unit.map_scale_label,
+            "Macrostrat ##{unit.macrostrat_id}",
+            unit.source_id.present? ? "Survey Source ##{unit.source_id}" : nil
+          ].compact_blank.uniq.join(" · ") %>
+          <% if unit.primary_reference_summary.present? %>
+            <span class="text-stone-600">— <%= unit.primary_reference_summary %></span>
+          <% end %>
+        <% else %>
+          Unmapped / Field-logged locality
+        <% end %>
+      </div>
+
+      <% if @sample.respond_to?(:catchment_metadata) && @sample.catchment_metadata.is_a?(Hash) && @sample.catchment_metadata["comid"].present? %>
+        <% cm = @sample.catchment_metadata %>
+        <div>
+          <strong>Upstream Fluvial Basin (USGS NLDI):</strong>
+          <%= [ cm["gnis_name"], "COMID ##{cm['comid']}", cm["area_sq_km"].present? ? "#{cm['area_sq_km']} km²" : nil ].compact_blank.join(" · ") %>
+        </div>
+      <% end %>
+
+      <% if (soil = @sample.soil_profile).present? %>
+        <% best_hz = soil.clay_rich_horizon %>
+        <% clay_hint = soil_clay_activity_hint(soil) %>
+        <div>
+          <strong>Soil / Pedology (<%= soil.source == "isric_soilgrids" ? "ISRIC SoilGrids v2" : "USDA SSURGO ##{soil.mukey}" %>):</strong>
+          <%= [
+            soil.summary_label,
+            soil.taxminalogy.present? ? "taxminalogy: #{soil.taxminalogy}" : nil,
+            clay_hint ? "CEC activity: #{clay_hint[:label]}" : nil,
+            best_hz ? "Target #{best_hz['hzname']} (#{decode_pedogenic_horizon(best_hz['hzname']) || 'subsoil'})" : nil,
+            @winkler_data&.dig(:assessment)
+          ].compact_blank.join(" · ") %>
+        </div>
       <% end %>
     </div>
   </div>
@@ -68,10 +104,19 @@
       1. Oxide Weight % &amp; Seger UMF Chemistry Summary
     </h2>
     <% if @assay_result.present? %>
+      <% prov = @assay_result.spatial_provenance.is_a?(Hash) ? @assay_result.spatial_provenance : {} %>
       <span class="font-mono text-[11px] text-stone-700">
         <%= source_type_badge(@assay_result.source_type)[:label] %>
+        <% if @assay_result.verified_lab? && @assay_result.lab_name.present? %>
+          (<%= @assay_result.lab_name %>)
+        <% end %>
         <% if @assay_result.confidence_score.present? %>
-          · <%= (@assay_result.confidence_score.to_f * 100).round %>% <%= @assay_result.verified_lab? ? "Conf." : "Calib. Index" %>
+          · <%= (@assay_result.confidence_score.to_f * 100).round %>% <%= @assay_result.verified_lab? ? "Confidence" : "Calibration Index" %>
+        <% end %>
+        <% if @assay_result.raw_analytical_sum_pct.present? %>
+          · Raw Sum <%= format("%.2f%%", @assay_result.raw_analytical_sum_pct) %> (<%= @assay_result.analytical_sum_qa == "accepted" ? "QA/QC Pass" : "QA/QC Flag" %>)
+        <% elsif prov["sample_count"].to_i.positive? %>
+          · N = <%= prov["sample_count"].to_i %><% if prov["kish_n_eff"].present? %> · n_eff = <%= format("%.1f", prov["kish_n_eff"].to_f) %><% end %>
         <% end %>
       </span>
     <% end %>
@@ -114,7 +159,7 @@
           <%= umf["si_al_ratio"].present? ? "#{format('%.2f', umf['si_al_ratio'].to_f)} : 1" : "—" %>
         </div>
         <div class="text-[10px] text-stone-600">
-          Eq.Wt <%= format("%.1f", umf["equivalent_weight"].to_f) %>
+          Eq.Wt <%= format("%.1f", umf["equivalent_weight"].to_f) %><% if @coe_report.present? %> · COE <%= format("%.2f", @coe_report.coe) %> ×10⁻⁶ /°C<% end %>
         </div>
       </div>
 
@@ -157,6 +202,98 @@
         </div>
       </div>
     </div>
+
+    <% if @reduction_umf.present? %>
+      <div class="border border-stone-800 bg-stone-100 px-2.5 py-1.5 text-[11px] font-mono flex flex-wrap items-center justify-between gap-2">
+        <span><strong>Cone 10 Reduction Shift (80% Fe²⁺ → FeO RO Flux):</strong></span>
+        <span>
+          FeO(RO) <strong><%= format("%.3f", @reduction_umf.dig("fluxes", "FeO").to_f) %></strong>
+          · SiO₂ <strong><%= format("%.2f", @reduction_umf.dig("glass_formers", "SiO2").to_f) %></strong>
+          · Al₂O₃ <strong><%= format("%.2f", @reduction_umf.dig("intermediates", "Al2O3").to_f) %></strong>
+          · Eq.Wt <strong><%= format("%.1f", @reduction_umf["equivalent_weight"].to_f) %></strong>
+        </span>
+      </div>
+    <% end %>
+
+    <%# Petrological Classification, Normative Mineralogy, Melt Physics & Synthetic Twin Dossier %>
+    <% if @weathering.present? || @normative.present? || @melt_ox.present? %>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1" data-print-petrology-dossier>
+        <div class="border border-stone-800 p-2.5 space-y-1.5 bg-white">
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-stone-900 border-b border-stone-300 pb-0.5">
+            Petrological Weathering, IUGS TAS &amp; Normative Mineralogy
+          </div>
+          <% if @weathering.present? %>
+            <div class="font-mono text-[11px]">
+              <strong>CIA:</strong> <%= @weathering.cia || "N/A" %>
+              · <strong>PIA:</strong> <%= @weathering.pia || "N/A" %>
+              · <strong>ICV:</strong> <%= @weathering.icv || "—" %>
+              · <strong>WIP:</strong> <%= @weathering.wip || "—" %>
+              <% if @weathering.carbonate_capped %><span>(CaO* ≤ Na₂O capped)</span><% end %>
+            </div>
+            <div class="text-[11px] text-stone-800"><%= @weathering.weathering_regime %></div>
+            <% print_crm_key = @assay_result&.spatial_provenance.is_a?(Hash) ? @assay_result.spatial_provenance["crm_key"] : nil %>
+            <% print_min_sep = print_crm_key.present? && Chemistry::CertifiedReferenceMaterials.find(print_crm_key)&.mineral_separate %>
+            <% if @sample.crushed_rock? && !print_min_sep && @weathering.tas_volcanic_name.present? %>
+              <div class="text-[11px] text-stone-800">
+                <strong>IUGS TAS:</strong>
+                <%= @weathering.tas_volcanic_name %> / <%= @weathering.tas_plutonic_name %>
+                <% if @weathering.tas_alkaline_series.present? %>(<%= @weathering.tas_alkaline_series %> · Irvine &amp; Baragar 1971)<% end %>
+              </div>
+            <% end %>
+          <% end %>
+
+          <% if @normative.present? %>
+            <div class="pt-1 border-t border-stone-200 space-y-0.5">
+              <div class="font-mono text-[10px] text-stone-700">
+                <strong><%= @normative.mode_label %></strong> · RMSD <%= format("%.2f", @normative.rmsd_wt_pct) %> wt% · Free Quartz <%= format("%.1f%%", @normative.free_quartz_pct) %><%= @normative.dunting_risk == :high ? " (573 °C Dunting Watch)" : "" %>
+              </div>
+              <div class="text-[11px] text-stone-900">
+                <%= @normative.minerals.map { |m| "#{m[:label]} #{format('%.1f%%', m[:percent])}" }.join(" · ") %>
+              </div>
+            </div>
+          <% end %>
+        </div>
+
+        <div class="border border-stone-800 p-2.5 space-y-1.5 bg-white">
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-stone-900 border-b border-stone-300 pb-0.5">
+            Silicate Melt Rheology &amp; Synthetic Studio Twin
+          </div>
+          <% if @melt_ox.present? %>
+            <div class="font-mono text-[11px]">
+              <strong>NBO/T:</strong> <%= format("%.3f", @melt_ox.nbo_t) %><% if @melt_red.present? && (@melt_red.nbo_t - @melt_ox.nbo_t).abs >= 0.01 %> &rarr; <%= format("%.3f", @melt_red.nbo_t) %> red.<% end %>
+              (<%= @melt_ox.polymerization_label %>)
+              <% if @melt_ox.optical_basicity.present? %> · <strong>Λ:</strong> <%= format("%.3f", @melt_ox.optical_basicity) %><% end %>
+            </div>
+            <% if @melt_ox.grd_applicable && @melt_ox.cone_viscosities.present? %>
+              <div class="font-mono text-[11px] text-stone-800">
+                <strong>Giordano (2008) log₁₀ η:</strong>
+                Δ04 <%= format("%.2f", @melt_ox.cone_viscosities["04"]) %> ·
+                Δ6 <%= format("%.2f", @melt_ox.cone_viscosities["6"]) %> ·
+                Δ10 <%= format("%.2f", @melt_ox.cone_viscosities["10"]) %> Pa·s
+                · T<sub>g</sub> <%= format("%.0f", @melt_ox.tg_celsius) %> °C
+                <% if @melt_ox.fragility_m.present? %> · <strong>m = <%= format("%.1f", @melt_ox.fragility_m) %></strong> (<%= @melt_ox.fragility_label %>)<% end %>
+              </div>
+            <% else %>
+              <div class="text-[11px] text-stone-700">
+                <strong>GRD08 Viscosity:</strong> Sub-liquidus / outside magmatic domain (<%= @melt_ox.grd_out_of_domain_reason %>)
+              </div>
+            <% end %>
+          <% end %>
+
+          <% if @synthetic_twin.present? && @synthetic_twin.ingredients.any? %>
+            <div class="pt-1 border-t border-stone-200 space-y-0.5" data-print-synthetic-twin>
+              <div class="font-mono text-[10px] text-stone-700">
+                <strong>Synthetic Studio Twin (100 g Control, RMSD <%= format("%.2f", @synthetic_twin.rmsd_wt_pct) %> wt%):</strong>
+                Sub <%= format("%.1f g", @synthetic_twin.equivalent_batch_mass_per_100g) %> per 100 g raw
+              </div>
+              <div class="text-[11px] text-stone-900">
+                <%= @synthetic_twin.ingredients.map { |i| "#{i[:title]} #{format('%.1f%%', i[:percentage])}" }.join(" · ") %>
+              </div>
+            </div>
+          <% end %>
+        </div>
+      </div>
+    <% end %>
   <% else %>
     <p class="text-xs italic text-stone-600 border border-dashed border-stone-400 p-3">
       No chemical assay recorded yet — log field tests below and scan the QR code to update in DCI Tailor.

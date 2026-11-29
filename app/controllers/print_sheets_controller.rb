@@ -15,6 +15,47 @@ class PrintSheetsController < ApplicationController
       assay_result: @assay_result,
       user_sample: @sample
     )
+    if @assay_result.present?
+      @weathering = Chemistry::WeatheringIndicesService.call(@assay_result.oxides)
+      soil_hz_caco3 = @sample.soil_profile&.clay_rich_horizon&.dig("caco3_pct")
+      confirmed_carbonate_free = @field_observation&.vinegar_fizz == "none" ||
+        (@field_observation&.vinegar_fizz.blank? && !soil_hz_caco3.nil? && soil_hz_caco3.to_f <= 0.0)
+      @normative = Chemistry::NormativeMineralogyService.call(
+        @assay_result.oxides,
+        material_category: @sample.material_category,
+        carbonate_free: confirmed_carbonate_free
+      )
+      @winkler_data = helpers.winkler_texture_ternary_svg_data(@sample.soil_profile)
+      @coe_report = Chemistry::CoeCalculator.call(
+        @assay_result.umf_formula,
+        oxides: @assay_result.oxides,
+        minor_oxides: @assay_result.minor_oxides
+      )
+      fe2o3_wt = @assay_result.oxides["Fe2O3"].to_f
+      if fe2o3_wt >= 1.5
+        @reduction_umf = Chemistry::UmfCalculator.call(
+          @assay_result.oxides,
+          minor_oxides: @assay_result.minor_oxides,
+          atmosphere: "reduction"
+        )
+        @melt_red = Chemistry::MeltPhysicsService.call(
+          @assay_result.oxides,
+          minor_oxides: @assay_result.minor_oxides,
+          atmosphere: "reduction",
+          target_cone: "10"
+        )
+      end
+      @melt_ox = Chemistry::MeltPhysicsService.call(
+        @assay_result.oxides,
+        minor_oxides: @assay_result.minor_oxides,
+        atmosphere: "oxidation",
+        target_cone: "10"
+      )
+      @synthetic_twin = Chemistry::SyntheticTwinService.call(
+        @assay_result.oxides,
+        sample_title: @sample.title
+      )
+    end
     @tile_stamp = format("DCIT-S%04d", @sample.id)
     @qr_svg = Media::QrSvgGenerator.call(sample_url(@sample))
     @back_path = sample_path(@sample)
@@ -70,7 +111,7 @@ class PrintSheetsController < ApplicationController
     return [] if ids.empty?
 
     by_id = scoped_samples
-      .includes(:geologic_unit, :field_observations, :assay_results)
+      .includes(:geologic_unit, :soil_profile, :field_observations, :assay_results)
       .where(id: ids)
       .index_by(&:id)
 

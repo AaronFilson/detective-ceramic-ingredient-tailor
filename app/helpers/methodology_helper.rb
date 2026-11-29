@@ -25,18 +25,27 @@ module MethodologyHelper
     clay_l = petrology_ternary_point(75.0, 25.0, 0.0, geom)
     clay_r = petrology_ternary_point(75.0, 0.0, 25.0, geom)
 
+    acnk_offsets = {
+      "usgs_rgm_2"  => [ -36, -6 ],
+      "usgs_gsp_2"  => [ 7, -4 ],
+      "nist_srm_70a" => [ 7, 10 ]
+    }
+
     points = Array(evaluations).filter_map do |ev|
       coords = ev.weathering&.a_cn_k
       next unless coords
 
       pt = petrology_ternary_point(coords[:a], coords[:cn], coords[:k], geom)
       short = ev.crm.code.sub(/\A(?:USGS|NIST SRM)\s+/, "")
+      dx, dy = acnk_offsets.fetch(ev.crm.key, [ 7, 3 ])
       {
         code: short,
         full_label: "#{ev.crm.code} (#{ev.crm.name}) — CIA #{ev.weathering.cia}",
         clay: ev.crm.material_category == "wild_clay",
         x: pt[:x],
-        y: pt[:y]
+        y: pt[:y],
+        label_x: (pt[:x] + dx).round(1),
+        label_y: (pt[:y] + dy).round(1)
       }
     end
 
@@ -58,7 +67,7 @@ module MethodologyHelper
     min_si = 35.0
     max_si = 85.0
     min_alk = 0.0
-    max_alk = 16.0
+    max_alk = 18.0
 
     map_xy = lambda do |si, alk|
       clamped_si = si.to_f.clamp(min_si, max_si)
@@ -88,7 +97,7 @@ module MethodologyHelper
     end.join(" ")
 
     points = Array(evaluations).filter_map do |ev|
-      next unless ev.crm.material_category == "crushed_rock" && ev.weathering&.tas_sio2
+      next unless ev.crm.material_category == "crushed_rock" && !ev.crm.mineral_separate && ev.weathering&.tas_sio2
 
       pt = map_xy.call(ev.weathering.tas_sio2, ev.weathering.tas_alkalis)
       short = ev.crm.code.sub(/\A(?:USGS|NIST SRM)\s+/, "")

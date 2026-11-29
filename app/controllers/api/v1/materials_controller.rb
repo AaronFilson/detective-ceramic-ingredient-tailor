@@ -90,7 +90,7 @@ module Api
       end
 
       def latest_preloaded_assay(sample)
-        sample.assay_results.max_by { |assay| [ assay.created_at || Time.at(0), assay.id || 0 ] }
+        sample.assay_results.max_by { |assay| [ assay.verified_lab? ? 1 : 0, assay.created_at || Time.at(0), assay.id || 0 ] }
       end
     end
   end

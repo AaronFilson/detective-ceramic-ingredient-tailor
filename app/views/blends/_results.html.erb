@@ -192,6 +192,9 @@
               <span><strong>RO:</strong> <%= format("%.2f", optimal.ro_total) %></span>
               <span><strong>CaO:</strong> <%= format("%.2f", optimal.umf.dig("fluxes", "CaO").to_f) %></span>
               <span><strong>MgO:</strong> <%= format("%.2f", optimal.umf.dig("fluxes", "MgO").to_f) %></span>
+              <% if optimal.umf.dig("fluxes", "FeO").to_f.positive? %>
+                <span class="text-[#963B1D]"><strong>FeO(RO):</strong> <%= format("%.2f", optimal.umf.dig("fluxes", "FeO").to_f) %></span>
+              <% end %>
               <span><strong>Fe₂O₃:</strong> <%= format("%.2f", optimal.umf.dig("intermediates", "Fe2O3").to_f) %></span>
               <% if optimal.b2o3.positive? %>
                 <span class="text-violet-900"><strong>B₂O₃:</strong> <%= format("%.2f", optimal.b2o3) %></span>
@@ -262,6 +265,11 @@
                       log₁₀ η(Cone <%= blend_result.target_cone %>) <%= format("%.2f", mp.target_cone_log10_eta) %> Pa·s
                     </span>
                   <% end %>
+                  <% if mp.fragility_m.present? %>
+                    <span class="px-2 py-0.5 rounded bg-stone-100 text-stone-700 border border-stone-200 font-semibold" title="<%= mp.fragility_guidance %>">
+                      Fragility m <%= format("%.1f", mp.fragility_m) %> (<%= mp.fragility_label %>)
+                    </span>
+                  <% end %>
                   <% if mp.optical_basicity.present? %>
                     <span class="px-2 py-0.5 rounded bg-amber-50 text-amber-950 border border-amber-200 font-semibold">
                       Λ <%= format("%.3f", mp.optical_basicity) %>
@@ -275,6 +283,9 @@
                   <%= mp.chromophore_guidance %>
                 <% end %>
               </p>
+              <% if mp.grd_applicable %>
+                <%= render "shared/vft_viscosity_chart", melt_physics: mp, target_cone: blend_result.target_cone %>
+              <% end %>
               <% if mp.grd_warnings.any? %>
                 <p class="text-[10px] text-amber-900 font-mono">
                   <%= mp.grd_warnings.first %>

@@ -135,6 +135,7 @@ module Clients
         .order(Arel.sql("ST_Area(boundary::geography) ASC"), updated_at: :desc)
         .to_a
       return nil if units.empty?
+      return nil if units.all? { |u| %w[small tiny].include?(u.map_scale.to_s.downcase) }
 
       select_best_unit(units, material_category)
     end
