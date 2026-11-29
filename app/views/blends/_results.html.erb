@@ -15,6 +15,7 @@
       stock_keys: stock_material_keys.presence,
       target_cone: blend_result.target_cone,
       surface: blend_result.surface,
+      atmosphere: blend_result.reduction? ? "reduction" : nil,
       recipe_title: local_assigns[:recipe_title]
     }.compact %>
     <% bar_colors = [ "bg-[#B84A27]", "bg-[#1E4E79]", "bg-[#2F6F5E]" ] %>
@@ -63,6 +64,11 @@
             <span class="text-[11px] font-semibold text-[#1E4E79]">
               Target: <%= band[:label] %>
             </span>
+            <% if blend_result.respond_to?(:reduction?) && blend_result.reduction? %>
+              <span class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-950 border border-amber-300">
+                Reduction · 80% FeO RO Flux
+              </span>
+            <% end %>
           </div>
           <h2 class="text-base sm:text-lg font-bold text-stone-900 tracking-tight">
             <%= local_assigns[:recipe_title].presence || blend_result.default_recipe_title %>

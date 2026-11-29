@@ -38,7 +38,7 @@ module CeramicOxides
 
   # Pathfinder, heavy-metal, and hazard trace elements tracked in ppm.
   TRACE_ELEMENT_KEYS = %w[
-    Li B S F Cr Co Ni Cu Zn As Rb Sr Zr Nb Sn Cs Ba Ce Pr Ta Pb Cd U Th V
+    Li Be B S F Cr Co Ni Cu Zn As Rb Sr Zr Nb Sn Cs Ba Ce Pr Ta Pb Cd U Th V
   ].freeze
 
   # Stoichiometric gravimetric conversion factors from elemental weight

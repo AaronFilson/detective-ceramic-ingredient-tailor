@@ -6,6 +6,7 @@ class BlendsController < ApplicationController
     @stock_groups = Chemistry::StockMaterialsCatalog.grouped_by_role
     @target_cone = normalized_cone_param
     @surface = normalized_surface_param
+    @atmosphere = normalized_atmosphere_param
     @recipe_title = extract_param(:recipe_title).to_s.strip.presence
     @selected_sample_ids = parse_sample_ids(extract_param(:sample_ids))
     @selected_stock_keys = parse_stock_keys(extract_param(:stock_keys))
@@ -26,7 +27,8 @@ class BlendsController < ApplicationController
       @blend_result = Chemistry::BlendRecipeBuilder.call(
         samples: selected,
         target_cone: @target_cone,
-        surface: @surface
+        surface: @surface,
+        atmosphere: @atmosphere
       )
     end
   rescue ArgumentError => e
@@ -38,6 +40,7 @@ class BlendsController < ApplicationController
     @stock_groups = Chemistry::StockMaterialsCatalog.grouped_by_role
     @target_cone = normalized_cone_param
     @surface = normalized_surface_param
+    @atmosphere = normalized_atmosphere_param
     @recipe_title = extract_param(:recipe_title).to_s.strip.presence
     @selected_sample_ids = parse_sample_ids(extract_param(:sample_ids))
     @selected_stock_keys = parse_stock_keys(extract_param(:stock_keys))
@@ -47,7 +50,8 @@ class BlendsController < ApplicationController
     @blend_result = Chemistry::BlendRecipeBuilder.call(
       samples: selected,
       target_cone: @target_cone,
-      surface: @surface
+      surface: @surface,
+      atmosphere: @atmosphere
     )
 
     respond_to do |format|
@@ -152,12 +156,14 @@ class BlendsController < ApplicationController
     selected = resolve_selected_materials(ids, stock_keys)
     cone = extract_param(:target_cone).presence || current_studio_setting.blend_target_cone
     surface = extract_param(:surface).presence || current_studio_setting.default_blend_surface
+    atmosphere = normalized_atmosphere_param
     recipe_title = extract_param(:recipe_title).to_s.strip.presence
 
     blend_result = Chemistry::BlendRecipeBuilder.call(
       samples: selected,
       target_cone: cone,
-      surface: surface
+      surface: surface,
+      atmosphere: atmosphere
     )
 
     [ blend_result, recipe_title ]
@@ -203,6 +209,11 @@ class BlendsController < ApplicationController
     return raw if %w[gloss matte].include?(raw)
 
     current_studio_setting.default_blend_surface
+  end
+
+  def normalized_atmosphere_param
+    raw = extract_param(:atmosphere).to_s.strip.downcase
+    %w[oxidation reduction].include?(raw) ? raw : "oxidation"
   end
 
   def extract_param(key)

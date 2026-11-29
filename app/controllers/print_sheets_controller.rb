@@ -25,6 +25,7 @@ class PrintSheetsController < ApplicationController
     @stock_keys = parse_stock_keys(extract_param(:stock_keys))
     @target_cone = normalized_cone_param
     @surface = normalized_surface_param
+    @atmosphere = extract_param(:atmosphere).to_s.strip.downcase == "reduction" ? "reduction" : "oxidation"
     @recipe_title = extract_param(:recipe_title).to_s.strip.presence
 
     selected_samples = resolve_selected_samples(@sample_ids)
@@ -38,6 +39,7 @@ class PrintSheetsController < ApplicationController
       stock_keys: @stock_keys.presence,
       target_cone: @target_cone,
       surface: @surface,
+      atmosphere: @atmosphere == "reduction" ? "reduction" : nil,
       recipe_title: @recipe_title&.truncate(80)
     }.compact
 
@@ -47,7 +49,8 @@ class PrintSheetsController < ApplicationController
     @blend_result = Chemistry::BlendRecipeBuilder.call(
       samples: selected,
       target_cone: @target_cone,
-      surface: @surface
+      surface: @surface,
+      atmosphere: @atmosphere
     )
 
     @recipe_heading = @recipe_title || @blend_result.default_recipe_title
