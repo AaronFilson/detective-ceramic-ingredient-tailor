@@ -37,14 +37,11 @@ module Exporters
       traces = (@assay_result.trace_elements_ppm || {}).transform_keys(&:to_s).select { |_, v| v.to_f.positive? }
 
       weathering = Chemistry::WeatheringIndicesService.call(majors)
-      latest_obs = @sample.respond_to?(:latest_field_observation) ? @sample.latest_field_observation : nil
-      soil_hz_caco3 = @sample.soil_profile&.clay_rich_horizon&.dig("caco3_pct")
-      confirmed_carbonate_free = latest_obs&.vinegar_fizz == "none" ||
-        (latest_obs&.vinegar_fizz.blank? && !soil_hz_caco3.nil? && soil_hz_caco3.to_f <= 0.0)
+      carb = @sample.respond_to?(:carbonate_constraints) ? @sample.carbonate_constraints(majors) : { carbonate_free: false }
       normative = Chemistry::NormativeMineralogyService.call(
         majors,
         material_category: @sample.material_category,
-        carbonate_free: confirmed_carbonate_free
+        **carb
       )
       umf_ox = @assay_result.umf_formula.presence || Chemistry::UmfCalculator.call(majors, minor_oxides: minors)
       umf_red = Chemistry::UmfCalculator.call(majors, minor_oxides: minors, atmosphere: "reduction")

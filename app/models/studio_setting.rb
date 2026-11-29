@@ -4,9 +4,10 @@ class StudioSetting < ApplicationRecord
   belongs_to :user, optional: true
 
   MATERIAL_CATEGORIES = %w[wild_clay crushed_rock wood_ash other].freeze
-  CONE_OPTIONS = %w[06 6 10].freeze
+  CONE_OPTIONS = %w[06 04 6 10 12].freeze
   SURFACE_OPTIONS = %w[gloss matte].freeze
   EXPORT_TARGETS = %w[glazecalc glaze_vault both].freeze
+  PERSONA_OPTIONS = %w[studio petrology].freeze
 
   REGION_PRESETS = [
     {
@@ -77,6 +78,7 @@ class StudioSetting < ApplicationRecord
   validates :default_fired_cone, inclusion: { in: CONE_OPTIONS }
   validates :default_blend_surface, inclusion: { in: SURFACE_OPTIONS }
   validates :preferred_export_target, inclusion: { in: EXPORT_TARGETS }
+  validates :workbench_persona, inclusion: { in: PERSONA_OPTIONS }, if: -> { has_attribute?(:workbench_persona) }
   validates :glazecalc_base_url, format: {
     with: /\Ahttps?:\/\/[^\s]+\z/i,
     message: "must be a valid http(s) URL"
@@ -163,7 +165,11 @@ class StudioSetting < ApplicationRecord
   end
 
   def blend_target_cone
-    default_fired_cone == "10" ? "10" : "6"
+    %w[04 6 10 12].include?(default_fired_cone) ? default_fired_cone : "6"
+  end
+
+  def petrology_persona?
+    has_attribute?(:workbench_persona) && workbench_persona == "petrology"
   end
 
   def effective_glazecalc_base_url

@@ -75,6 +75,45 @@ class UserSample < ApplicationRecord
     newest_record(field_observations)
   end
 
+  def soil_pedology_applicable?
+    wild_clay? || other?
+  end
+
+  # Resolves carbonate mineral constraints from multi-regime acid tests and pedology:
+  # - `hcl_powder_fizz == "none"` rules out both calcite and dolomite.
+  # - `hcl_powder_fizz == "powdered_only"` / `"warm_only"` rules out calcite while keeping dolomite (`CaMg(CO3)2`).
+  # - Cold 5% acetic vinegar (`vinegar_fizz == "none"`) rules out calcite, while preserving dolomite
+  #   when bulk MgO + CaO + LOI indicate a plausible dolomitic marl or dolostone.
+  def carbonate_constraints(oxides_hash = nil)
+    obs = latest_field_observation
+    hcl = obs.respond_to?(:hcl_powder_fizz) ? obs.hcl_powder_fizz.to_s : ""
+    vinegar = obs&.vinegar_fizz.to_s
+    soil_hz_caco3 = soil_pedology_applicable? ? soil_profile&.clay_rich_horizon&.dig("caco3_pct") : nil
+
+    case hcl
+    when "none"
+      { carbonate_free: true, calcite_free: true, dolomite_free: true }
+    when "powdered_only", "warm_only"
+      { carbonate_free: false, calcite_free: true, dolomite_free: false }
+    when "cold_intact"
+      { carbonate_free: false, calcite_free: false, dolomite_free: false }
+    else
+      if vinegar == "none"
+        ox = (oxides_hash.is_a?(Hash) ? oxides_hash : latest_assay_result&.oxides || {}).transform_keys(&:to_s)
+        dolomite_plausible = ox["MgO"].to_f >= 3.0 && ox["CaO"].to_f >= 3.0 && ox["LOI"].to_f >= 5.0
+        if dolomite_plausible
+          { carbonate_free: false, calcite_free: true, dolomite_free: false }
+        else
+          { carbonate_free: true, calcite_free: true, dolomite_free: true }
+        end
+      elsif vinegar.blank? && !soil_hz_caco3.nil? && soil_hz_caco3.to_f <= 0.0
+        { carbonate_free: true, calcite_free: true, dolomite_free: true }
+      else
+        { carbonate_free: false, calcite_free: false, dolomite_free: false }
+      end
+    end
+  end
+
   private
 
   def newest_record(relation)

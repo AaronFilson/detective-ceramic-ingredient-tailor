@@ -202,16 +202,20 @@
         </div>
       </div>
 
-      <%# Clay Body Physical Sheet (Glaze Vault Compatible) %>
-      <div class="pt-3 border-t border-[#E8DFD0] space-y-2.5">
-        <div class="flex flex-wrap items-baseline justify-between gap-2">
+      <%# Clay Body Physical Sheet (Glaze Vault Compatible — Collapsible on Hard Rock / Ash) %>
+      <details
+        class="pt-3 border-t border-[#E8DFD0] group"
+        data-clay-body-sheet
+        <%= "open" if sample.soil_pedology_applicable? && (field_observation.water_of_plasticity.present? || field_observation.drying_shrinkage_percent.present? || field_observation.boiling_water_absorption_percent.present?) %>
+      >
+        <summary class="cursor-pointer select-none flex flex-wrap items-baseline justify-between gap-2">
           <h4 class="text-xs font-bold uppercase tracking-wider text-stone-700">
             Clay Body Physical Sheet (Glaze Vault Compatible)
           </h4>
-          <span class="text-[11px] text-stone-500">Body fit checks · Drying limit 7.5%</span>
-        </div>
+          <span class="text-[11px] font-mono text-[#1E4E79]">Body fit · Drying limit 7.5% &#9662;</span>
+        </summary>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2.5">
           <div>
             <%= f.label :water_of_plasticity, "Water of Plasticity (%)", class: "block text-xs font-semibold text-stone-600 mb-1" %>
             <%= f.number_field :water_of_plasticity,
@@ -252,8 +256,225 @@
               class: "w-full rounded-xl border border-[#D6C7B2] bg-white px-3.5 py-2 font-mono text-sm tabular-nums text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-[#1E4E79]/40 focus:border-[#1E4E79]" %>
           </div>
         </div>
-      </div>
+      </details>
     </div>
+
+    <%# 5. Rockhound & Hand-Specimen Determinative Mineralogy Kit (Track 7B) %>
+    <details
+      class="rounded-xl border border-[#D6C7B2] bg-[#FAF7F2] overflow-hidden"
+      data-mineralogy-kit
+      data-controller="mineralogy-kit"
+      <%= "open" if sample.crushed_rock? || field_observation.has_mineralogy_kit_data? %>
+    >
+      <summary class="px-4 py-3 cursor-pointer select-none flex flex-wrap items-center justify-between gap-2 hover:bg-[#F3ECE0]/70 transition-colors">
+        <div class="space-y-0.5">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-600/15 text-amber-950 border border-amber-700/25">
+              Rockhound Kit
+            </span>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-stone-800">
+              Hand-Specimen Mineralogy &amp; Comminution Diagnostics
+            </h3>
+          </div>
+          <p class="text-[11px] text-stone-600">
+            10% HCl dolomite test · Archimedes SG · Mohs &amp; bisque streak · 10× loupe cleavage · N52 magnet &amp; UV (solves pXRF Li/F/U blind spots)
+          </p>
+        </div>
+        <span class="font-mono text-[10px] font-semibold text-[#1E4E79]">
+          7 Field Tests &#9662;
+        </span>
+      </summary>
+
+      <div class="p-4 border-t border-[#E8DFD0] bg-white space-y-4">
+        <%# Archimedes 30-Second Studio Scale Specific Gravity Calculator %>
+        <div class="rounded-xl border border-[#E8DFD0] bg-[#FAF7F2] p-3 space-y-2" data-archimedes-calculator>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-[11px] font-bold text-stone-800">
+              30-Second Studio Scale Archimedes Specific Gravity (SG = W<sub>dry</sub> / (W<sub>dry</sub> − W<sub>sub</sub>))
+            </span>
+            <span
+              data-mineralogy-kit-target="sgReadout"
+              class="font-mono text-[11px] font-semibold text-[#963B1D]"
+            >
+              Catches SG &gt; 4.05 Ba/Pb heavy spars &amp; 3.18 spodumene
+            </span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label for="archimedes_dry_g" class="block text-[10px] font-semibold uppercase tracking-wider text-stone-500 mb-1">
+                Dry Cobble Wt (g)
+              </label>
+              <input
+                type="number"
+                id="archimedes_dry_g"
+                step="0.01"
+                min="0"
+                placeholder="e.g., 42.50"
+                data-mineralogy-kit-target="dryWeight"
+                data-action="input->mineralogy-kit#calculateSg"
+                class="w-full rounded-lg border border-[#D6C7B2] bg-white px-2.5 py-1.5 font-mono text-xs tabular-nums text-stone-900"
+              >
+            </div>
+            <div>
+              <label for="archimedes_sub_g" class="block text-[10px] font-semibold uppercase tracking-wider text-stone-500 mb-1">
+                Submerged Wt in Water (g)
+              </label>
+              <input
+                type="number"
+                id="archimedes_sub_g"
+                step="0.01"
+                min="0"
+                placeholder="e.g., 26.05"
+                data-mineralogy-kit-target="submergedWeight"
+                data-action="input->mineralogy-kit#calculateSg"
+                class="w-full rounded-lg border border-[#D6C7B2] bg-white px-2.5 py-1.5 font-mono text-xs tabular-nums text-stone-900"
+              >
+            </div>
+            <div>
+              <%= f.label :specific_gravity, "Specific Gravity (SG)", class: "block text-[10px] font-semibold uppercase tracking-wider text-stone-700 mb-1" %>
+              <%= f.number_field :specific_gravity,
+                step: "0.01",
+                min: 1.0,
+                max: 20.0,
+                placeholder: "e.g., 2.58",
+                data: {
+                  mineralogy_kit_target: "sgInput",
+                  action: "input->mineralogy-kit#updateHintFromInput"
+                },
+                class: "w-full rounded-lg border border-[#1E4E79]/40 bg-white px-2.5 py-1.5 font-mono text-xs font-bold tabular-nums text-stone-900" %>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <%= f.label :hcl_powder_fizz, "10% HCl Carbonate / Dolomite Check", class: "block text-xs font-semibold text-stone-700 mb-1" %>
+            <%= f.select :hcl_powder_fizz,
+              [
+                [ "Untested (use vinegar only)", "" ],
+                [ "None — zero fizz even on knife powder", "none" ],
+                [ "Cold intact fizz — Calcite / Limestone (CaCO₃)", "cold_intact" ],
+                [ "Powdered-only fizz — Dolomite (CaMg(CO₃)₂)", "powdered_only" ],
+                [ "Warm HCl only — Magnesite / Siderite", "warm_only" ],
+                [ "Rotten-egg H₂S odor — Sulfide (Sphalerite/Pyrrhotite)", "sulfide_h2s" ]
+              ],
+              {},
+              class: "w-full rounded-xl border border-[#D6C7B2] bg-white px-3 py-2 text-xs text-stone-900" %>
+          </div>
+
+          <div>
+            <%= f.label :mohs_hardness, "Mohs Scratch Hardness (1.0–10.0)", class: "block text-xs font-semibold text-stone-700 mb-1" %>
+            <%= f.number_field :mohs_hardness,
+              step: "0.5",
+              min: 1.0,
+              max: 10.0,
+              placeholder: "e.g., 6.0 (spar), 7.0 (quartz)",
+              class: "w-full rounded-xl border border-[#D6C7B2] bg-white px-3 py-2 font-mono text-xs tabular-nums text-stone-900" %>
+          </div>
+
+          <div>
+            <%= f.label :streak_color, "Porcelain Bisque Tile Streak", class: "block text-xs font-semibold text-stone-700 mb-1" %>
+            <%= f.select :streak_color,
+              [
+                [ "Not tested / White-colorless (silicate/spar)", "" ],
+                [ "White / Colorless (silicate, carbonate, barite)", "white_colorless" ],
+                [ "Cherry-Red — Anhydrous Hematite (Fe₂O₃)", "cherry_red" ],
+                [ "Yellow-Ochre — Hydrous Goethite/Limonite", "yellow_ochre" ],
+                [ "Jet-Black — Magnetite (Fe₃O₄)", "jet_black" ],
+                [ "Chocolate-Brown — Chromite (FeCr₂O₄)", "chocolate_brown" ],
+                [ "Pale Straw-Tan — Rutile (TiO₂)", "straw_tan" ],
+                [ "Sooty Bluish-Black — Pyrolusite (MnO₂)", "sooty_bluish_black" ],
+                [ "Greenish-Black — Pyrite / Sulfides", "greenish_black_sulfide" ],
+                [ "Bright Scarlet / Orange (Soft H≤3) — Toxic Hg/As/Pb!", "scarlet_orange_toxic" ]
+              ],
+              {},
+              class: "w-full rounded-xl border border-[#D6C7B2] bg-white px-3 py-2 text-xs text-stone-900" %>
+          </div>
+
+          <div>
+            <%= f.label :cleavage_habit, "10× Loupe Cleavage & Twinning", class: "block text-xs font-semibold text-stone-700 mb-1" %>
+            <%= f.select :cleavage_habit,
+              [
+                [ "Not inspected", "" ],
+                [ "Conchoidal / Glassy fracture (Quartz / Obsidian)", "conchoidal_glassy" ],
+                [ "90° Cleavage + Ruler Twin Striations (Na-Plagioclase)", "two_90_striated_plag" ],
+                [ "90° Cleavage + Wavy Perthite Lamellae (K-Feldspar)", "two_90_perthitic_kspar" ],
+                [ "Woody / Splintery Prismatic Laths (Spodumene Li)", "splintery_spodumene" ],
+                [ "Elastic Basal Sheets (Muscovite / Biotite Mica)", "basal_sheet_mica" ],
+                [ "3-Way Rhombohedral (Calcite / Dolomite)", "rhombohedral_carbonate" ],
+                [ "4-Way Octahedral Triangles (Fluorite CaF₂ — HF!)", "octahedral_fluorite" ],
+                [ "56°/124° Diamond Prism (Hornblende Amphibole)", "amphibole_56_124" ],
+                [ "Fibrous / Splintery Acicular (Tremolite Asbestos!)", "fibrous_asbestiform" ],
+                [ "Massive / Granular Microcrystalline", "massive_granular" ]
+              ],
+              {},
+              class: "w-full rounded-xl border border-[#D6C7B2] bg-white px-3 py-2 text-xs text-stone-900" %>
+          </div>
+
+          <div>
+            <%= f.label :magnet_response, "N52 Neodymium Magnet & Beneficiation", class: "block text-xs font-semibold text-stone-700 mb-1" %>
+            <%= f.select :magnet_response,
+              [
+                [ "None (non-magnetic)", "" ],
+                [ "Weak paramagnetic pull (Ilmenite / Biotite / Garnet)", "weak_paramagnetic" ],
+                [ "Strong lock-on pull (Magnetite Fe₃O₄ / Tramp Fe)", "strong_magnetite" ],
+                [ "Magnetic bronze sulfide (Pyrrhotite Fe₁₋ₓS)", "pyrrhotite_bronze" ],
+                [ "Wet slurry stripped w/ N52 magnet (iron removed!)", "beneficiated_stripped" ]
+              ],
+              {},
+              class: "w-full rounded-xl border border-[#D6C7B2] bg-white px-3 py-2 text-xs text-stone-900" %>
+          </div>
+
+          <div>
+            <%= f.label :uv_fluorescence, "365 nm LW / 254 nm SW UV Response", class: "block text-xs font-semibold text-stone-700 mb-1" %>
+            <%= f.select :uv_fluorescence,
+              [
+                [ "Not tested / Inert", "" ],
+                [ "Neon Chartreuse-Green — Uranyl (NORM Reject!)", "chartreuse_uranyl" ],
+                [ "Blue-Violet LW — Fluorite (HF Gas Warning)", "blue_violet_fluorite" ],
+                [ "Apricot-Orange LW — Sodalite (Nepheline Syenite)", "apricot_sodalite" ],
+                [ "Cherry-Red / Pink SW — Eucryptite / Spodumene (Li₂O)", "cherry_red_lithium" ],
+                [ "Fiery Orange-Red SW — Mn-Calcite", "orange_red_calcite" ],
+                [ "Yellow-Orange SW — Skarn Wollastonite (CaSiO₃)", "yellow_orange_wollastonite" ],
+                [ "Ice-Blue SW — Scheelite Skarn (CaWO₄)", "ice_blue_scheelite" ]
+              ],
+              {},
+              class: "w-full rounded-xl border border-[#D6C7B2] bg-white px-3 py-2 text-xs text-stone-900" %>
+          </div>
+
+          <div>
+            <%= f.label :rock_texture, "Igneous / Clastic Texture (Mineralogical Memory)", class: "block text-xs font-semibold text-stone-700 mb-1" %>
+            <%= f.select :rock_texture,
+              [
+                [ "Unspecified", "" ],
+                [ "Vitric / Amorphous Glass (Obsidian / Pumice / Tephra)", "vitric_glassy" ],
+                [ "Aphanitic Fine-Grained (Basalt / Rhyolite)", "aphanitic_fine" ],
+                [ "Phaneritic Coarse-Grained (Granite / Diorite / Gabbro)", "phaneritic_coarse" ],
+                [ "Pegmatitic Giant-Crystal (Graphic Granite / Spar)", "pegmatitic_giant" ],
+                [ "Foliated / Micaceous Schist or Micaceous Clay", "foliated_micaceous" ],
+                [ "Vesicular Scoria / Cinder", "vesicular_scoria" ]
+              ],
+              {},
+              class: "w-full rounded-xl border border-[#D6C7B2] bg-white px-3 py-2 text-xs text-stone-900" %>
+          </div>
+
+          <div>
+            <%= f.label :target_mesh_size, "Milled / Sieved Particle Mesh", class: "block text-xs font-semibold text-stone-700 mb-1" %>
+            <%= f.select :target_mesh_size,
+              [
+                [ "Unspecified", "" ],
+                [ "-60 mesh (250 µm — coarse grog / body speckle)", 60 ],
+                [ "-80 mesh (177 µm — raw clay sieve)", 80 ],
+                [ "-100 mesh (149 µm — textured rock glaze)", 100 ],
+                [ "-200 mesh (74 µm — standard ball-milled glaze)", 200 ],
+                [ "-325 mesh (44 µm — baghouse fines / equilibrium melt)", 325 ]
+              ],
+              {},
+              class: "w-full rounded-xl border border-[#D6C7B2] bg-white px-3 py-2 text-xs text-stone-900" %>
+          </div>
+        </div>
+      </div>
+    </details>
 
     <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
       <%= f.submit "Apply Observations & Recalculate Assay",

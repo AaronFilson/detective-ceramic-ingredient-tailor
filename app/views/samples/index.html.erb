@@ -228,26 +228,62 @@
     </section>
 
     <%# RIGHT PANE: 3-Step Ceramic Studio Diagnostic Workbench %>
+    <% active_persona = @workbench_persona.presence || "studio" %>
     <section
       aria-label="3-Step Diagnostic Workbench"
+      data-controller="persona-mode"
+      data-persona-mode-current-value="<%= active_persona %>"
+      data-persona-mode-url-value="<%= persona_setup_path %>"
+      data-workbench-persona="<%= active_persona %>"
       class="lg:col-span-7 xl:col-span-6 lg:h-full lg:overflow-y-auto studio-scroll bg-[#F5F0E6]"
     >
-      <div class="max-w-3xl mx-auto p-4 sm:p-6 space-y-6 pb-12">
-        <%# Step Progress Strip %>
-        <nav aria-label="Workbench steps" class="grid grid-cols-3 gap-2 text-xs">
-          <a href="#step-1-location" class="flex items-center gap-2 rounded-xl bg-[#FCFBF8] border border-[#D6C7B2] px-3 py-2 hover:border-[#B84A27] transition-colors">
-            <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#B84A27] text-white font-mono text-[10px] font-bold">1</span>
-            <span class="font-semibold text-stone-800 truncate">Location &amp; Unit</span>
-          </a>
-          <a href="#step-2-diagnostics" class="flex items-center gap-2 rounded-xl bg-[#FCFBF8] border border-[#D6C7B2] px-3 py-2 hover:border-[#B84A27] transition-colors">
-            <span class="inline-flex items-center justify-center w-5 h-5 rounded-full <%= @sample.persisted? ? 'bg-[#B84A27] text-white' : 'bg-stone-200 text-stone-600' %> font-mono text-[10px] font-bold">2</span>
-            <span class="font-semibold text-stone-800 truncate">Field Tests</span>
-          </a>
-          <a href="#step-3-assay" class="flex items-center gap-2 rounded-xl bg-[#FCFBF8] border border-[#D6C7B2] px-3 py-2 hover:border-[#1E4E79] transition-colors">
-            <span class="inline-flex items-center justify-center w-5 h-5 rounded-full <%= @assay_result.present? ? 'bg-[#1E4E79] text-white' : 'bg-stone-200 text-stone-600' %> font-mono text-[10px] font-bold">3</span>
-            <span class="font-semibold text-stone-800 truncate">Assay &amp; UMF</span>
-          </a>
-        </nav>
+      <div class="max-w-3xl mx-auto p-4 sm:p-6 space-y-5 pb-12">
+        <%# Persona View Mode Switcher + 3-Step Progress Strip %>
+        <div class="space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#FCFBF8] border border-[#D6C7B2] px-3 py-2 shadow-2xs" data-persona-switcher>
+            <div class="flex items-center gap-2">
+              <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-stone-500">View Mode</span>
+              <span class="text-[11px] text-stone-600 hidden sm:inline">Switch density without losing data</span>
+            </div>
+            <div class="inline-flex items-center rounded-lg bg-[#EFE9DC] p-0.5 border border-[#D6C7B2]" role="group" aria-label="Workbench view persona">
+              <button
+                type="button"
+                data-persona-button="studio"
+                data-action="click->persona-mode#switch"
+                data-persona-mode-mode-param="studio"
+                aria-pressed="<%= active_persona == 'studio' %>"
+                class="px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer <%= active_persona == 'studio' ? 'bg-[#1F1B18] text-[#FAF7F2] shadow-xs' : 'text-stone-600 hover:text-stone-900' %>"
+              >
+                Studio Potter
+              </button>
+              <button
+                type="button"
+                data-persona-button="petrology"
+                data-action="click->persona-mode#switch"
+                data-persona-mode-mode-param="petrology"
+                aria-pressed="<%= active_persona == 'petrology' %>"
+                class="px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer <%= active_persona == 'petrology' ? 'bg-[#1F1B18] text-[#FAF7F2] shadow-xs' : 'text-stone-600 hover:text-stone-900' %>"
+              >
+                Petrology &amp; Research
+              </button>
+            </div>
+          </div>
+
+          <nav aria-label="Workbench steps" class="grid grid-cols-3 gap-2 text-xs">
+            <a href="#step-1-location" class="flex items-center gap-2 rounded-xl bg-[#FCFBF8] border border-[#D6C7B2] px-3 py-2 hover:border-[#B84A27] transition-colors">
+              <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#B84A27] text-white font-mono text-[10px] font-bold">1</span>
+              <span class="font-semibold text-stone-800 truncate">Location &amp; Unit</span>
+            </a>
+            <a href="#step-2-diagnostics" class="flex items-center gap-2 rounded-xl bg-[#FCFBF8] border border-[#D6C7B2] px-3 py-2 hover:border-[#B84A27] transition-colors">
+              <span class="inline-flex items-center justify-center w-5 h-5 rounded-full <%= @sample.persisted? ? 'bg-[#B84A27] text-white' : 'bg-stone-200 text-stone-600' %> font-mono text-[10px] font-bold">2</span>
+              <span class="font-semibold text-stone-800 truncate">Field &amp; Mineral Kit</span>
+            </a>
+            <a href="#step-3-assay" class="flex items-center gap-2 rounded-xl bg-[#FCFBF8] border border-[#D6C7B2] px-3 py-2 hover:border-[#1E4E79] transition-colors">
+              <span class="inline-flex items-center justify-center w-5 h-5 rounded-full <%= @assay_result.present? ? 'bg-[#1E4E79] text-white' : 'bg-stone-200 text-stone-600' %> font-mono text-[10px] font-bold">3</span>
+              <span class="font-semibold text-stone-800 truncate">Assay &amp; UMF</span>
+            </a>
+          </nav>
+        </div>
 
         <%# STEP 1: Location & Geologic Unit Card %>
         <article id="step-1-location" class="rounded-2xl bg-[#FCFBF8] border border-[#D6C7B2] shadow-sm overflow-hidden">
@@ -278,7 +314,8 @@
               nearby_assay_count: @nearby_assay_count %>
 
             <%= render "samples/soil_profile_card",
-              soil_profile: @soil_profile,
+              soil_profile: @sample.soil_pedology_applicable? ? @soil_profile : nil,
+              show_pedology_placeholder: @sample.soil_pedology_applicable?,
               nearby_xrd_assays: @nearby_xrd_assays %>
 
             <% if lookup_context.exists?("samples/mineral_occurrences_card", [], true) %>
@@ -289,10 +326,29 @@
             <% end %>
 
             <% if lookup_context.exists?("setup_wizard/regional_sync_card", [], true) %>
-              <%= render "setup_wizard/regional_sync_card",
-                studio_setting: @studio_setting,
-                lat: @map_lat,
-                lng: @map_lng %>
+              <details
+                class="rounded-xl border border-[#D6C7B2] bg-[#FAF7F2] overflow-hidden"
+                data-persona-drawer="petrology"
+                <%= "open" if active_persona == "petrology" || @studio_setting.regional_sync_status == "running" %>
+              >
+                <summary class="px-4 py-2.5 cursor-pointer select-none flex flex-wrap items-center justify-between gap-2 text-xs hover:bg-[#F3ECE0]/70 transition-colors">
+                  <div class="flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-[#1E4E79]/12 text-[#1E4E79] border border-[#1E4E79]/25">
+                      Regional Sync
+                    </span>
+                    <span class="font-semibold text-stone-800">Hydrate USGS MRDS, ScienceBase &amp; GEOROC Atlas</span>
+                  </div>
+                  <span class="font-mono text-[10px] text-[#1E4E79] font-semibold">
+                    <%= @studio_setting.regional_synced_at.present? ? "Synced · Expand ▾" : "Expand ▾" %>
+                  </span>
+                </summary>
+                <div class="p-3 border-t border-[#E8DFD0] bg-white">
+                  <%= render "setup_wizard/regional_sync_card",
+                    studio_setting: @studio_setting,
+                    lat: @map_lat,
+                    lng: @map_lng %>
+                </div>
+              </details>
             <% end %>
 
             <% if @sample.persisted? %>
@@ -356,7 +412,12 @@
           </div>
 
           <div class="p-5">
-            <%= render "samples/assay_estimate_panel", sample: @sample, assay_result: @assay_result %>
+            <%= render "samples/assay_estimate_panel",
+              sample: @sample,
+              assay_result: @assay_result,
+              workbench_persona: active_persona,
+              nearby_mineral_occurrences: @nearby_mineral_occurrences,
+              nearby_xrd_assays: @nearby_xrd_assays %>
           </div>
         </article>
       </div>

@@ -67,7 +67,9 @@ class MethodologyController < ApplicationController
       crm.longitude,
       crm.latitude
     ).first
-    sample.soil_profile = SoilProfile.within_radius(crm.latitude, crm.longitude, 500).first
+    if sample.soil_pedology_applicable? && crm.latitude.present? && crm.longitude.present?
+      sample.soil_profile = SoilProfile.within_radius(crm.latitude, crm.longitude, 500).first
+    end
 
     UserSample.transaction do
       sample.save!
@@ -95,8 +97,12 @@ class MethodologyController < ApplicationController
     end
 
     begin
-      SoilProfileLookupJob.perform_later(sample.id) if sample.soil_profile_id.nil?
-      MineralOccurrenceLookupJob.perform_later(sample.id)
+      if sample.soil_pedology_applicable? && sample.soil_profile_id.nil? && crm.latitude.present? && crm.longitude.present?
+        SoilProfileLookupJob.perform_later(sample.id)
+      end
+      if crm.latitude.present? && crm.longitude.present?
+        MineralOccurrenceLookupJob.perform_later(crm.latitude, crm.longitude)
+      end
     rescue StandardError
       nil
     end

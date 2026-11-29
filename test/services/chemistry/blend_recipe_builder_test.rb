@@ -375,7 +375,7 @@ module Chemistry
       assert_raises(ArgumentError) { BlendRecipeBuilder.call(samples: [ @wild_clay, @wood_ash, @granite, fourth ]) }
       assert_raises(ArgumentError) { BlendRecipeBuilder.call(samples: [ @wild_clay, @wild_clay ]) }
       assert_raises(ArgumentError) { BlendRecipeBuilder.call(samples: [ whiting, whiting ]) }
-      assert_raises(ArgumentError) { BlendRecipeBuilder.call(samples: [ @wild_clay, @wood_ash ], target_cone: "04") }
+      assert_raises(ArgumentError) { BlendRecipeBuilder.call(samples: [ @wild_clay, @wood_ash ], target_cone: "99") }
       assert_raises(ArgumentError) { BlendRecipeBuilder.call(samples: [ @wild_clay, @wood_ash ], surface: "crystalline") }
 
       unassayed = UserSample.create!(title: "No Assay", material_category: :wild_clay)

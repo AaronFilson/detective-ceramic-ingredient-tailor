@@ -23,6 +23,32 @@ module Chemistry
     ].freeze
 
     TARGET_BANDS = {
+      [ "04", "gloss" ] => {
+        label: "Cone 04 Earthenware Gloss",
+        firing: "low",
+        cone: "04",
+        surface: "gloss",
+        sio2: 2.0..3.2,
+        al2o3: 0.16..0.32,
+        si_al: 7.0..11.5,
+        flux_axis: :r2o,
+        r2o: 0.25..0.60,
+        ro: 0.40..0.75,
+        b2o3: 0.30..0.65
+      }.freeze,
+      [ "04", "matte" ] => {
+        label: "Cone 04 Earthenware Matte",
+        firing: "low",
+        cone: "04",
+        surface: "matte",
+        sio2: 1.7..2.7,
+        al2o3: 0.24..0.42,
+        si_al: 4.5..7.2,
+        flux_axis: :ro,
+        ro: 0.45..0.80,
+        r2o: 0.20..0.55,
+        b2o3: 0.25..0.60
+      }.freeze,
       [ "6", "gloss" ] => {
         label: "Cone 6 Gloss",
         firing: "mid",
@@ -72,33 +98,107 @@ module Chemistry
         flux_axis: :ro,
         ro: 0.65..0.90,
         r2o: 0.10..0.35
+      }.freeze,
+      [ "12", "gloss" ] => {
+        label: "Cone 12 Wood / Porcelain Gloss",
+        firing: "high",
+        cone: "12",
+        surface: "gloss",
+        sio2: 4.0..5.8,
+        al2o3: 0.42..0.65,
+        si_al: 7.2..10.5,
+        flux_axis: :ro,
+        ro: 0.60..0.88,
+        r2o: 0.12..0.40
+      }.freeze,
+      [ "12", "matte" ] => {
+        label: "Cone 12 Wood / Stoneware Matte",
+        firing: "high",
+        cone: "12",
+        surface: "matte",
+        sio2: 2.8..4.2,
+        al2o3: 0.50..0.75,
+        si_al: 4.5..6.8,
+        flux_axis: :ro,
+        ro: 0.65..0.90,
+        r2o: 0.10..0.35
       }.freeze
     }.freeze
 
+    SUPPORTED_CONES = %w[04 6 10 12].freeze
+
+    STUDIO_COLORANT_ADDITIVES = [
+      Chemistry::StockMaterialsCatalog::StockMaterial.new(
+        key: "cobalt_carbonate",
+        title: "Cobalt Carbonate (CoCO3)",
+        role: "colorant",
+        material_category: "other",
+        oxides: CeramicOxides::KEYS.each_with_object({}) { |ox, h| h[ox] = (ox == "LOI" ? 36.5 : 0.0) }.freeze,
+        minor_oxides: { "CoO" => 63.5 }.freeze,
+        notes: "Potent cobalt blue colorant (0.25–1.5% +100% addition)."
+      ).freeze,
+      Chemistry::StockMaterialsCatalog::StockMaterial.new(
+        key: "copper_carbonate",
+        title: "Copper Carbonate (CuCO3)",
+        role: "colorant",
+        material_category: "other",
+        oxides: CeramicOxides::KEYS.each_with_object({}) { |ox, h| h[ox] = (ox == "LOI" ? 32.0 : 0.0) }.freeze,
+        minor_oxides: { "CuO" => 68.0 }.freeze,
+        notes: "Turquoise/emerald oxidation & oxblood copper-red reduction colorant (1–4% +100% addition)."
+      ).freeze,
+      Chemistry::StockMaterialsCatalog::StockMaterial.new(
+        key: "manganese_dioxide",
+        title: "Manganese Dioxide (MnO2)",
+        role: "colorant",
+        material_category: "other",
+        oxides: CeramicOxides::KEYS.each_with_object({}) { |ox, h| h[ox] = { "MnO" => 81.6, "LOI" => 18.4 }.fetch(ox, 0.0) }.freeze,
+        minor_oxides: {}.freeze,
+        notes: "Purple-brown umber/speckle colorant & flux (1–4% +100% addition; vent kiln)."
+      ).freeze
+    ].freeze
+
+    STUDIO_COLORANT_BY_KEY = STUDIO_COLORANT_ADDITIVES.index_by(&:key).freeze
+
     STOCK_GLAZE_VAULT_CLASSES = {
       "epk_kaolin" => "kaolin",
+      "calcined_kaolin" => "kaolin",
+      "bentonite" => "clay",
       "om4_ball_clay" => "ball clay",
       "silica" => "silica",
       "talc" => "talc",
       "wollastonite" => "wollastonite",
       "nepheline_syenite" => "nepheline syenite",
       "custer_feldspar" => "feldspar",
-      "minspar_200" => "feldspar"
+      "minspar_200" => "feldspar",
+      "cornwall_stone" => "feldspar",
+      "bone_ash" => "flux",
+      "rutile" => "colorant",
+      "zircopax" => "opacifier"
     }.freeze
 
     Candidate = Struct.new(
       :weights,
+      :additions,
       :oxides,
       :minor_oxides,
       :umf,
       :coe_report,
-      :melt_physics,
+      :melt_physics_loader,
       :penalty,
       :fit_score,
       :stull_zone,
       :band_checks,
       keyword_init: true
     ) do
+      def melt_physics
+        if @computed_melt_physics_set
+          @computed_melt_physics
+        else
+          @computed_melt_physics_set = true
+          @computed_melt_physics = melt_physics_loader.respond_to?(:call) ? melt_physics_loader.call : melt_physics_loader
+        end
+      end
+
       def sio2
         umf.dig("glass_formers", "SiO2").to_f
       end
@@ -163,6 +263,7 @@ module Chemistry
     BlendResult = Struct.new(
       :mode,
       :samples,
+      :additions,
       :target_cone,
       :surface,
       :atmosphere,
@@ -175,6 +276,20 @@ module Chemistry
     ) do
       def reduction?
         atmosphere.to_s == "reduction"
+      end
+
+      def has_additions?
+        Array(additions).any?
+      end
+
+      def eutectic_guide
+        return nil unless optimal
+
+        @eutectic_guide ||= Chemistry::EutecticGuideService.call(
+          optimal.oxides,
+          minor_oxides: optimal.minor_oxides,
+          material_category: "crushed_rock"
+        )
       end
 
       def line_blend?
@@ -205,8 +320,27 @@ module Chemistry
       end
     end
 
-    def self.call(samples:, target_cone: "6", surface: "gloss", atmosphere: "oxidation")
-      new(samples: samples, target_cone: target_cone, surface: surface, atmosphere: atmosphere).call
+    def self.call(samples:, target_cone: "6", surface: "gloss", atmosphere: "oxidation", additions: [])
+      new(
+        samples: samples,
+        target_cone: target_cone,
+        surface: surface,
+        atmosphere: atmosphere,
+        additions: additions
+      ).call
+    end
+
+    def self.find_additive_material(key, available_samples: [])
+      return nil if key.blank?
+
+      str = key.to_s.strip
+      if str.start_with?("sample:")
+        sid = str.delete_prefix("sample:").to_i
+        return Array(available_samples).find { |s| s.id == sid }
+      end
+
+      clean = str.downcase.delete_prefix("stock:")
+      Chemistry::StockMaterialsCatalog.find(clean) || STUDIO_COLORANT_BY_KEY[clean]
     end
 
     def self.classify_stull_zone(umf)
@@ -231,7 +365,8 @@ module Chemistry
       title = recipe_title.to_s.strip.presence || blend_result.default_recipe_title
       firing = blend_result.target_band.fetch(:firing)
 
-      serialized_materials = blend_result.samples.map do |sample|
+      all_material_objects = (blend_result.samples + Array(blend_result.additions).map { |a| a[:sample] }).uniq { |s| [ s.class, s.id ] }
+      serialized_materials = all_material_objects.map do |sample|
         serialize_glazecalc_material(sample)
       end
 
@@ -239,6 +374,13 @@ module Chemistry
         {
           "name" => entry[:sample].title.to_s,
           "amount" => entry[:percentage]
+        }
+      end
+      Array(chosen.additions).each do |add|
+        recipe_materials << {
+          "name" => add[:sample].title.to_s,
+          "amount" => add[:percentage],
+          "isAddition" => true
         }
       end
 
@@ -265,7 +407,8 @@ module Chemistry
       title = recipe_title.to_s.strip.presence || blend_result.default_recipe_title
       now_iso = Time.current.utc.iso8601
 
-      serialized_materials = blend_result.samples.map do |sample|
+      all_material_objects = (blend_result.samples + Array(blend_result.additions).map { |a| a[:sample] }).uniq { |s| [ s.class, s.id ] }
+      serialized_materials = all_material_objects.map do |sample|
         serialize_glaze_vault_material(sample, now_iso)
       end
 
@@ -273,6 +416,13 @@ module Chemistry
         {
           "material" => entry[:sample].title.to_s,
           "amount" => entry[:percentage]
+        }
+      end
+      Array(chosen.additions).each do |add|
+        recipe_lines << {
+          "material" => add[:sample].title.to_s,
+          "amount" => add[:percentage],
+          "addition" => true
         }
       end
 
@@ -473,24 +623,34 @@ module Chemistry
         parts << format("Melt Physics: NBO/T %.3f%s%s.", mp.nbo_t, eta_str, ob_str)
       end
 
-      parts << "Batch: #{candidate.positive_weights.map { |w| "#{w[:percentage]}% #{w[:sample].title}" }.join(', ')}."
+      add_str = if Array(candidate.additions).any?
+        " Additions (+100%): #{candidate.additions.map { |a| "+#{a[:percentage]}% #{a[:sample].title}" }.join(', ')}."
+      else
+        ""
+      end
+      parts << "Batch: #{candidate.positive_weights.map { |w| "#{w[:percentage]}% #{w[:sample].title}" }.join(', ')}.#{add_str}"
       parts.join(" ")
     end
     private_class_method :build_recipe_notes
 
-    def initialize(samples:, target_cone: "6", surface: "gloss", atmosphere: "oxidation")
+    def initialize(samples:, target_cone: "6", surface: "gloss", atmosphere: "oxidation", additions: [])
       @samples = Array(samples).compact
       @target_cone = normalize_cone(target_cone)
       @surface = normalize_surface(surface)
       @atmosphere = normalize_atmosphere(atmosphere)
+      @additions = normalize_additions(additions)
       @target_band = TARGET_BANDS.fetch([ @target_cone, @surface ])
     end
 
     def call
       validate_samples!
       normalized_entries = @samples.map { |sample| normalize_input_entry(sample) }
+      normalized_additions = @additions.map do |item|
+        entry = normalize_input_entry(item[:sample])
+        entry.merge(percentage: item[:percentage])
+      end
 
-      @has_boron_source = normalized_entries.any? do |entry|
+      @has_boron_source = (normalized_entries + normalized_additions).any? do |entry|
         entry[:minor_oxides].fetch("B2O3", 0.0).positive?
       end
       @score_b2o3 = @target_band[:b2o3].present? && @has_boron_source
@@ -499,7 +659,7 @@ module Chemistry
       percentage_grid = mode == :line_blend ? build_line_blend_grid : build_triaxial_grid
 
       candidates = percentage_grid.map do |percentages|
-        evaluate_candidate(normalized_entries, percentages)
+        evaluate_candidate(normalized_entries, percentages, normalized_additions)
       end
 
       ranked = candidates.sort_by do |candidate|
@@ -509,6 +669,7 @@ module Chemistry
       BlendResult.new(
         mode: mode,
         samples: @samples,
+        additions: @additions,
         target_cone: @target_cone,
         surface: @surface,
         atmosphere: @atmosphere,
@@ -516,7 +677,7 @@ module Chemistry
         optimal: ranked.first,
         candidates: candidates,
         ranked_candidates: ranked,
-        b2o3_missing_cone6: (@target_cone == "6" && !@has_boron_source)
+        b2o3_missing_cone6: (%w[04 6].include?(@target_cone) && !@has_boron_source)
       )
     end
 
@@ -548,9 +709,21 @@ module Chemistry
 
     def normalize_cone(value)
       cone = value.to_s.strip
-      return cone if %w[6 10].include?(cone)
+      return cone if SUPPORTED_CONES.include?(cone)
 
-      raise ArgumentError, "Unsupported target_cone: #{value.inspect}. Supported cones: 6, 10."
+      raise ArgumentError, "Unsupported target_cone: #{value.inspect}. Supported cones: #{SUPPORTED_CONES.join(', ')}."
+    end
+
+    def normalize_additions(raw_additions)
+      Array(raw_additions).filter_map do |item|
+        next unless item.is_a?(Hash)
+
+        sample = item[:sample] || item["sample"]
+        pct = (item[:percentage] || item["percentage"]).to_f.round(2)
+        next if sample.nil? || pct <= 0.0 || pct > 25.0
+
+        { sample: sample, percentage: pct }
+      end
     end
 
     def normalize_surface(value)
@@ -594,23 +767,51 @@ module Chemistry
       grid
     end
 
-    def evaluate_candidate(normalized_entries, percentages)
+    def evaluate_candidate(normalized_entries, percentages, normalized_additions = [])
       weights = normalized_entries.each_with_index.map do |entry, idx|
         {
           sample: entry[:sample],
           percentage: percentages[idx]
         }
       end
+      addition_weights = normalized_additions.map do |add|
+        {
+          sample: add[:sample],
+          percentage: add[:percentage]
+        }
+      end
+
+      total_parts = 100.0 + normalized_additions.sum { |add| add[:percentage] }
 
       raw_majors = CeramicOxides::KEYS.each_with_object({}) do |oxide, acc|
-        acc[oxide] = normalized_entries.each_with_index.sum do |entry, idx|
-          (percentages[idx] / 100.0) * entry[:oxides].fetch(oxide, 0.0)
+        if normalized_additions.empty?
+          acc[oxide] = normalized_entries.each_with_index.sum do |entry, idx|
+            (percentages[idx] / 100.0) * entry[:oxides].fetch(oxide, 0.0)
+          end
+        else
+          base_sum = normalized_entries.each_with_index.sum do |entry, idx|
+            percentages[idx] * entry[:oxides].fetch(oxide, 0.0)
+          end
+          add_sum = normalized_additions.sum do |add|
+            add[:percentage] * add[:oxides].fetch(oxide, 0.0)
+          end
+          acc[oxide] = (base_sum + add_sum) / total_parts
         end
       end
 
       raw_minors = BLENDABLE_MINOR_KEYS.each_with_object({}) do |oxide, acc|
-        blended_val = normalized_entries.each_with_index.sum do |entry, idx|
-          (percentages[idx] / 100.0) * entry[:minor_oxides].fetch(oxide, 0.0)
+        blended_val = if normalized_additions.empty?
+          normalized_entries.each_with_index.sum do |entry, idx|
+            (percentages[idx] / 100.0) * entry[:minor_oxides].fetch(oxide, 0.0)
+          end
+        else
+          base_sum = normalized_entries.each_with_index.sum do |entry, idx|
+            percentages[idx] * entry[:minor_oxides].fetch(oxide, 0.0)
+          end
+          add_sum = normalized_additions.sum do |add|
+            add[:percentage] * add[:minor_oxides].fetch(oxide, 0.0)
+          end
+          (base_sum + add_sum) / total_parts
         end
         acc[oxide] = blended_val if blended_val.positive?
       end
@@ -628,24 +829,29 @@ module Chemistry
       else
         Chemistry::CoeCalculator.call(umf, oxides: blended_majors, minor_oxides: blended_minors)
       end
-      melt_physics = Chemistry::MeltPhysicsService.call(
-        umf,
-        oxides: blended_majors,
-        minor_oxides: blended_minors,
-        atmosphere: @atmosphere,
-        target_cone: @target_cone
-      )
+      atm = @atmosphere
+      cone = @target_cone
+      mp_loader = lambda do
+        Chemistry::MeltPhysicsService.call(
+          umf,
+          oxides: blended_majors,
+          minor_oxides: blended_minors,
+          atmosphere: atm,
+          target_cone: cone
+        )
+      end
       stull_zone = self.class.classify_stull_zone(umf)
       penalty, band_checks = score_candidate(umf, stull_zone)
       fit_score = (100.0 / (1.0 + penalty)).round(1)
 
       Candidate.new(
         weights: weights,
+        additions: addition_weights,
         oxides: blended_majors,
         minor_oxides: blended_minors,
         umf: umf,
         coe_report: coe_report,
-        melt_physics: melt_physics,
+        melt_physics_loader: mp_loader,
         penalty: penalty.round(4),
         fit_score: fit_score,
         stull_zone: stull_zone,

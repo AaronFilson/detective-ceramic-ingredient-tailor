@@ -124,6 +124,33 @@
             <td class="py-2 px-2 text-center">[ &nbsp; ]</td>
           </tr>
         <% end %>
+        <% Array(@scaled_addition_rows).each do |row| %>
+          <% sample = row[:sample] %>
+          <tr class="bg-stone-50/80">
+            <td class="py-2 px-2.5 font-sans font-bold border-r border-stone-400">
+              + <%= sample.title %>
+            </td>
+            <td class="py-2 px-2 font-sans text-[11px] border-r border-stone-400">
+              +100% Addition
+            </td>
+            <td class="py-2 px-2 text-right font-bold border-r border-stone-400">
+              +<%= format("%.2f%%", row[:percentage]).sub(/\.?0+%\z/, "%") %>
+            </td>
+            <td class="py-2 px-2 text-right border-r border-stone-400">
+              +<%= format("%.1f g", row[:grams][100]) %>
+            </td>
+            <td class="py-2 px-2 text-right border-r border-stone-400">
+              +<%= format("%.1f g", row[:grams][500]) %>
+            </td>
+            <td class="py-2 px-2 text-right border-r border-stone-400">
+              +<%= format("%.1f g", row[:grams][1000]) %>
+            </td>
+            <td class="py-2 px-2 text-right border-r border-stone-400">
+              +<%= format("%.1f g", row[:grams][5000]) %>
+            </td>
+            <td class="py-2 px-2 text-center">[ &nbsp; ]</td>
+          </tr>
+        <% end %>
       </tbody>
       <tfoot>
         <tr class="bg-stone-100 border-t border-stone-800 font-mono font-extrabold">

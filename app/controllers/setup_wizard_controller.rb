@@ -41,6 +41,18 @@ class SetupWizardController < ApplicationController
     redirect_to setup_path, notice: "Setup wizard reset. Walk through your DCI Tailor studio preferences below."
   end
 
+  def update_persona
+    persona = params[:workbench_persona].to_s.strip
+    persona = "studio" unless StudioSetting::PERSONA_OPTIONS.include?(persona)
+    setting = current_studio_setting
+    setting.update!(workbench_persona: persona) if setting.has_attribute?(:workbench_persona)
+
+    respond_to do |format|
+      format.json { render json: { workbench_persona: persona } }
+      format.html { redirect_back fallback_location: root_path }
+    end
+  end
+
   private
 
   def parse_step(raw)
@@ -63,7 +75,8 @@ class SetupWizardController < ApplicationController
       :show_mineral_occurrences_layer,
       :has_pxrf_workflow,
       :preferred_export_target,
-      :glazecalc_base_url
+      :glazecalc_base_url,
+      :workbench_persona
     )
   end
 

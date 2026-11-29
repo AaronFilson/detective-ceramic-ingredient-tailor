@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
 module Chemistry
-  # Authentic catalog of 18 commercial ceramic studio staple modifiers (fluxes,
-  # frits, stabilizers, glass formers, and iron colorant) for blending alongside
-  # assayed local wild clays, wood ashes, and crushed rocks.
+  # Authentic catalog of 24 commercial ceramic studio staple modifiers (fluxes,
+  # frits, Cornwall stone, bone ash, stabilizers, bentonite suspender, opacifiers,
+  # and colorants) for blending alongside assayed local wild clays, wood ashes, and crushed rocks.
   class StockMaterialsCatalog
     ROLE_LABELS = {
       "flux" => "Fluxes & Frits",
@@ -17,7 +17,8 @@ module Chemistry
       alkali: "bg-emerald-100 text-emerald-900 border-emerald-300",
       alumina: "bg-[#B84A27]/12 text-[#963B1D] border-[#B84A27]/25",
       silica: "bg-[#1E4E79]/12 text-[#1E4E79] border-[#1E4E79]/25",
-      iron: "bg-red-100 text-red-900 border-red-300"
+      iron: "bg-red-100 text-red-900 border-red-300",
+      titania: "bg-sky-100 text-sky-900 border-sky-300"
     }.freeze
 
     StockMaterial = Struct.new(
@@ -59,6 +60,9 @@ module Chemistry
         tags << { label: "Al₂O₃", tone: :alumina } if oxides["Al2O3"].to_f >= 25.0
         tags << { label: "SiO₂", tone: :silica } if oxides["SiO2"].to_f >= 90.0
         tags << { label: "Fe₂O₃", tone: :iron } if oxides["Fe2O3"].to_f >= 20.0
+        tags << { label: "P₂O₅", tone: :ro_flux } if oxides["P2O5"].to_f >= 20.0
+        tags << { label: "TiO₂", tone: :titania } if oxides["TiO2"].to_f >= 50.0
+        tags << { label: "ZrO₂", tone: :titania } if minor_oxides["ZrO2"].to_f >= 30.0
         tags
       end
 
@@ -251,8 +255,33 @@ module Chemistry
         minor_oxides: { "ZnO" => 99.80 },
         notes: "Auxiliary RO flux and low-expansion matte/crystalline helper (ZnO 99.8%). Best used in small additions (1-6%)."
       },
+      {
+        key: "cornwall_stone",
+        title: "Cornwall Stone (China Stone)",
+        role: "flux",
+        material_category: "crushed_rock",
+        oxides: {
+          "SiO2" => 73.20, "Al2O3" => 15.80, "Fe2O3" => 0.20,
+          "CaO" => 1.80, "MgO" => 0.15, "Na2O" => 3.35,
+          "K2O" => 4.30, "LOI" => 1.20
+        },
+        minor_oxides: {},
+        notes: "Hydrothermally altered kaolinized/sericitized granite ('petuntse'). Low-iron single-stone porcelain & celadon base."
+      },
+      {
+        key: "bone_ash",
+        title: "Bone Ash (Ca3(PO4)2)",
+        role: "flux",
+        material_category: "other",
+        oxides: {
+          "SiO2" => 1.20, "CaO" => 54.20, "MgO" => 1.00,
+          "P2O5" => 41.80, "LOI" => 1.80
+        },
+        minor_oxides: {},
+        notes: "Calcium phosphate flux & liquid-liquid phase-separation promoter (P2O5 41.8%) for synthetic wood ash and Song Jun blue opalescence."
+      },
 
-      # Stabilizers / Glass Formers / Colorants
+      # Stabilizers / Glass Formers / Opacifiers / Colorants
       {
         key: "epk_kaolin",
         title: "EPK Kaolin",
@@ -301,6 +330,54 @@ module Chemistry
         },
         minor_oxides: {},
         notes: "Concentrated ferric oxide colorant (Fe2O3 95.5%). Yields celadon (1-2%), amber/tea-dust (4-6%), and tenmoku (8-10%)."
+      },
+      {
+        key: "calcined_kaolin",
+        title: "Calcined Kaolin (Glomax LL)",
+        role: "stabilizer",
+        material_category: "wild_clay",
+        oxides: {
+          "SiO2" => 53.70, "Al2O3" => 44.10, "Fe2O3" => 0.80,
+          "TiO2" => 1.10, "CaO" => 0.10, "K2O" => 0.20, "LOI" => 0.00
+        },
+        minor_oxides: {},
+        notes: "Dehydroxylated zero-LOI kaolin (Al2O3 44.1%). Supplies high alumina without raw clay drying shrinkage or glaze crawling."
+      },
+      {
+        key: "bentonite",
+        title: "Bentonite (Glaze Suspender)",
+        role: "stabilizer",
+        material_category: "wild_clay",
+        oxides: {
+          "SiO2" => 61.40, "Al2O3" => 19.80, "Fe2O3" => 3.20,
+          "CaO" => 1.10, "MgO" => 2.40, "Na2O" => 2.40,
+          "K2O" => 0.50, "TiO2" => 0.20, "LOI" => 9.00
+        },
+        minor_oxides: {},
+        notes: "Ultra-fine colloidal sodium montmorillonite. Add +1.5-2.0% on top of non-plastic crushed-rock and wood-ash glazes to prevent hard-panning."
+      },
+      {
+        key: "rutile",
+        title: "Rutile (TiO2)",
+        role: "stabilizer",
+        material_category: "other",
+        oxides: {
+          "SiO2" => 1.50, "Al2O3" => 0.50, "Fe2O3" => 6.50,
+          "TiO2" => 91.00, "LOI" => 0.50
+        },
+        minor_oxides: {},
+        notes: "Natural titanium-iron oxide (TiO2 91.0%). Drives nanoscale phase separation (floating blue), variegated crystal breaks, and basaltic TiO2 matching."
+      },
+      {
+        key: "zircopax",
+        title: "Zircopax (ZrSiO4)",
+        role: "stabilizer",
+        material_category: "crushed_rock",
+        oxides: {
+          "SiO2" => 33.50, "Al2O3" => 0.40, "TiO2" => 0.20, "LOI" => 0.10
+        },
+        minor_oxides: { "ZrO2" => 65.80 },
+        notes: "Micronized zirconium silicate opacifier (ZrO2 65.8%, SiO2 33.5%). Refractory white opacifier (5-12%) that stiffens melts and lowers COE."
       }
     ].freeze
 

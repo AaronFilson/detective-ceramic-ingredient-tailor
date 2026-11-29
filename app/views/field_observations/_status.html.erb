@@ -22,6 +22,15 @@
           <% if field_observation.drying_shrinkage_percent.present? %>
             <span>· Dry <strong class="font-mono"><%= format("%.1f%%", field_observation.drying_shrinkage_percent.to_f) %></strong></span>
           <% end %>
+          <% if field_observation.respond_to?(:specific_gravity) && field_observation.specific_gravity.present? %>
+            <span>· SG <strong class="font-mono"><%= format("%.2f", field_observation.specific_gravity.to_f) %></strong></span>
+          <% end %>
+          <% if field_observation.respond_to?(:mohs_hardness) && field_observation.mohs_hardness.present? %>
+            <span>· Mohs <strong class="font-mono"><%= format("%.1f", field_observation.mohs_hardness.to_f) %></strong></span>
+          <% end %>
+          <% if field_observation.respond_to?(:hcl_powder_fizz) && field_observation.hcl_powder_fizz.present? && field_observation.hcl_powder_fizz != "untested" %>
+            <span>· 10% HCl <strong><%= field_observation.hcl_powder_fizz.tr("_", " ") %></strong></span>
+          <% end %>
         </div>
         <span class="font-mono text-[11px] text-emerald-800">
           Logged <%= field_observation.created_at.strftime("%H:%M:%S") %>

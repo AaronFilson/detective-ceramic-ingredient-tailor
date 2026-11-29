@@ -31,14 +31,11 @@ module Exporters
 
       minors = (assay.minor_oxides || {}).transform_keys(&:to_s)
       w = Chemistry::WeatheringIndicesService.call(majors)
-      latest_obs = sample.respond_to?(:latest_field_observation) ? sample.latest_field_observation : nil
-      soil_hz_caco3 = sample.soil_profile&.clay_rich_horizon&.dig("caco3_pct")
-      confirmed_carbonate_free = latest_obs&.vinegar_fizz == "none" ||
-        (latest_obs&.vinegar_fizz.blank? && !soil_hz_caco3.nil? && soil_hz_caco3.to_f <= 0.0)
+      carb = sample.respond_to?(:carbonate_constraints) ? sample.carbonate_constraints(majors) : { carbonate_free: false }
       norm = Chemistry::NormativeMineralogyService.call(
         majors,
         material_category: sample.material_category,
-        carbonate_free: confirmed_carbonate_free
+        **carb
       )
       umf = assay.umf_formula.presence || Chemistry::UmfCalculator.call(majors, minor_oxides: minors)
       coe = Chemistry::CoeCalculator.call(umf, oxides: majors, minor_oxides: minors)

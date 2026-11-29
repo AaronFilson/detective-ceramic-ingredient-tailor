@@ -19,14 +19,20 @@ module Chemistry
       spodumene
       strontium_carbonate
       zinc_oxide
+      cornwall_stone
+      bone_ash
       epk_kaolin
       om4_ball_clay
       silica
       red_iron_oxide
+      calcined_kaolin
+      bentonite
+      rutile
+      zircopax
     ].freeze
 
-    test "contains all 18 authentic ceramic studio staple materials with valid helper methods" do
-      assert_equal 18, StockMaterialsCatalog.all.size
+    test "contains all 24 authentic ceramic studio staple materials with valid helper methods" do
+      assert_equal 24, StockMaterialsCatalog.all.size
       assert_equal EXPECTED_KEYS, StockMaterialsCatalog.keys
 
       StockMaterialsCatalog.all.each do |material|
@@ -73,8 +79,8 @@ module Chemistry
     test "groups materials cleanly into fluxes and stabilizers with authentic key oxides" do
       grouped = StockMaterialsCatalog.grouped_by_role
       assert_equal %w[flux stabilizer], grouped.keys
-      assert_equal 14, grouped["flux"].size
-      assert_equal 4, grouped["stabilizer"].size
+      assert_equal 16, grouped["flux"].size
+      assert_equal 8, grouped["stabilizer"].size
 
       assert_operator StockMaterialsCatalog.find("ferro_frit_3134").minor_oxides["B2O3"], :>, 20.0
       assert_operator StockMaterialsCatalog.find("ferro_frit_3124").minor_oxides["B2O3"], :>, 10.0

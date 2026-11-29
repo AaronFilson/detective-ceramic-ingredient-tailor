@@ -1,0 +1,95 @@
+<div class="space-y-3" data-eutectic-levigation-panel>
+  <% if eutectic_guide.present? %>
+    <div class="rounded-xl border border-[#D6C7B2] bg-[#FAF7F2] p-3.5 space-y-2" data-eutectic-guide-card>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-[#1E4E79]/12 text-[#1E4E79] border border-[#1E4E79]/25">
+            Phase Equilibria
+          </span>
+          <h4 class="text-xs font-bold text-stone-900">
+            <%= eutectic_guide.headline %>
+          </h4>
+        </div>
+        <span class="font-mono text-[10px] px-2 py-0.5 rounded bg-white border border-[#E8DFD0] text-stone-700">
+          <%= eutectic_guide.regime_label %>
+        </span>
+      </div>
+
+      <p class="text-xs text-stone-700 leading-relaxed">
+        <%= eutectic_guide.explanation %>
+      </p>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px]">
+        <div class="font-mono text-[10px] text-stone-600">
+          CAS Projection: CaO<sub>eq</sub> <%= eutectic_guide.cas_projection[:ca_eq] %>% · Al₂O₃ <%= eutectic_guide.cas_projection[:al2o3] %>% · SiO₂ <%= eutectic_guide.cas_projection[:sio2] %>%
+          (1170 °C CAS Eutectic: 23.3 / 14.8 / 62.0%)
+        </div>
+        <%= link_to "Open in Blend Builder →",
+          blends_path(sample_ids: [ sample.id ], stock_keys: [ "whiting" ], target_cone: "10"),
+          class: "font-semibold text-[#B84A27] hover:underline" %>
+      </div>
+
+      <% if eutectic_guide.immiscibility_signal.present? %>
+        <div class="rounded-lg bg-sky-50 border border-sky-200 px-2.5 py-1.5 text-[11px] text-sky-950 font-medium" data-immiscibility-signal>
+          <strong>Optical Phase-Separation Signal:</strong> <%= eutectic_guide.immiscibility_signal %>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
+
+  <% if levigation_sim.present? %>
+    <details
+      class="rounded-xl border border-[#D6C7B2] bg-[#FAF7F2] overflow-hidden"
+      data-levigation-simulator
+      data-persona-drawer="petrology"
+      <%= "open" if local_assigns[:petrology_open] %>
+    >
+      <summary class="px-4 py-2.5 cursor-pointer select-none flex flex-wrap items-center justify-between gap-2 hover:bg-[#F3ECE0]/70 transition-colors">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-emerald-900/10 text-emerald-950 border border-emerald-800/20">
+            Stokes' Law Levigation
+          </span>
+          <span class="text-xs font-bold text-stone-800">
+            Water-Settling Beneficiation Simulator (~<%= levigation_sim.estimated_fine_yield_pct %>% Fine Clay Yield)
+          </span>
+        </div>
+        <span class="font-mono text-[10px] font-semibold text-emerald-900">
+          Al₂O₃ +<%= format("%.1f%%", levigation_sim.al2o3_delta_wt_pct) %> · SiO₂ <%= format("%.1f%%", levigation_sim.sio2_delta_wt_pct) %> &#9662;
+        </span>
+      </summary>
+
+      <div class="p-3.5 border-t border-[#E8DFD0] bg-white space-y-2.5 text-xs">
+        <p class="text-stone-700 leading-relaxed"><%= levigation_sim.studio_protocol %></p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 font-mono text-[11px]">
+          <div class="rounded-lg bg-[#FAF7F2] border border-[#E8DFD0] p-2.5">
+            <div class="font-sans text-[10px] font-bold uppercase tracking-wider text-emerald-900 mb-1">
+              Decanted &lt;40 µm Clay Slip (~<%= levigation_sim.estimated_fine_yield_pct %>% yield)
+            </div>
+            <div>
+              SiO₂ <strong><%= format("%.1f%%", levigation_sim.levigated_oxides["SiO2"]) %></strong> ·
+              Al₂O₃ <strong><%= format("%.1f%%", levigation_sim.levigated_oxides["Al2O3"]) %></strong> ·
+              Fe₂O₃ <strong><%= format("%.1f%%", levigation_sim.levigated_oxides["Fe2O3"]) %></strong> ·
+              LOI <strong><%= format("%.1f%%", levigation_sim.levigated_oxides["LOI"]) %></strong>
+            </div>
+            <div class="text-[10px] text-stone-500 mt-0.5">
+              Fired UMF Si:Al <%= levigation_sim.levigated_umf["si_al_ratio"] ? format("%.2f : 1", levigation_sim.levigated_umf["si_al_ratio"]) : "—" %>
+            </div>
+          </div>
+          <div class="rounded-lg bg-[#FAF7F2] border border-[#E8DFD0] p-2.5">
+            <div class="font-sans text-[10px] font-bold uppercase tracking-wider text-stone-700 mb-1">
+              Settled &gt;40 µm Quartz / Feldspar Sand (~<%= 100 - levigation_sim.estimated_fine_yield_pct %>% grog/stone)
+            </div>
+            <div>
+              SiO₂ <strong><%= format("%.1f%%", levigation_sim.coarse_sand_oxides["SiO2"]) %></strong> ·
+              Al₂O₃ <strong><%= format("%.1f%%", levigation_sim.coarse_sand_oxides["Al2O3"]) %></strong> ·
+              Na₂O+K₂O <strong><%= format("%.1f%%", levigation_sim.coarse_sand_oxides["Na2O"] + levigation_sim.coarse_sand_oxides["K2O"]) %></strong>
+            </div>
+            <div class="text-[10px] text-stone-500 mt-0.5">
+              Save for non-shrinking grog or Cone 10 ash-glaze silica/spar stone
+            </div>
+          </div>
+        </div>
+      </div>
+    </details>
+  <% end %>
+</div>

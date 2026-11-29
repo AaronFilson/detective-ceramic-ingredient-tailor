@@ -258,7 +258,7 @@
         </div>
       <% end %>
     </div>
-  <% else %>
+  <% elsif local_assigns.fetch(:show_pedology_placeholder, true) %>
     <div class="rounded-xl border border-dashed border-[#E8DFD0] bg-[#FAF7F2]/70 px-3.5 py-2.5 flex items-center gap-2 text-xs text-stone-500">
       <span class="inline-block w-2 h-2 rounded-full bg-stone-300 shrink-0"></span>
       <span>USDA SSURGO soil horizon profile populates automatically for US coordinates — with ISRIC SoilGrids v2 global fallback outside the US</span>

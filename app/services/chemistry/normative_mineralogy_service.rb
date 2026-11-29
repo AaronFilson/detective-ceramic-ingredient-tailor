@@ -83,14 +83,22 @@ module Chemistry
     IGNEOUS_OLIVINE_SATURATED = (IGNEOUS_BASE_MEMBERS + [ HYPERSTHENE_MEMBER, OLIVINE_MEMBER ]).freeze
     IGNEOUS_UNDERSATURATED    = (IGNEOUS_BASE_MEMBERS + [ OLIVINE_MEMBER, NEPHELINE_MEMBER ]).freeze
 
-    def self.call(oxides_hash, material_category: "wild_clay", carbonate_free: false)
-      new(oxides_hash, material_category: material_category, carbonate_free: carbonate_free).call
+    def self.call(oxides_hash, material_category: "wild_clay", carbonate_free: false, calcite_free: false, dolomite_free: false)
+      new(
+        oxides_hash,
+        material_category: material_category,
+        carbonate_free: carbonate_free,
+        calcite_free: calcite_free,
+        dolomite_free: dolomite_free
+      ).call
     end
 
-    def initialize(oxides_hash, material_category: "wild_clay", carbonate_free: false)
+    def initialize(oxides_hash, material_category: "wild_clay", carbonate_free: false, calcite_free: false, dolomite_free: false)
       @raw_oxides = (oxides_hash.is_a?(Hash) ? oxides_hash : {}).transform_keys(&:to_s)
       @material_category = material_category.to_s
       @carbonate_free = !!carbonate_free
+      @calcite_free = @carbonate_free || !!calcite_free
+      @dolomite_free = @carbonate_free || !!dolomite_free
     end
 
     def call
@@ -101,20 +109,23 @@ module Chemistry
       is_igneous = @material_category == "crushed_rock" && loi < 3.0 && normalized["SiO2"].to_f >= 35.0
 
       if is_igneous
+        filter_ig = lambda do |list|
+          @calcite_free ? list.reject { |m| m[:key] == "calcite" } : list
+        end
         branches = [
-          solve_assemblage(normalized, IGNEOUS_OVERSATURATED),
-          solve_assemblage(normalized, IGNEOUS_OLIVINE_SATURATED),
-          solve_assemblage(normalized, IGNEOUS_UNDERSATURATED)
+          solve_assemblage(normalized, filter_ig.call(IGNEOUS_OVERSATURATED)),
+          solve_assemblage(normalized, filter_ig.call(IGNEOUS_OLIVINE_SATURATED)),
+          solve_assemblage(normalized, filter_ig.call(IGNEOUS_UNDERSATURATED))
         ]
         min_rmsd = branches.map { |b| b[:rmsd] }.min
         chosen = branches.find { |b| b[:rmsd] <= min_rmsd + 0.005 } || branches.first
         mode = :cipw_igneous
         mode_label = "CIPW-Style Igneous Norm (Anhydrous Hard-Rock)"
       else
-        clay_members = if @carbonate_free
-          CLAY_END_MEMBERS.reject { |m| m[:group] == :carbonate }
-        else
-          CLAY_END_MEMBERS
+        clay_members = CLAY_END_MEMBERS.reject do |m|
+          (@carbonate_free && m[:group] == :carbonate) ||
+            (@calcite_free && m[:key] == "calcite") ||
+            (@dolomite_free && m[:key] == "dolomite")
         end
         chosen = solve_assemblage(normalized, clay_members)
         mode = :rational_clay
