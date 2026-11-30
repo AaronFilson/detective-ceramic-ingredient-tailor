@@ -82,6 +82,7 @@ module Api
             "self" => api_v1_material_url(sample),
             "glazecalc_export" => sample_glazecalc_export_url(sample, format: :json),
             "glaze_vault_export" => sample_glaze_vault_export_url(sample, format: :json),
+            "insight_xml_export" => sample_insight_xml_export_url(sample),
             "geojson_export" => sample_geojson_export_url(sample),
             "bibtex_citations" => sample_citations_export_url(sample),
             "scientific_csv_export" => sample_csv_export_url(sample)

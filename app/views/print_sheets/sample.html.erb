@@ -64,9 +64,10 @@
 
       <% if @sample.respond_to?(:catchment_metadata) && @sample.catchment_metadata.is_a?(Hash) && @sample.catchment_metadata["comid"].present? %>
         <% cm = @sample.catchment_metadata %>
+        <% is_merit = cm["source"] == "merit_hydro" %>
         <div>
-          <strong>Upstream Fluvial Basin (USGS NLDI):</strong>
-          <%= [ cm["gnis_name"], "COMID ##{cm['comid']}", cm["area_sq_km"].present? ? "#{cm['area_sq_km']} km²" : nil ].compact_blank.join(" · ") %>
+          <strong>Upstream Fluvial Basin (<%= is_merit ? "MERIT-Hydro" : "USGS NLDI" %>):</strong>
+          <%= [ cm["gnis_name"], "#{is_merit ? 'Basin' : 'COMID #'}#{cm['comid']}", cm["area_sq_km"].present? ? "#{cm['area_sq_km']} km²" : nil ].compact_blank.join(" · ") %>
         </div>
       <% end %>
 

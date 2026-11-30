@@ -149,7 +149,7 @@ module Ingestion
 
           assay = ReferenceAssay.find_or_initialize_by(source: attrs[:source], external_id: attrs[:external_id])
           was_new = assay.new_record?
-          assay.assign_attributes(
+          assay_attrs = {
             rock_type: attrs[:rock_type],
             sample_media: attrs[:sample_media],
             location: attrs[:location],
@@ -157,7 +157,9 @@ module Ingestion
             minor_oxides: attrs[:minor_oxides],
             trace_elements_ppm: attrs[:trace_elements_ppm],
             raw_metadata: attrs[:raw_metadata]
-          )
+          }
+          assay_attrs[:xrd_mineralogy] = attrs[:xrd_mineralogy] if attrs[:xrd_mineralogy].present?
+          assay.assign_attributes(assay_attrs)
 
           if assay.save
             if was_new

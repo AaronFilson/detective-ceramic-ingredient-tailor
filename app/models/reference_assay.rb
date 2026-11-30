@@ -152,6 +152,20 @@ class ReferenceAssay < ApplicationRecord
       "Smith et al. (2013), USGS Data Series 801"
     when "usgs_ngdb"
       "USGS National Geochemical Database (NGDB)"
+    when "foregs_gemas"
+      "EuroGeoSurveys FOREGS / GEMAS Geochemical Atlas of Europe"
+    when "ga_ozchem"
+      "Geoscience Australia OZCHEM / NGSA National Geochemical Survey"
+    when "gns_petlab"
+      "GNS Science New Zealand Petlab Geochemical Database"
+    when "gsj_japan"
+      "Geological Survey of Japan (AIST) Geochemical Atlas"
+    when "nrcan_canada"
+      "Natural Resources Canada / Provincial Geological Surveys"
+    when "earthchem"
+      "EarthChem / PetDB Global Geochemical Synthesis"
+    when "intl_ceramic_atlas"
+      "Published National Survey & Ceramic Reference Literature"
     end
   end
 

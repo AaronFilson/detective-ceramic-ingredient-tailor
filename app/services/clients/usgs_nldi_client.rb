@@ -43,6 +43,21 @@ module Clients
       return false if sample.latitude.nil? || sample.longitude.nil?
       return false unless us_coordinates?(sample.latitude.to_f, sample.longitude.to_f)
 
+      alluvial_sample_signals?(sample)
+    end
+
+    def self.eligible_global_alluvial_sample?(sample)
+      return false if sample.nil? || !sample.wild_clay?
+      return false if sample.latitude.nil? || sample.longitude.nil?
+
+      la = sample.latitude.to_f
+      ln = sample.longitude.to_f
+      return false unless la.between?(-60.0, 85.0) && ln.between?(-180.0, 180.0)
+
+      alluvial_sample_signals?(sample)
+    end
+
+    def self.alluvial_sample_signals?(sample)
       signals = [
         sample.title,
         sample.notes,

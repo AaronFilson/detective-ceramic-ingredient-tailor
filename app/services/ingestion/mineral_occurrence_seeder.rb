@@ -89,9 +89,11 @@ module Ingestion
         minerals: split_list(normalized["minerals"]),
         raw_metadata: {
           "ceramic_role" => present_string(normalized["ceramic_role"]),
+          "country" => present_string(normalized["country"]),
           "state" => present_string(normalized["state"]),
           "region" => present_string(normalized["region"]),
-          "notes" => present_string(normalized["notes"])
+          "notes" => present_string(normalized["notes"]),
+          "url" => present_string(normalized["url"])
         }.compact
       }
     end

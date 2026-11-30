@@ -51,17 +51,57 @@ class StudioSetting < ApplicationRecord
       zoom: 7
     },
     {
+      key: "canada",
+      label: "Canada",
+      subtitle: "Plains Whitemud Clays, BC & Shield Pegmatites",
+      lat: 49.5120,
+      lng: -108.8210,
+      zoom: 6
+    },
+    {
       key: "europe_uk",
-      label: "UK & Western Europe",
-      subtitle: "SoilGrids v2 Global 250m Coverage",
+      label: "United Kingdom & Ireland",
+      subtitle: "Cornwall Kaolin/Stone, Devon Ball Clay & Antrim",
       lat: 51.8000,
       lng: -1.2000,
       zoom: 6
     },
     {
+      key: "dach_europe",
+      label: "Germany, Austria & Switzerland (DACH)",
+      subtitle: "Westerwald Stoneware, Meissen Kaolin & Bavaria",
+      lat: 50.4530,
+      lng: 7.6740,
+      zoom: 6
+    },
+    {
+      key: "australia",
+      label: "Australia",
+      subtitle: "Victorian Goldfields, NSW & SA Kaolin Belts",
+      lat: -36.7120,
+      lng: 144.3150,
+      zoom: 6
+    },
+    {
+      key: "new_zealand",
+      label: "New Zealand",
+      subtitle: "Northland Halloysite, Taupō Pumice & Nelson",
+      lat: -38.6850,
+      lng: 176.0700,
+      zoom: 6
+    },
+    {
+      key: "south_africa",
+      label: "South Africa",
+      subtitle: "Cape Granite Kaolin & Makhanda White Clays",
+      lat: -34.1080,
+      lng: 18.3780,
+      zoom: 7
+    },
+    {
       key: "east_asia",
-      label: "Japan & East Asia",
-      subtitle: "Volcanic Arcs & Ceramic Stoneware Belts",
+      label: "Japan",
+      subtitle: "Seto/Mino, Shigaraki, Mashiko & Arita Districts",
       lat: 35.0116,
       lng: 135.7681,
       zoom: 7

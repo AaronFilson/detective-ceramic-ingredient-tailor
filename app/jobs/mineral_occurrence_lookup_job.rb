@@ -19,6 +19,18 @@ class MineralOccurrenceLookupJob < ApplicationJob
       )
     )
 
+    if !Clients::UsgsNldiClient.us_coordinates?(lat.to_f, lng.to_f) && defined?(Clients::OverpassQuarryClient)
+      results.concat(
+        Array(
+          Clients::OverpassQuarryClient.search_nearby(
+            lat: lat,
+            lng: lng,
+            radius_km: radius_km
+          )
+        )
+      )
+    end
+
     if Clients::MindatClient.configured?
       results.concat(
         Array(

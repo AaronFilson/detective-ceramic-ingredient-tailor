@@ -8,5 +8,6 @@ resources :blends, only: [ :index, :create ] do
   collection do
     get :export_glazecalc
     get :export_glaze_vault
+    get :export_insight_xml
   end
 end

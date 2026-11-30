@@ -24,9 +24,20 @@
           CAS Projection: CaO<sub>eq</sub> <%= eutectic_guide.cas_projection[:ca_eq] %>% · Al₂O₃ <%= eutectic_guide.cas_projection[:al2o3] %>% · SiO₂ <%= eutectic_guide.cas_projection[:sio2] %>%
           (1170 °C CAS Eutectic: 23.3 / 14.8 / 62.0%)
         </div>
-        <%= link_to "Open in Blend Builder →",
-          blends_path(sample_ids: [ sample.id ], stock_keys: [ "whiting" ], target_cone: "10"),
-          class: "font-semibold text-[#B84A27] hover:underline" %>
+        <div class="flex flex-wrap items-center gap-3">
+          <a
+            href="<%= EducationalLinksHelper::SERC_CAS_PHASE_DIAGRAM_URL %>"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="font-mono text-[10px] font-semibold text-[#1E4E79] hover:underline"
+            data-serc-cas-link
+          >
+            Interactive CAS Phase Diagram (SERC) &#8599;
+          </a>
+          <%= link_to "Open in Blend Builder →",
+            blends_path(sample_ids: [ sample.id ], stock_keys: [ "whiting" ], target_cone: "10"),
+            class: "font-semibold text-[#B84A27] hover:underline" %>
+        </div>
       </div>
 
       <% if eutectic_guide.immiscibility_signal.present? %>

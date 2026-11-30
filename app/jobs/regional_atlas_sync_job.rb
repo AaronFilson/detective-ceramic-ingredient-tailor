@@ -56,6 +56,8 @@ class RegionalAtlasSyncJob < ApplicationJob
 
     us_region = us_coordinates?(effective_lat, effective_lng)
     usgs_count = us_region ? sync_usgs_sciencebase(bbox_string) : 0
+    osm_count = us_region ? 0 : sync_osm_overpass(effective_lat, effective_lng, effective_radius_km)
+    earthchem_count = us_region ? 0 : sync_earthchem(bbox)
 
     georoc_enabled = Clients::GeorocClient.configured?
     georoc_stats = georoc_enabled ? sync_georoc(bbox) : { fetched: 0, imported: 0 }
@@ -63,6 +65,8 @@ class RegionalAtlasSyncJob < ApplicationJob
     summary = build_summary(
       mrds_count: mrds_count,
       usgs_count: usgs_count,
+      osm_count: osm_count,
+      earthchem_count: earthchem_count,
       georoc_stats: georoc_stats,
       radius_label: radius_label,
       us_region: us_region,
@@ -85,6 +89,8 @@ class RegionalAtlasSyncJob < ApplicationJob
       status: "synced",
       mrds_count: mrds_count,
       usgs_count: usgs_count,
+      osm_count: osm_count,
+      earthchem_count: earthchem_count,
       georoc_count: georoc_stats[:imported].positive? ? georoc_stats[:imported] : georoc_stats[:fetched],
       radius_km: effective_radius_km,
       bbox: bbox_string,
@@ -111,6 +117,31 @@ class RegionalAtlasSyncJob < ApplicationJob
     result&.imported.to_i
   rescue Ingestion::UsgsSciencebaseFetcher::Error => e
     Rails.logger.warn("[RegionalAtlasSyncJob] USGS ScienceBase fetch skipped (#{bbox_string}): #{e.message}")
+    0
+  end
+
+  def sync_osm_overpass(lat, lng, radius_km)
+    return 0 unless defined?(Clients::OverpassQuarryClient)
+
+    Array(
+      Clients::OverpassQuarryClient.search_nearby(
+        lat: lat,
+        lng: lng,
+        radius_km: [ radius_km, Clients::OverpassQuarryClient::MAX_QUERY_RADIUS_KM ].min,
+        force_refresh: true
+      )
+    ).size
+  rescue StandardError => e
+    Rails.logger.warn("[RegionalAtlasSyncJob] OSM Overpass fetch skipped: #{e.message}")
+    0
+  end
+
+  def sync_earthchem(bbox)
+    return 0 unless defined?(Clients::EarthchemRestClient)
+
+    Clients::EarthchemRestClient.sync_bbox(bbox: bbox).to_i
+  rescue StandardError => e
+    Rails.logger.warn("[RegionalAtlasSyncJob] EarthChem fetch skipped: #{e.message}")
     0
   end
 
@@ -158,9 +189,13 @@ class RegionalAtlasSyncJob < ApplicationJob
     0
   end
 
-  def build_summary(mrds_count:, usgs_count:, georoc_stats:, radius_label:, us_region:, georoc_enabled:)
+  def build_summary(mrds_count:, usgs_count:, osm_count:, earthchem_count:, georoc_stats:, radius_label:, us_region:, georoc_enabled:)
     parts = [ "#{mrds_count} MRDS #{pluralize_noun(mrds_count, 'deposit')}" ]
     parts << "#{usgs_count} USGS #{pluralize_noun(usgs_count, 'assay')}" if us_region
+    if !us_region
+      parts << "#{osm_count} OSM #{pluralize_noun(osm_count, 'quarry')}" if osm_count.positive?
+      parts << "#{earthchem_count} EarthChem #{pluralize_noun(earthchem_count, 'assay')}" if earthchem_count.positive?
+    end
 
     if georoc_enabled
       if georoc_stats[:imported].positive?

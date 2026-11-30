@@ -231,6 +231,13 @@ module SamplesHelper
     when "community_verified_icpms" then "Community ICP-MS"
     when "usgs_ngdb" then "USGS NGDB"
     when "usgs_ds801" then "USGS DS-801 QXRD"
+    when "foregs_gemas" then "FOREGS / GEMAS Europe"
+    when "ga_ozchem" then "GA OZCHEM Australia"
+    when "gns_petlab" then "GNS Petlab NZ"
+    when "gsj_japan" then "GSJ AIST Japan"
+    when "nrcan_canada" then "NRCan Canada"
+    when "cgs_south_africa" then "CGS South Africa"
+    when "intl_ceramic_atlas" then "World Ceramic Atlas"
     when "earthchem" then "EarthChem"
     when "georoc" then "GEOROC 2.0"
     when "navdat" then "NAVDAT"
@@ -490,6 +497,11 @@ module SamplesHelper
 
   def export_glaze_vault_path(sample, download: false)
     base = "/samples/#{sample.id}/export/glaze_vault.json"
+    download ? "#{base}?download=1" : base
+  end
+
+  def export_insight_xml_path(sample, download: false)
+    base = "/samples/#{sample.id}/export/insight_xml"
     download ? "#{base}?download=1" : base
   end
 

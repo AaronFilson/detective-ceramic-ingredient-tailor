@@ -39,6 +39,38 @@ class SamplesController < ApplicationController
       lng: -117.0780,
       zoom: 10,
       category: "wild_clay"
+    },
+    {
+      label: "Cornwall UK",
+      subtitle: "St Austell China Stone",
+      lat: 50.3440,
+      lng: -4.8850,
+      zoom: 10,
+      category: "crushed_rock"
+    },
+    {
+      label: "Westerwald DE",
+      subtitle: "Salt-Glaze Stoneware Clay",
+      lat: 50.4530,
+      lng: 7.6740,
+      zoom: 10,
+      category: "wild_clay"
+    },
+    {
+      label: "Seto / Mino JP",
+      subtitle: "Kibushi & Gairome Clays",
+      lat: 35.2450,
+      lng: 137.1050,
+      zoom: 10,
+      category: "wild_clay"
+    },
+    {
+      label: "Matauri Bay NZ",
+      subtitle: "Northland Halloysite",
+      lat: -35.0390,
+      lng: 173.9020,
+      zoom: 10,
+      category: "wild_clay"
     }
   ].freeze
 
@@ -174,7 +206,20 @@ class SamplesController < ApplicationController
   def self.lookup_geologic_unit(lat:, lng:, material_category: nil)
     return nil if lat.nil? || lng.nil?
 
-    Clients::MacrostratClient.lookup(lat: lat.to_f, lng: lng.to_f, material_category: material_category)
+    lat_f = lat.to_f
+    lng_f = lng.to_f
+    unit = Clients::MacrostratClient.lookup(lat: lat_f, lng: lng_f, material_category: material_category)
+    if (unit.nil? || %w[small tiny].include?(unit.map_scale.to_s.downcase)) &&
+        defined?(Clients::InternationalGeologyClient) &&
+        Clients::InternationalGeologyClient.supported_coordinates?(lat_f, lng_f)
+      intl_unit = Clients::InternationalGeologyClient.lookup(
+        lat: lat_f,
+        lng: lng_f,
+        material_category: material_category
+      )
+      unit = intl_unit if intl_unit.present?
+    end
+    unit
   rescue StandardError => e
     Rails.logger.warn("[SamplesController] Geologic lookup failed (#{e.class}): #{e.message}")
     nil
@@ -374,7 +419,7 @@ class SamplesController < ApplicationController
   def enqueue_fluvial_catchment_lookup_if_needed(sample)
     return unless defined?(FluvialCatchmentLookupJob) && defined?(Clients::UsgsNldiClient)
     return if sample.upstream_catchment.present?
-    return unless Clients::UsgsNldiClient.eligible_alluvial_sample?(sample)
+    return unless Clients::UsgsNldiClient.eligible_global_alluvial_sample?(sample)
 
     FluvialCatchmentLookupJob.perform_later(sample.id)
   rescue StandardError => e
@@ -384,7 +429,7 @@ class SamplesController < ApplicationController
   def enqueue_mineral_occurrence_lookup_if_needed(sample)
     return unless defined?(MineralOccurrenceLookupJob)
     return if sample.latitude.nil? || sample.longitude.nil?
-    return if MineralOccurrence.by_source("usgs_mrds").within_radius(sample.latitude, sample.longitude, 50_000).exists?
+    return if MineralOccurrence.where(source: %w[usgs_mrds osm_overpass]).within_radius(sample.latitude, sample.longitude, 50_000).exists?
 
     MineralOccurrenceLookupJob.perform_later(sample.latitude, sample.longitude)
   rescue StandardError => e

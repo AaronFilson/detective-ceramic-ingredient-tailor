@@ -55,6 +55,14 @@ class MineralOccurrence < ApplicationRecord
       external_id.present? ? "MRDS ##{external_id}" : "USGS MRDS"
     when "mindat"
       external_id.present? ? "Mindat ##{external_id}" : "Mindat.org"
+    when "osm_overpass"
+      "OpenStreetMap"
+    when "bgs_britpits"
+      "BGS BritPits"
+    when "ga_ozmin"
+      "GA OZMIN"
+    when "intl_curated_atlas"
+      "Survey Reference"
     else
       "Source Record"
     end
