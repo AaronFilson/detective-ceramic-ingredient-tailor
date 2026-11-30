@@ -44,3 +44,18 @@ docker compose run --rm web bundle exec rake "geochem:import_earthchem[path/to/e
   - `GET /samples/:id/export/glazecalc.json` (`?download=1` for attachment)
   - `GET /samples/:id/export/glaze_vault.json` (`?download=1` for attachment, native `glaze-vault-export` v1 format + full provenance)
   - `GET /api/v1/materials` & `GET /api/v1/materials/:id` (JSON API for MCP/webhook consumers)
+
+## Related pottery projects
+
+Part of an open-source ceramics toolset built alongside [Updraft Pottery Studio](https://updraftpotterystudio.com) by Aaron Filson:
+
+- **Studio & Pots:** [Updraft Pottery Studio](https://updraftpotterystudio.com) ([repo](https://github.com/AaronFilson/updraftwebsite)): live ceramics storefront in Tacoma, WA with static gallery pages and stock-aware Square checkout
+- **Glaze & Clay Chemistry:**
+  - [Glazecalc](https://glazecalcapp.com) ([repo](https://github.com/AaronFilson/glazecalc)): free web glaze chemistry calculator (UMF, limits, swaps, firing logs, 57 languages, MCP)
+  - [`glazecalc-core`](https://github.com/AaronFilson/glazecalc-core): pure, stateless glaze and clay-body chemistry library powering Glazecalc and Glaze Vault
+  - [`glazecalc-catalog`](https://github.com/AaronFilson/glazecalc-catalog): verified oxide, Orton/SK cone, limit formula, density, expansion, and material tables
+  - [`glaze-vault`](https://github.com/AaronFilson/glaze-vault): encrypted offline desktop and mobile recipe vault built on Glazecalc's chemistry engine
+- **Kiln Engineering:**
+  - [`kilndesigner`](https://github.com/AaronFilson/kilndesigner): kiln heat loss, burner and element sizing, masonry arch checks, and buildable 3D/PDF/DXF plans
+  - [`kilnscrub`](https://github.com/AaronFilson/kilnscrub): exhaust scrubber designer, CAD/BOM build-packet exporter, and controller for wood, gas, soda, and salt kilns
+- **Community Studio Ops:** [`studiomanager`](https://github.com/AaronFilson/studiomanager): operations platform for community pottery studios covering pieces, kiln queues, firing fees, ledger, and glaze books
