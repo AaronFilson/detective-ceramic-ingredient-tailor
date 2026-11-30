@@ -7,11 +7,13 @@ module Chemistry
   class WorldCeramicBenchmarks
     Benchmark = Struct.new(
       :key,
+      :reference_external_id,
       :name,
       :country,
       :region,
       :survey_agency,
       :material_category,
+      :mineral_separate,
       :latitude,
       :longitude,
       :oxides,
@@ -27,6 +29,7 @@ module Chemistry
     BENCHMARKS = [
       Benchmark.new(
         key: "cornwall_stone_uk",
+        reference_external_id: "BGS-UK-CORNWALL-STONE",
         name: "St Austell Cornwall Stone (China Stone)",
         country: "United Kingdom",
         region: "Cornwall, England",
@@ -47,6 +50,7 @@ module Chemistry
       ),
       Benchmark.new(
         key: "westerwald_stoneware_de",
+        reference_external_id: "BGR-DE-WESTERWALD-01",
         name: "Westerwald Salt-Glaze Stoneware Clay",
         country: "Germany (DACH)",
         region: "Höhr-Grenzhausen, Rheinland-Pfalz",
@@ -67,6 +71,7 @@ module Chemistry
       ),
       Benchmark.new(
         key: "meissen_seilitz_kaolin_de",
+        reference_external_id: "BGR-DE-SEILITZ-KAOLIN",
         name: "Meißen / Seilitz Primary Porcelain Kaolin",
         country: "Germany (DACH)",
         region: "Saxony (Elbe Valley)",
@@ -87,6 +92,7 @@ module Chemistry
       ),
       Benchmark.new(
         key: "seto_kibushi_jp",
+        reference_external_id: "GSJ-JP-SETO-KIBUSHI",
         name: "Seto / Mino Kibushi Plastic Ball Clay",
         country: "Japan",
         region: "Seto & Tajimi (Aichi / Gifu)",
@@ -107,6 +113,7 @@ module Chemistry
       ),
       Benchmark.new(
         key: "arita_izumiyama_jp",
+        reference_external_id: "GSJ-JP-ARITA-IZUMIYAMA",
         name: "Arita Izumiyama Porcelain Stone (Toseki)",
         country: "Japan",
         region: "Arita, Saga Prefecture (Kyushu)",
@@ -127,6 +134,7 @@ module Chemistry
       ),
       Benchmark.new(
         key: "matauri_bay_halloysite_nz",
+        reference_external_id: "GNS-NZ-MATAURI-HALLOY",
         name: "Matauri Bay Ultra-Pure Halloysite",
         country: "New Zealand",
         region: "Northland",
@@ -147,6 +155,7 @@ module Chemistry
       ),
       Benchmark.new(
         key: "bendigo_stoneware_au",
+        reference_external_id: "GA-AU-BENDIGO-CLAY",
         name: "Bendigo / Epsom Goldfields Stoneware Clay",
         country: "Australia",
         region: "Central Victoria",
@@ -167,6 +176,7 @@ module Chemistry
       ),
       Benchmark.new(
         key: "whitemud_medalta_ca",
+        reference_external_id: "NRCAN-SK-WHITEMUD-01",
         name: "Cypress Hills Whitemud Stoneware / Ball Clay",
         country: "Canada",
         region: "Eastend / Medicine Hat (SK–AB)",
@@ -187,6 +197,7 @@ module Chemistry
       ),
       Benchmark.new(
         key: "noordhoek_kaolin_za",
+        reference_external_id: "CGS-ZA-NOORDHOEK-KAO",
         name: "Noordhoek Cape Granite Primary Kaolin",
         country: "South Africa",
         region: "Cape Peninsula, Western Cape",
@@ -207,11 +218,13 @@ module Chemistry
       ),
       Benchmark.new(
         key: "evje_glamsland_feldspar_no",
+        reference_external_id: "NGU-NO-EVJE-KSPAR",
         name: "Evje–Iveland / Glamsland Potash Feldspar",
         country: "Norway (Nordics)",
         region: "Agder, Southern Norway",
         survey_agency: "Geological Survey of Norway (NGU)",
         material_category: "crushed_rock",
+        mineral_separate: true,
         latitude: 58.5410,
         longitude: 7.8120,
         oxides: {
@@ -227,6 +240,7 @@ module Chemistry
       ),
       Benchmark.new(
         key: "hoganas_stoneware_se",
+        reference_external_id: "SGU-SE-HOGANAS-01",
         name: "Höganäs Rhaetian Refractory Stoneware Clay",
         country: "Sweden (Nordics)",
         region: "Northwest Skåne",
@@ -247,6 +261,7 @@ module Chemistry
       ),
       Benchmark.new(
         key: "tegelen_rhine_clay_nl",
+        reference_external_id: "TNO-NL-TEGELEN-CLAY",
         name: "Tegelen / Brunssum Rhine–Meuse Stoneware Clay",
         country: "Netherlands (Benelux)",
         region: "Limburg (Meuse Valley)",
@@ -267,6 +282,7 @@ module Chemistry
       ),
       Benchmark.new(
         key: "hadong_halloysite_kr",
+        reference_external_id: "KIGAM-KR-HADONG-HALLOY",
         name: "Hadong–Sancheong Anorthosite Halloysite",
         country: "South Korea",
         region: "Hadong & Sancheong, Gyeongnam",

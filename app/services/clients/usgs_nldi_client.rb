@@ -32,10 +32,46 @@ module Clients
 
       la = lat.to_f
       ln = lng.to_f
-      (la.between?(24.0, 49.6) && ln.between?(-125.0, -66.5)) ||
-        (la.between?(51.0, 71.5) && ln.between?(-170.0, -129.9)) ||
+      return false unless la.finite? && ln.finite?
+
+      conus_coordinates?(la, ln) ||
+        alaska_coordinates?(la, ln) ||
         (la.between?(18.8, 22.3) && ln.between?(-160.5, -154.7)) ||
-        (la.between?(17.8, 18.6) && ln.between?(-67.4, -65.2))
+        (la.between?(17.65, 18.6) && ln.between?(-67.4, -64.5))
+    end
+
+    def self.conus_coordinates?(la, ln)
+      return false unless la.between?(24.45, 49.39) && ln.between?(-124.85, -66.93)
+
+      # Exclude Canada along 49th parallel, Vancouver Island, Great Lakes, St. Lawrence & New Brunswick
+      return false if ln <= -95.15 && la > 49.001
+      return false if la.between?(48.30, 49.001) && ln.between?(-126.2, -123.26)
+      return false if ln.between?(-95.15, -84.30) && la > 48.30
+      return false if ln.between?(-84.30, -82.35) && la > 46.55
+      return false if ln.between?(-82.35, -79.05) && la > 42.85
+      return false if ln.between?(-79.05, -76.30) && la > 43.65
+      return false if ln.between?(-76.30, -71.05) && la > 45.015
+      return false if ln.between?(-71.05, -67.78) && la > 47.47
+      return false if ln > -67.78 && la > 45.18
+
+      # Exclude Mexico & Bahamas south of US border
+      return false if ln < -114.8 && la < 32.53
+      return false if ln.between?(-114.8, -108.2) && la < 31.33
+      return false if ln.between?(-108.2, -103.0) && la < 28.95
+      return false if ln.between?(-103.0, -99.2) && la < 27.60
+      return false if ln.between?(-99.2, -97.0) && la < 25.84
+      return false if ln.between?(-97.0, -84.0) && la < 28.90
+      return false if ln > -79.95 && la < 27.50
+
+      true
+    end
+
+    def self.alaska_coordinates?(la, ln)
+      return false unless la.between?(51.2, 71.5) && ln.between?(-170.0, -130.0)
+      return true if ln <= -141.0
+
+      # SE Alaska Panhandle (exclude Haida Gwaii < 54.65°N and Yukon/BC interior > 59.5°N)
+      la.between?(54.65, 59.5) && ln.between?(-141.0, -130.0)
     end
 
     def self.eligible_alluvial_sample?(sample)

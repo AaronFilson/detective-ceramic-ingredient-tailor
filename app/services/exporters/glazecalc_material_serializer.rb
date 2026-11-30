@@ -318,7 +318,8 @@ module Exporters
       parts = []
       if (unit = @sample.geologic_unit)
         unit_label = [ unit.name, unit.strat_name ].compact.map(&:strip).reject(&:empty?).uniq.join(" / ")
-        unit_desc = unit_label.empty? ? "Macrostrat unit ##{unit.macrostrat_id}" : "#{unit_label} (Macrostrat ##{unit.macrostrat_id})"
+        badge = unit.external_unit_badge_label
+        unit_desc = unit_label.empty? ? badge : "#{unit_label} (#{badge})"
         unit_desc = "#{unit_desc}, #{unit.age}" if unit.age.present?
         terms = unit.lithology_terms
         unit_desc = "#{unit_desc} [#{terms.join(', ')}]" if terms.any?

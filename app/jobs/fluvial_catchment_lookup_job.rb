@@ -10,11 +10,8 @@ class FluvialCatchmentLookupJob < ApplicationJob
 
     lat = sample.latitude.to_f
     lng = sample.longitude.to_f
-    basin = if Clients::UsgsNldiClient.us_coordinates?(lat, lng)
-      Clients::UsgsNldiClient.lookup(lat: lat, lng: lng)
-    elsif defined?(Clients::MeritWatershedClient)
-      Clients::MeritWatershedClient.lookup(lat: lat, lng: lng)
-    end
+    basin = Clients::UsgsNldiClient.lookup(lat: lat, lng: lng) if Clients::UsgsNldiClient.us_coordinates?(lat, lng)
+    basin ||= Clients::MeritWatershedClient.lookup(lat: lat, lng: lng) if defined?(Clients::MeritWatershedClient)
     return nil if basin.nil? || basin.boundary.nil?
 
     sample.update!(

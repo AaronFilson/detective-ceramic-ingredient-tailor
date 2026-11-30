@@ -97,10 +97,10 @@ module Chemistry
           headline: "Melts Solo at Cone 8–10 (Tenmoku / Kaki / Slip Glaze)",
           explanation: "Sits near the natural plagioclase–pyroxene–Fe-oxide cotectic (~1150–1215 °C) with depolymerized NBO/T — fires as a 100% single-material glaze, or add #{whiting_pct}% Whiting/Wood Ash to lower melt viscosity further."
         )
-      elsif sio2 >= 63.0 && r2o_wt >= 5.5 && ro_wt < 5.0
+      elsif ((sio2 >= 62.0 && r2o_wt >= 5.5) || (sio2 >= 57.5 && r2o_wt >= 8.0)) && ro_wt < 5.0
         Result.new(
           regime_key: :kas_viscosity_paradox,
-          regime_label: "985 °C Alkali-Aluminosilicate Viscosity Paradox (High-Polymerization Feldspar/Granite)",
+          regime_label: "985 °C Alkali-Aluminosilicate Viscosity Paradox (High-Polymerization Feldspar / Nepheline Syenite)",
           cas_distance_wt_pct: cas_dist,
           cas_projection: proj,
           recommended_whiting_pct: whiting_pct,

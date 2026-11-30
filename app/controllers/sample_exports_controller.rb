@@ -37,8 +37,10 @@ class SampleExportsController < ActionController::API
     assay_result = @sample.latest_assay_result
     return render_not_found("No assay result available for sample #{@sample.id}") if assay_result.nil?
 
-    payload = Exporters::InsightXmlSerializer.call(assay_result)
-    filename = "#{sample_slug}-insight.xml"
+    resolved_target = Exporters::InsightXmlSerializer.normalize_target(params[:target], default: "insight_materials")
+    payload = Exporters::InsightXmlSerializer.call(assay_result, target: resolved_target)
+    suffix = Exporters::InsightXmlSerializer.filename_suffix_for(resolved_target)
+    filename = "#{sample_slug}-#{suffix}"
     response.headers["Content-Disposition"] = if download_requested?
       %(attachment; filename="#{filename}")
     else

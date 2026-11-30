@@ -18,8 +18,8 @@ class AssayResult < ApplicationRecord
     allow_nil: true
 
   STRATEGY_LABELS = {
-    "same_unit_polygon" => "Tier 0 · Same Macrostrat Unit Polygon (ST_Covers)",
-    "upstream_catchment" => "Tier 0b · Upstream Fluvial Catchment (USGS NLDI)",
+    "same_unit_polygon" => "Tier 0 · Mapped Geologic Unit Polygon (ST_Covers)",
+    "upstream_catchment" => "Tier 0b · Upstream Fluvial Catchment",
     "local_15km" => "Tier 1 · Local 15 km Spheroidal Radius",
     "regional_50km" => "Tier 2 · Regional 50 km Spheroidal Radius",
     "regional_50km_unfiltered" => "Tier 3 · Regional 50 km (All Local Lithologies)",

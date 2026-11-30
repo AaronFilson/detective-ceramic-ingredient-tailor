@@ -5,121 +5,242 @@ require "cgi"
 module Exporters
   # Serializes a ceramic material (`AssayResult` / `UserSample` / `StockMaterial`) or
   # a complete glaze blend (`BlendResult` recipe + constituent materials) into
-  # Digitalfire Insight `.xml` format, directly importable into Digitalfire Desktop
-  # Insight, Insight-Live, Glazy.org (Import -> Insight XML), and Glaze-Vault.
+  # destination-specific XML formats:
+  #   - `target: "glazy_recipe"`: Glazy.org & Digitalfire Insight-Live `<recipes version="1.0">`
+  #     envelope containing `<recipe><recipelines><recipeline .../></recipelines></recipe>`
+  #     plus `<materials><material ...><oxides><oxide .../></oxides></material></materials>`,
+  #     omitting `added` on base 100% lines and setting `added="1"` on `+100%` additions.
+  #   - `target: "insight_materials"`: Digitalfire Desktop Insight Material Table / MDT
+  #     `<materials version="1.0"><material ...><oxides><oxide .../></oxides></material></materials>`.
   class InsightXmlSerializer
+    VALID_TARGETS = %w[glazy_recipe insight_materials].freeze
     MAJOR_AND_MINOR_ORDER = (CeramicOxides::KEYS - [ "LOI" ] + CeramicOxides::MINOR_KEYS).uniq.freeze
 
-    def self.call(assay_result_or_sample)
-      new(assay_result_or_sample).call
+    def self.normalize_target(target, default:)
+      cleaned = target.to_s.strip.downcase
+      return "glazy_recipe" if %w[glazy glazy_recipe recipe insight_live].include?(cleaned)
+      return "insight_materials" if %w[insight insight_materials materials desktop_insight mdt].include?(cleaned)
+
+      VALID_TARGETS.include?(cleaned) ? cleaned : default
     end
 
-    def self.from_blend(blend_result, recipe_title: nil, candidate: nil)
+    def self.filename_suffix_for(target)
+      target == "glazy_recipe" ? "glazy-recipe.xml" : "insight-materials.xml"
+    end
+
+    def self.call(assay_result_or_sample, target: "insight_materials")
+      new(assay_result_or_sample, target: target).call
+    end
+
+    def self.from_blend(blend_result, recipe_title: nil, candidate: nil, target: "glazy_recipe")
       raise ArgumentError, "BlendResult is required" if blend_result.nil?
 
       chosen = candidate || blend_result.optimal
       raise ArgumentError, "BlendResult has no optimal candidate" if chosen.nil?
 
+      resolved_target = normalize_target(target, default: "glazy_recipe")
       title = recipe_title.to_s.strip.presence || blend_result.default_recipe_title
-      atmosphere = blend_result.respond_to?(:reduction?) && blend_result.reduction? ? "Reduction" : "Oxidation"
+      is_reduction = blend_result.respond_to?(:reduction?) && blend_result.reduction?
+      atmosphere = is_reduction ? "Reduction" : "Oxidation"
       surface = blend_result.surface.to_s.capitalize
       cone = blend_result.target_cone.to_s
 
       lines_xml = []
-      materials_seen = {}
+      seen_identities = {}
+      used_names = {}
       materials_xml = []
+
+      register_material = lambda do |mat|
+        ident = material_identity_key(mat)
+        return seen_identities[ident] if seen_identities.key?(ident)
+
+        base_name = material_base_name(mat)
+        unique_name = disambiguate_name(base_name, mat, used_names)
+        used_names[unique_name.downcase] = true
+        seen_identities[ident] = unique_name
+        materials_xml << build_material_node_for_any(mat, override_name: unique_name)
+        unique_name
+      end
 
       chosen.weights.each do |entry|
         mat = entry[:sample]
         pct = entry[:percentage].to_f
-        next unless pct.positive?
+        next unless mat && pct.positive?
 
-        lines_xml << build_recipe_line_xml(mat.title, pct, added: false)
-        unless materials_seen[mat.title]
-          materials_seen[mat.title] = true
-          materials_xml << build_material_node_for_any(mat)
-        end
+        mat_name = register_material.call(mat)
+        lines_xml << build_recipe_line_xml(mat_name, pct, added: false)
       end
 
-      if blend_result.respond_to?(:additions)
-        Array(blend_result.additions).each do |add|
-          mat = add[:sample]
-          pct = add[:percentage].to_f
-          next unless mat && pct.positive?
+      additions_list = if chosen.respond_to?(:additions) && Array(chosen.additions).any?
+        Array(chosen.additions)
+      elsif blend_result.respond_to?(:additions)
+        Array(blend_result.additions)
+      else
+        []
+      end
 
-          lines_xml << build_recipe_line_xml(mat.title, pct, added: true)
-          unless materials_seen[mat.title]
-            materials_seen[mat.title] = true
-            materials_xml << build_material_node_for_any(mat)
-          end
-        end
+      additions_list.each do |add|
+        mat = add[:sample]
+        pct = add[:percentage].to_f
+        next unless mat && pct.positive?
+
+        mat_name = register_material.call(mat)
+        lines_xml << build_recipe_line_xml(mat_name, pct, added: true)
+      end
+
+      if resolved_target == "insight_materials"
+        return wrap_materials_document(materials_xml)
       end
 
       notes = [
         "Generated by DCI Tailor (Detective Ceramic Ingredient Tailor)",
         "Target: Cone #{cone} #{surface} (#{atmosphere})",
         "Predicted Stull Zone: #{chosen.stull_zone} · Fit Score: #{format('%.1f%%', chosen.fit_score)}",
-        chosen.coe_report ? "Predicted COE: #{format('%.2f', chosen.coe_report.coe)} x10^-6 /°C (#{chosen.coe_report.risk_label})" : nil
+        chosen.coe_report ? "Predicted COE: #{format('%.2f', chosen.coe_report.coe)} x10^-6 /°C (#{chosen.coe_report.risk_label})" : nil,
+        is_reduction ? "Note: DCI Tailor reduction UMF partitions 80% molar Fe into divalent FeO RO flux; material oxide tables report total iron stoichiometrically as Fe2O3(T)." : nil
       ].compact.join(" | ")
 
-      <<~XML
-        <?xml version="1.0" encoding="UTF-8"?>
-        <xml>
-          <recipe name="#{esc(title)}" cone="#{esc(cone)}" surface="#{esc(surface)}" atmosphere="#{esc(atmosphere)}" unity="1">
-            <notes>#{esc(notes)}</notes>
-        #{lines_xml.map { |l| "    #{l}" }.join("\n")}
-          </recipe>
-        #{materials_xml.join("\n")}
-        </xml>
-      XML
+      wrap_recipes_document(
+        title: title,
+        cone: cone,
+        surface: surface,
+        atmosphere: atmosphere,
+        notes: notes,
+        lines_xml: lines_xml,
+        materials_xml: materials_xml
+      )
     end
 
-    def initialize(assay_result_or_sample)
+    def initialize(assay_result_or_sample, target: "insight_materials")
       @sample, @assay_result = GlazecalcMaterialSerializer.resolve_records(assay_result_or_sample)
+      @target = self.class.normalize_target(target, default: "insight_materials")
     end
 
     def call
       material_node = self.class.send(:build_material_node_from_records, @sample, @assay_result)
-      <<~XML
-        <?xml version="1.0" encoding="UTF-8"?>
-        <xml>
-        #{material_node}
-        </xml>
-      XML
+      if @target == "glazy_recipe"
+        line = self.class.send(:build_recipe_line_xml, @sample.title, 100.0, added: false)
+        notes = [
+          "100% single-material test recipe exported from DCI Tailor",
+          @sample.geologic_unit ? "Formation: #{@sample.geologic_unit.name}" : nil,
+          (@sample.latitude && @sample.longitude) ? format("GPS: %.5f, %.5f", @sample.latitude.to_f, @sample.longitude.to_f) : nil
+        ].compact.join(" | ")
+        self.class.send(
+          :wrap_recipes_document,
+          title: "#{@sample.title} (100% Test)",
+          cone: "10",
+          surface: "Gloss",
+          atmosphere: "Oxidation",
+          notes: notes,
+          lines_xml: [ line ],
+          materials_xml: [ material_node ]
+        )
+      else
+        self.class.send(:wrap_materials_document, [ material_node ])
+      end
     end
 
     class << self
       private
 
-      def build_recipe_line_xml(material_name, amount, added:)
-        %(<line material="#{esc(material_name)}" amount="#{format('%.2f', amount.to_f)}" added="#{added ? 'true' : 'false'}"/>)
+      def wrap_materials_document(materials_xml)
+        indented = materials_xml.map { |m| indent_block(m, 2) }.join("\n")
+        <<~XML
+          <?xml version="1.0" encoding="UTF-8"?>
+          <materials version="1.0">
+          #{indented}
+          </materials>
+        XML
       end
 
-      def build_material_node_for_any(mat)
+      def wrap_recipes_document(title:, cone:, surface:, atmosphere:, notes:, lines_xml:, materials_xml:)
+        lines_block = lines_xml.map { |l| "      #{l}" }.join("\n")
+        mats_block = materials_xml.map { |m| indent_block(m, 4) }.join("\n")
+        <<~XML
+          <?xml version="1.0" encoding="UTF-8"?>
+          <recipes version="1.0">
+            <recipe name="#{esc(title)}" cone="#{esc(cone)}" surface="#{esc(surface)}" atmosphere="#{esc(atmosphere)}" unity="1">
+              <notes>#{esc(notes)}</notes>
+              <recipelines>
+          #{lines_block}
+              </recipelines>
+            </recipe>
+            <materials>
+          #{mats_block}
+            </materials>
+          </recipes>
+        XML
+      end
+
+      def indent_block(text, spaces)
+        pad = " " * spaces
+        text.to_s.lines.map { |line| line.strip.empty? ? "" : "#{pad}#{line.lstrip}" }.join
+      end
+
+      def material_identity_key(mat)
         if mat.respond_to?(:stock?) && mat.stock?
-          normalized = GlazecalcMaterialSerializer.normalize_oxides(
-            mat.oxides,
-            minor_oxides: mat.respond_to?(:minor_oxides) ? mat.minor_oxides : nil
-          )
+          "stock:#{mat.key}"
+        else
+          sample, _assay = GlazecalcMaterialSerializer.resolve_records(mat)
+          "sample:#{sample.id || sample.object_id}"
+        end
+      end
+
+      def material_base_name(mat)
+        if mat.respond_to?(:stock?) && mat.stock?
+          mat.title.to_s
+        else
+          sample, _assay = GlazecalcMaterialSerializer.resolve_records(mat)
+          sample.title.to_s
+        end
+      end
+
+      def disambiguate_name(base_name, mat, used_names)
+        return base_name unless used_names.key?(base_name.downcase)
+
+        suffix = if mat.respond_to?(:stock?) && mat.stock?
+          mat.key
+        else
+          sample, _assay = GlazecalcMaterialSerializer.resolve_records(mat)
+          "##{sample.id || '2'}"
+        end
+        candidate = "#{base_name} (#{suffix})"
+        idx = 2
+        while used_names.key?(candidate.downcase)
+          candidate = "#{base_name} (#{suffix}-#{idx})"
+          idx += 1
+        end
+        candidate
+      end
+
+      def build_recipe_line_xml(material_name, amount, added:)
+        added_attr = added ? %( added="1") : ""
+        %(<recipeline material="#{esc(material_name)}" amount="#{format('%.3f', amount.to_f)}"#{added_attr}/>)
+      end
+
+      def build_material_node_for_any(mat, override_name: nil)
+        if mat.respond_to?(:stock?) && mat.stock?
+          raw_minors = mat.respond_to?(:minor_oxides) && mat.minor_oxides.is_a?(Hash) ? mat.minor_oxides.transform_keys(&:to_s) : {}
+          normalized = GlazecalcMaterialSerializer.normalize_oxides(mat.oxides, minor_oxides: raw_minors)
+          name = override_name || mat.title
           build_material_xml(
-            name: mat.title,
-            abbrev: abbreviate(mat.title),
+            name: name,
+            abbrev: abbreviate(name),
             type_label: stock_type_label(mat),
             loi: normalized.fetch("LOI", 0.0),
             oxides: normalized,
+            raw_minors: raw_minors,
             notes: mat.notes.to_s
           )
         else
           sample, assay = GlazecalcMaterialSerializer.resolve_records(mat)
-          build_material_node_from_records(sample, assay)
+          build_material_node_from_records(sample, assay, override_name: override_name)
         end
       end
 
-      def build_material_node_from_records(sample, assay)
-        normalized = GlazecalcMaterialSerializer.normalize_oxides(
-          assay.oxides,
-          minor_oxides: assay.respond_to?(:minor_oxides) ? assay.minor_oxides : nil
-        )
+      def build_material_node_from_records(sample, assay, override_name: nil)
+        raw_minors = assay.respond_to?(:minor_oxides) && assay.minor_oxides.is_a?(Hash) ? assay.minor_oxides.transform_keys(&:to_s) : {}
+        normalized = GlazecalcMaterialSerializer.normalize_oxides(assay.oxides, minor_oxides: raw_minors)
         notes_parts = []
         notes_parts << sample.notes.to_s.strip if sample.notes.present?
         if sample.geologic_unit.present?
@@ -130,34 +251,38 @@ module Exporters
         end
         notes_parts << "Source: DCI Tailor (#{assay.source_type})"
 
+        name = override_name || sample.title
         build_material_xml(
-          name: sample.title,
-          abbrev: abbreviate(sample.title),
+          name: name,
+          abbrev: abbreviate(name),
           type_label: sample_type_label(sample),
           loi: normalized.fetch("LOI", 0.0),
           oxides: normalized,
+          raw_minors: raw_minors,
           notes: notes_parts.join(" | ")
         )
       end
 
-      def build_material_xml(name:, abbrev:, type_label:, loi:, oxides:, notes:)
+      def build_material_xml(name:, abbrev:, type_label:, loi:, oxides:, raw_minors:, notes:)
         oxide_lines = MAJOR_AND_MINOR_ORDER.filter_map do |ox|
-          next if ox == "F"
-
-          amt = oxides[ox].to_f
+          amt = if %w[F SO3].include?(ox)
+            [ oxides[ox].to_f, raw_minors[ox].to_f ].max
+          else
+            oxides[ox].to_f
+          end
           next unless amt.positive?
 
-          %(    <oxide sym="#{esc(ox)}" amt="#{format('%.2f', amt)}"/>)
-        end
-        if oxides["F"].to_f.positive?
-          oxide_lines << %(    <oxide sym="F" amt="#{format('%.2f', oxides['F'].to_f)}"/>)
+          %(<oxide sym="#{esc(ox)}" amt="#{format('%.2f', amt)}"/>)
         end
 
+        oxides_inner = oxide_lines.map { |l| "    #{l}" }.join("\n")
         <<~MAT.chomp
-            <material name="#{esc(name)}" abbrev="#{esc(abbrev)}" loi="#{format('%.2f', loi.to_f)}" cost="0.00" type="#{esc(type_label)}">
-              <notes>#{esc(notes)}</notes>
-          #{oxide_lines.join("\n")}
-            </material>
+          <material name="#{esc(name)}" abbrev="#{esc(abbrev)}" loi="#{format('%.2f', loi.to_f)}" cost="0.00" type="#{esc(type_label)}">
+            <notes>#{esc(notes)}</notes>
+            <oxides>
+          #{oxides_inner}
+            </oxides>
+          </material>
         MAT
       end
 

@@ -270,8 +270,8 @@ module Chemistry
       majors = CeramicOxides.normalize(crm.oxides, precision: 2)
       minors = crm.minor_oxides
 
-      weathering = Chemistry::WeatheringIndicesService.call(majors)
-      normative = Chemistry::NormativeMineralogyService.call(majors, material_category: crm.material_category)
+      weathering = Chemistry::WeatheringIndicesService.call(majors, material_category: crm.material_category)
+      normative = Chemistry::NormativeMineralogyService.call(majors, material_category: crm.material_category, minor_oxides: minors)
       umf_ox = Chemistry::UmfCalculator.call(majors, minor_oxides: minors, atmosphere: "oxidation")
       umf_red = Chemistry::UmfCalculator.call(majors, minor_oxides: minors, atmosphere: "reduction")
       coe = Chemistry::CoeCalculator.call(umf_ox, oxides: majors, minor_oxides: minors)

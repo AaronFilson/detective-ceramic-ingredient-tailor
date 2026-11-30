@@ -270,10 +270,12 @@
     <%
       assay_count = nearby_xrd.size.to_f
       mineral_defs = [
-        { key: "quartz", label: "Quartz", color: "#C8B69E", value: nearby_xrd.sum { |a| a.xrd_mineralogy["quartz"].to_f } / assay_count },
+        { key: "quartz", label: "Quartz", color: "#C8B69E", value: nearby_xrd.sum { |a| a.xrd_mineralogy["quartz"].to_f + a.xrd_mineralogy["cristobalite"].to_f } / assay_count },
         { key: "kaolinite", label: "Kaolinite", color: "#1E4E79", value: nearby_xrd.sum { |a| a.xrd_mineralogy["kaolinite"].to_f } / assay_count },
+        { key: "halloysite", label: "Halloysite", color: "#0284C7", value: nearby_xrd.sum { |a| a.xrd_mineralogy["halloysite"].to_f } / assay_count },
         { key: "illite", label: "Illite", color: "#B84A27", value: nearby_xrd.sum { |a| a.xrd_mineralogy["illite"].to_f } / assay_count },
         { key: "smectite", label: "Smectite", color: "#D97706", value: nearby_xrd.sum { |a| a.xrd_mineralogy["smectite"].to_f } / assay_count },
+        { key: "chlorite", label: "Chlorite", color: "#4D7C0F", value: nearby_xrd.sum { |a| a.xrd_mineralogy["chlorite"].to_f } / assay_count },
         { key: "feldspar", label: "Feldspar", color: "#64748B", value: nearby_xrd.sum { |a| a.xrd_mineralogy["k_feldspar"].to_f + a.xrd_mineralogy["plagioclase"].to_f } / assay_count },
         { key: "calcite", label: "Calcite", color: "#059669", value: nearby_xrd.sum { |a| a.xrd_mineralogy["calcite"].to_f + a.xrd_mineralogy["dolomite"].to_f } / assay_count }
       ]
@@ -321,7 +323,7 @@
       </div>
     <% end %>
   <% elsif soil_profile.present? && defined?(Chemistry::GlobalClayMineralogyService) %>
-    <% global_clay = Chemistry::GlobalClayMineralogyService.call(soil_profile: soil_profile, geologic_unit: local_assigns[:geologic_unit]) %>
+    <% global_clay = Chemistry::GlobalClayMineralogyService.call(soil_profile: soil_profile, geologic_unit: local_assigns[:geologic_unit], lat: local_assigns[:sample]&.latitude || soil_profile.latitude) %>
     <% if global_clay.present? %>
       <%
         prior_defs = [
@@ -331,7 +333,8 @@
           { key: "smectite", label: "Smectite", color: "#D97706", value: global_clay.fractions["smectite"].to_f },
           { key: "chlorite", label: "Chlorite", color: "#4D7C0F", value: global_clay.fractions["chlorite"].to_f },
           { key: "feldspar", label: "Feldspar", color: "#64748B", value: global_clay.fractions["feldspar"].to_f },
-          { key: "calcite", label: "Calcite", color: "#059669", value: global_clay.fractions["calcite"].to_f }
+          { key: "calcite", label: "Calcite", color: "#059669", value: global_clay.fractions["calcite"].to_f },
+          { key: "fe_al_oxides", label: "Fe/Al Oxides", color: "#92400E", value: global_clay.fractions["fe_al_oxides"].to_f }
         ].select { |m| m[:value] >= 0.8 }
         prior_total = prior_defs.sum { |m| m[:value] }
       %>

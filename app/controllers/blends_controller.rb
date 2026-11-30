@@ -120,13 +120,16 @@ class BlendsController < ApplicationController
 
   def export_insight_xml
     blend_result, recipe_title = build_export_blend
+    resolved_target = Exporters::InsightXmlSerializer.normalize_target(params[:target], default: "glazy_recipe")
     xml_payload = Exporters::InsightXmlSerializer.from_blend(
       blend_result,
-      recipe_title: recipe_title
+      recipe_title: recipe_title,
+      target: resolved_target
     )
     slug = export_slug(recipe_title || blend_result.default_recipe_title)
+    suffix = Exporters::InsightXmlSerializer.filename_suffix_for(resolved_target)
 
-    response.headers["Content-Disposition"] = %(attachment; filename="#{slug}-insight.xml")
+    response.headers["Content-Disposition"] = %(attachment; filename="#{slug}-#{suffix}")
     render body: xml_payload, content_type: "application/xml; charset=utf-8"
   rescue ArgumentError => e
     render json: { error: e.message }, status: :unprocessable_content

@@ -26,9 +26,8 @@ module Clients
       la = lat.to_f
       ln = lng.to_f
       return false unless la.finite? && ln.finite?
-      return false unless la.between?(-60.0, 85.0) && ln.between?(-180.0, 180.0)
 
-      !Clients::UsgsNldiClient.us_coordinates?(la, ln)
+      la.between?(-60.0, 85.0) && ln.between?(-180.0, 180.0)
     end
 
     def self.lookup(lat:, lng:, **options)
@@ -61,7 +60,8 @@ module Clients
         {
           lat: lat_f.round(5),
           lng: lng_f.round(5),
-          precision: @precision
+          precision: @precision,
+          simplify: "true"
         }
       )
       boundary, props = extract_watershed_geometry_and_props(payload)
@@ -133,7 +133,10 @@ module Clients
 
       props = {}
       raw_geom = if payload["type"] == "FeatureCollection" && payload["features"].is_a?(Array)
-        feat = payload["features"].find { |f| f.is_a?(Hash) && f["geometry"].is_a?(Hash) }
+        feat = payload["features"].find do |f|
+          f.is_a?(Hash) && f["geometry"].is_a?(Hash) &&
+            %w[Polygon MultiPolygon].include?(f.dig("geometry", "type").to_s)
+        end
         props = feat["properties"] if feat && feat["properties"].is_a?(Hash)
         feat && feat["geometry"]
       elsif payload["type"] == "Feature"
@@ -188,8 +191,11 @@ module Clients
     end
 
     def ring_spherical_area_sq_km(ring)
-      pts = ring.points
+      pts = ring.points.to_a
       return 0.0 if pts.length < 3
+
+      pts << pts.first if pts.first.x != pts.last.x || pts.first.y != pts.last.y
+      return 0.0 if pts.length < 4
 
       rad = Math::PI / 180.0
       sum = 0.0
@@ -198,7 +204,10 @@ module Clients
         lat1 = pts[i].y * rad
         lon2 = pts[i + 1].x * rad
         lat2 = pts[i + 1].y * rad
-        sum += (lon2 - lon1) * (2.0 + Math.sin(lat1) + Math.sin(lat2))
+        dlon = lon2 - lon1
+        dlon -= 2.0 * Math::PI if dlon > Math::PI
+        dlon += 2.0 * Math::PI if dlon < -Math::PI
+        sum += dlon * (2.0 + Math.sin(lat1) + Math.sin(lat2))
       end
       ((sum.abs * (EARTH_RADIUS_KM**2)) / 2.0)
     end

@@ -46,6 +46,8 @@ class MineralOccurrence < ApplicationRecord
       "https://mrdata.usgs.gov/mrds/show-mrds.php?dep_id=#{ERB::Util.url_encode(external_id.to_s)}"
     elsif source.to_s == "mindat" && external_id.to_s.match?(/\A\d+\z/)
       "https://www.mindat.org/loc-#{external_id}.html"
+    elsif source.to_s == "bc_minfile" && external_id.present?
+      "https://minfile.gov.bc.ca/Summary.aspx?minfilno=#{ERB::Util.url_encode(external_id.to_s)}"
     end
   end
 

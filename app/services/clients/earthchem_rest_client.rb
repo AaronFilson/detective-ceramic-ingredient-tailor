@@ -4,25 +4,26 @@ require "faraday"
 require "json"
 
 module Clients
-  # Queries the public EarthChem / PetDB REST API (`https://portal.earthchem.org`)
+  # Queries the public EarthChem / PetDB REST API (`https://api.earthchem.org`)
   # for published whole-rock oxide analyses within a geographic bounding box,
-  # persisting normalized `ReferenceAssay` records (`source: "earthchem"`).
+  # persisting QA-screened, normalized `ReferenceAssay` records (`source: "earthchem"`).
   class EarthchemRestClient
     class Error < StandardError; end
 
-    BASE_URL = "https://portal.earthchem.org"
-    ENDPOINT_PATH = "/ecapi/samples"
+    BASE_URL = "https://api.earthchem.org"
+    ENDPOINT_PATH = "/petdb/v1/samples"
     SOURCE_NAME = "earthchem"
     DEFAULT_LIMIT = 80
     DEFAULT_OPEN_TIMEOUT = 4
     DEFAULT_TIMEOUT = 10
     FE_TO_FE2O3_FACTOR = 1.11134
+    MIN_POSITIVE_MAJOR_OXIDES = 5
+    MIN_RAW_CLOSURE_PCT = 95.0
+    MAX_RAW_CLOSURE_PCT = 103.0
 
-    MAJOR_OXIDE_KEYS = {
+    NON_IRON_MAJOR_KEYS = {
       "sio2" => "SiO2",
       "al2o3" => "Al2O3",
-      "fe2o3" => "Fe2O3",
-      "fe2o3t" => "Fe2O3",
       "cao" => "CaO",
       "mgo" => "MgO",
       "na2o" => "Na2O",
@@ -40,7 +41,10 @@ module Clients
       "cr2o3" => "Cr2O3",
       "nio" => "NiO",
       "zno" => "ZnO",
-      "li2o" => "Li2O"
+      "li2o" => "Li2O",
+      "b2o3" => "B2O3",
+      "so3" => "SO3",
+      "f" => "F"
     }.freeze
 
     def self.sync_bbox(bbox:, limit: DEFAULT_LIMIT, **options)
@@ -132,12 +136,24 @@ module Clients
       lat = parse_num(down["latitude"] || down["lat"]) || (coords.is_a?(Array) ? parse_num(coords[1]) : nil)
       lng = parse_num(down["longitude"] || down["lon"] || down["lng"]) || (coords.is_a?(Array) ? parse_num(coords[0]) : nil)
       return false unless lat&.between?(-90.0, 90.0) && lng&.between?(-180.0, 180.0)
+      return false if lat.abs < 1e-4 && lng.abs < 1e-4
 
       ext_id = (down["igsn"] || down["sample_id"] || down["sample_num"] || down["id"] || raw["id"]).to_s.strip
       return false if ext_id.empty?
 
-      oxides, minor_oxides = extract_oxides(props, down)
-      return false if oxides["SiO2"].to_f <= 5.0 || oxides["Al2O3"].to_f <= 0.1
+      raw_oxides, minor_oxides = extract_oxides(props, down)
+      return false if raw_oxides["SiO2"].to_f <= 5.0 || raw_oxides["Al2O3"].to_f <= 0.1
+
+      positive_majors = (CeramicOxides::KEYS - [ "LOI" ]).count { |k| raw_oxides[k].to_f.positive? }
+      return false if positive_majors < MIN_POSITIVE_MAJOR_OXIDES
+
+      qa_check = Chemistry::AnalyticalQaService.call(raw_oxides: raw_oxides, minor_oxides: minor_oxides)
+      return false unless qa_check.raw_sum_pct.between?(MIN_RAW_CLOSURE_PCT, MAX_RAW_CLOSURE_PCT)
+
+      non_volatile_minor_sum = minor_oxides.slice(*Chemistry::UmfCalculator::MINOR_FIRED_OXIDES).values.sum(&:to_f)
+      target_sum = non_volatile_minor_sum >= 0.5 ? (100.0 - non_volatile_minor_sum).clamp(10.0, 100.0) : 100.0
+      normalized_oxides = CeramicOxides.normalize(raw_oxides, target_sum: target_sum)
+      return false if normalized_oxides.nil?
 
       rock_type = (down["rock_type"] || down["rock_name"] || down["taxon"] || down["material"] || "igneous_rock")
         .to_s.strip.downcase.gsub(/[^a-z0-9]+/, "_").gsub(/\A_|_\z/, "").presence || "igneous_rock"
@@ -146,7 +162,7 @@ module Clients
       record.rock_type = rock_type
       record.sample_media = "rock"
       record.location = Geolocatable.factory.point(lng, lat)
-      record.oxides = oxides
+      record.oxides = normalized_oxides
       record.minor_oxides = minor_oxides
       record.raw_metadata = {
         "sample_title" => (down["sample_name"] || down["sample_id"] || ext_id).to_s.strip,
@@ -154,7 +170,9 @@ module Clients
         "igsn" => down["igsn"].to_s.strip.presence,
         "doi" => (down["doi"] || down["citation_doi"]).to_s.strip.presence,
         "citation" => (down["citation"] || down["reference"]).to_s.strip.presence,
-        "analysis_method" => (down["method"] || down["analytical_method"] || "XRF").to_s.strip
+        "analysis_method" => (down["method"] || down["analytical_method"] || "XRF").to_s.strip,
+        "raw_analytical_sum_pct" => qa_check.raw_sum_pct,
+        "analytical_sum_qa" => qa_check.status.to_s
       }.compact
       record.save!
       true
@@ -169,20 +187,39 @@ module Clients
       merged = down.merge(chem_down)
 
       oxides = {}
-      MAJOR_OXIDE_KEYS.each do |raw_key, std_key|
+      NON_IRON_MAJOR_KEYS.each do |raw_key, std_key|
         val = parse_num(merged[raw_key] || merged["#{raw_key}_wt_pct"] || merged["#{raw_key}_pct"])
         oxides[std_key] = val.round(3) if val && val >= 0.0 && oxides[std_key].nil?
       end
 
-      if oxides["Fe2O3"].nil?
-        feo = parse_num(merged["feo"] || merged["feot"] || merged["feo_tot"])
-        oxides["Fe2O3"] = (feo * FE_TO_FE2O3_FACTOR).round(3) if feo && feo >= 0.0
+      # Exact iron oxide hierarchy: Fe2O3T > FeOT * 1.11134 > Fe2O3 (ferric) + FeO (ferrous) * 1.11134
+      # Never let fe2o3 = 0.0 mask a positive feot / feo!
+      fe2o3t = parse_num(merged["fe2o3t"] || merged["fe2o3_tot"] || merged["fe2o3_total"] || merged["fe2o3t_wt_pct"] || merged["fe2o3t_pct"])
+      feot = parse_num(merged["feot"] || merged["feo_tot"] || merged["feo_total"] || merged["feot_wt_pct"] || merged["feot_pct"])
+      fe2o3_ferric = parse_num(merged["fe2o3"] || merged["fe2o3_wt_pct"] || merged["fe2o3_pct"])
+      feo_ferrous = parse_num(merged["feo"] || merged["feo_wt_pct"] || merged["feo_pct"])
+
+      if fe2o3t&.positive?
+        oxides["Fe2O3"] = fe2o3t.round(3)
+      elsif feot&.positive?
+        oxides["Fe2O3"] = (feot * FE_TO_FE2O3_FACTOR).round(3)
+      elsif (fe2o3_ferric && fe2o3_ferric >= 0.0) || (feo_ferrous && feo_ferrous >= 0.0)
+        combined = [ fe2o3_ferric.to_f, 0.0 ].max + ([ feo_ferrous.to_f, 0.0 ].max * FE_TO_FE2O3_FACTOR)
+        oxides["Fe2O3"] = combined.round(3)
+      end
+
+      if oxides["LOI"].nil?
+        water = parse_num(merged["h2o_plus"] || merged["h2o_tot"] || merged["h2o"])
+        co2 = parse_num(merged["co2"])
+        if (water && water >= 0.0) || (co2 && co2 >= 0.0)
+          oxides["LOI"] = ([ water.to_f, 0.0 ].max + [ co2.to_f, 0.0 ].max).round(3)
+        end
       end
 
       minor = {}
       MINOR_OXIDE_KEYS.each do |raw_key, std_key|
-        val = parse_num(merged[raw_key])
-        minor[std_key] = val.round(4) if val && val.positive?
+        val = parse_num(merged[raw_key] || merged["#{raw_key}_wt_pct"] || merged["#{raw_key}_pct"])
+        minor[std_key] = val.round(4) if val&.positive?
       end
 
       [ oxides, minor ]

@@ -16,11 +16,12 @@ class PrintSheetsController < ApplicationController
       user_sample: @sample
     )
     if @assay_result.present?
-      @weathering = Chemistry::WeatheringIndicesService.call(@assay_result.oxides)
+      @weathering = Chemistry::WeatheringIndicesService.call(@assay_result.oxides, material_category: @sample.material_category)
       carb = @sample.carbonate_constraints(@assay_result.oxides)
       @normative = Chemistry::NormativeMineralogyService.call(
         @assay_result.oxides,
         material_category: @sample.material_category,
+        minor_oxides: @assay_result.minor_oxides,
         **carb
       )
       @winkler_data = @sample.soil_pedology_applicable? ? helpers.winkler_texture_ternary_svg_data(@sample.soil_profile) : nil

@@ -212,7 +212,8 @@ module Exporters
 
       if (unit = @sample.geologic_unit)
         unit_bits = [ unit.name, unit.strat_name ].compact.map(&:strip).reject(&:empty?).uniq.join(" / ")
-        label = unit_bits.empty? ? "Macrostrat ##{unit.macrostrat_id}" : "#{unit_bits} (Macrostrat ##{unit.macrostrat_id})"
+        badge = unit.external_unit_badge_label
+        label = unit_bits.empty? ? badge : "#{unit_bits} (#{badge})"
         label = "#{label}, #{unit.age}" if unit.age.present?
         terms = unit.lithology_terms
         label = "#{label} [#{terms.join(', ')}]" if terms.any?

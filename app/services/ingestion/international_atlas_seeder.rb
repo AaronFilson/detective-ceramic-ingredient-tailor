@@ -16,7 +16,7 @@ module Ingestion
       end
 
       occurrences_result = if File.exist?(occurrences_path)
-        MineralOccurrenceSeeder.call(occurrences_path)
+        MineralOccurrenceSeeder.call(occurrences_path, default_source: "intl_curated_atlas")
       end
 
       Result.new(assays: assays_result, occurrences: occurrences_result)

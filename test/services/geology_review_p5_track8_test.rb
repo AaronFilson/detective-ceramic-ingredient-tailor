@@ -190,8 +190,8 @@ class GeologyReviewP5Track8Test < ActionDispatch::IntegrationTest
     assert_equal "GSJ Seamless 200k", jp_unit.external_unit_badge_label
     assert_includes jp_unit.lithology_terms, "mudstone"
 
-    # 3. Australia GA Surface Geology WFS & New Zealand GNS QMAP WFS
-    ga_stub = stub_request(:get, %r{services\.ga\.gov\.au/gis/services/Surface_Geology_of_Australia/MapServer/WFSServer})
+    # 3. Australia GA Surface Geology ArcGIS REST / WFS & New Zealand GNS QMAP WFS
+    ga_stub = stub_request(:get, %r{services\.ga\.gov\.au/gis/services/GA_Surface_Geology/MapServer/0/query})
       .to_return(
         status: 200,
         headers: { "Content-Type" => "application/json" },
@@ -242,7 +242,7 @@ class GeologyReviewP5Track8Test < ActionDispatch::IntegrationTest
     assert_equal "GNS QMAP 250k", nz_unit.external_unit_badge_label
 
     # 4. EarthChem REST bbox sync
-    ec_stub = stub_request(:get, %r{portal\.earthchem\.org/ecapi/samples})
+    ec_stub = stub_request(:get, %r{(?:api|portal)\.earthchem\.org/(?:petdb/v1|ecapi)/samples})
       .to_return(
         status: 200,
         headers: { "Content-Type" => "application/json" },
@@ -350,21 +350,22 @@ class GeologyReviewP5Track8Test < ActionDispatch::IntegrationTest
     assert_select "a[data-glazy-umf-link]"
     assert_select "a[data-serc-cas-link]"
 
-    # 3. Single-sample Digitalfire Insight XML export
-    get sample_insight_xml_export_path(sample, download: 1)
+    # 3. Single-sample Digitalfire Desktop Insight Material XML export + Glazy Recipe XML target
+    get sample_insight_xml_export_path(sample, download: 1, target: "insight_materials")
     assert_response :success
     assert_equal "application/xml", response.media_type
     assert_includes response.headers["Content-Disposition"], "attachment;"
+    assert_includes response.headers["Content-Disposition"], "insight-materials.xml"
 
     doc = REXML::Document.new(response.body)
-    mat_el = doc.elements["/xml/material"]
+    mat_el = doc.elements["/materials/material"]
     assert_not_nil mat_el
     assert_includes mat_el.attributes["name"], "Arita Izumiyama Porcelain Stone"
-    sio2_el = mat_el.elements["oxide[@sym='SiO2']"]
+    sio2_el = mat_el.elements["oxides/oxide[@sym='SiO2']"]
     assert_not_nil sio2_el
     assert_in_delta 78.4, sio2_el.attributes["amt"].to_f, 0.3
 
-    # 4. Full Blend Recipe + Materials (+100% Bentonite addition) Digitalfire Insight XML export
+    # 4. Full Blend Recipe + Materials (+100% Bentonite addition) Glazy / Insight-Live Recipe XML export
     get export_insight_xml_blends_path(
       sample_ids: [ sample.id ],
       stock_keys: [ "whiting" ],
@@ -372,24 +373,28 @@ class GeologyReviewP5Track8Test < ActionDispatch::IntegrationTest
       surface: "gloss",
       atmosphere: "reduction",
       suspender_pct: "2.0",
-      recipe_title: "Arita Izumiyama Celadon"
+      recipe_title: "Arita Izumiyama Celadon",
+      target: "glazy_recipe"
     )
     assert_response :success
     assert_equal "application/xml", response.media_type
+    assert_includes response.headers["Content-Disposition"], "glazy-recipe.xml"
 
     blend_doc = REXML::Document.new(response.body)
-    rec_el = blend_doc.elements["/xml/recipe"]
+    rec_el = blend_doc.elements["/recipes/recipe"]
     assert_not_nil rec_el
     assert_equal "Arita Izumiyama Celadon", rec_el.attributes["name"]
     assert_equal "10", rec_el.attributes["cone"]
     assert_equal "Reduction", rec_el.attributes["atmosphere"]
 
-    added_lines = rec_el.get_elements("line[@added='true']")
+    base_lines = rec_el.get_elements("recipelines/recipeline[not(@added)]")
+    assert_equal 2, base_lines.size
+    added_lines = rec_el.get_elements("recipelines/recipeline[@added='1']")
     assert_equal 1, added_lines.size
     assert_includes added_lines.first.attributes["material"], "Bentonite"
-    assert_equal "2.00", added_lines.first.attributes["amount"]
+    assert_equal "2.000", added_lines.first.attributes["amount"]
 
-    material_nodes = blend_doc.get_elements("/xml/material")
+    material_nodes = blend_doc.get_elements("/recipes/materials/material")
     assert_equal 3, material_nodes.size
   end
 end

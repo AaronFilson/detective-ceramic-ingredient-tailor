@@ -54,6 +54,7 @@ module Chemistry
       @lng = (lng || soil_profile&.longitude)&.to_f
       @unit = geologic_unit
       @csiro_override = csiro_override
+      @regime = nil
     end
 
     def call
@@ -68,16 +69,16 @@ module Chemistry
         csiro = Clients::CsiroSlgaClient.cached_lookup(lat: @lat, lng: @lng)
       end
 
-      clay_suite, source_label, citation = if csiro.present?
-        build_csiro_suite(csiro)
+      if csiro.present?
+        clay_suite, source_label, citation = build_csiro_suite(csiro)
       else
-        build_ito_wagai_suite
+        clay_suite, source_label, citation = build_ito_wagai_suite(best_hz)
+        calibrate_with_cec_and_ph!(clay_suite, best_hz)
       end
 
-      calibrate_with_cec_and_ph!(clay_suite, best_hz)
-
-      # Partition bulk whole-soil mass into clay-fraction phyllosilicates + non-clay quartz/feldspar/calcite
-      caco3_pct = (best_hz&.dig("caco3_pct") || @soil.max_caco3_pct || 0.0).to_f.clamp(0.0, 35.0)
+      # Partition bulk whole-soil mass into clay-fraction phyllosilicates/oxides + non-clay quartz/feldspar/calcite
+      max_calcite = [ non_clay_pct - 5.0, 0.0 ].max
+      caco3_pct = (best_hz&.dig("caco3_pct") || @soil.max_caco3_pct || 0.0).to_f.clamp(0.0, [ 35.0, max_calcite ].min)
       silicate_silt_sand = [ non_clay_pct - caco3_pct, 5.0 ].max
       feldspar_share = glaciated_or_granitic? ? 0.24 : 0.14
       quartz_pct = (silicate_silt_sand * (1.0 - feldspar_share)).round(1)
@@ -90,9 +91,14 @@ module Chemistry
         "illite" => (clay_suite[:illite] * scale).round(1),
         "smectite" => (clay_suite[:smectite] * scale).round(1),
         "chlorite" => (clay_suite[:chlorite] * scale).round(1),
+        "fe_al_oxides" => (clay_suite[:fe_al_oxides] * scale).round(1),
         "feldspar" => feldspar_pct,
         "calcite" => caco3_pct.round(1)
       }
+      residual = (100.0 - fractions.values.sum).round(1)
+      if residual != 0.0 && (fractions["quartz"] + residual) >= 0.0
+        fractions["quartz"] = (fractions["quartz"] + residual).round(1)
+      end
 
       dominant = classify_dominant_family(clay_suite)
       Result.new(
@@ -126,13 +132,14 @@ module Chemistry
       ]
     end
 
-    def build_ito_wagai_suite
-      regime = infer_soil_order_regime
-      base = ORDER_CLAY_PRIORS.fetch(regime).dup
-      label = case regime
+    def build_ito_wagai_suite(best_hz)
+      @regime = infer_soil_order_regime(best_hz)
+      base = ORDER_CLAY_PRIORS.fetch(@regime).dup
+      label = case @regime
       when :australian then "Ito & Wagai (2017) + Australian Regolith Prior"
       when :glaciated  then "Ito & Wagai (2017) · Glaciated Shield Prior"
       when :deltaic_nl then "Ito & Wagai (2017) · Rhine-Meuse Marine/Fluvial Prior"
+      when :andisol    then "Ito & Wagai (2017) · Volcanic Andisol Prior"
       else "Ito & Wagai (2017) Soil Clay-Mineralogy Prior"
       end
       [
@@ -142,7 +149,7 @@ module Chemistry
       ]
     end
 
-    def infer_soil_order_regime
+    def infer_soil_order_regime(best_hz)
       text = [
         @soil.taxminalogy,
         @soil.component_name,
@@ -152,33 +159,47 @@ module Chemistry
         Array(@unit&.lithology_terms).join(" ")
       ].compact.join(" ").downcase
 
-      return :vertisol if text.match?(/\b(?:vertisol|vertic|smectit|montmorillonit|cracking\s+clay)\b/)
-      return :oxisol   if text.match?(/\b(?:oxisol|ferralsol|laterit|bauxit)\b/)
-      return :ultisol  if text.match?(/\b(?:ultisol|acrisol|lixisol|kaolinit|halloysit|saprolit)\b/)
-      return :andisol  if text.match?(/\b(?:andisol|andosol|allophan|pumic|tephra|ash|tuff)\b/)
-      return :spodosol if text.match?(/\b(?:spodosol|podzol)\b/)
-      return :aridisol if text.match?(/\b(?:aridisol|calcisol|gypsisol)\b/)
-      return :mollisol if text.match?(/\b(?:mollisol|chernozem|phaeozem|loess)\b/)
-      return :alfisol  if text.match?(/\b(?:alfisol|luvisol)\b/)
+      return :vertisol if text.match?(/\b(?:vertisol\w*|vertic\w*|smectit\w*|montmorillonit\w*|cracking\s+clay)\b/)
+      return :oxisol   if text.match?(/\b(?:oxisol\w*|ferralsol\w*|laterit\w*|bauxit\w*)\b/)
+      return :ultisol  if text.match?(/\b(?:ultisol\w*|acrisol\w*|lixisol\w*|kaolinit\w*|halloysit\w*|saprolit\w*)\b/)
+      return :andisol  if text.match?(/\b(?:andisol\w*|andosol\w*|allophan\w*|imogolit\w*|pumic\w*|tephra\w*|volcanic\s+ash|tuff\w*)\b/)
+      return :spodosol if text.match?(/\b(?:spodosol\w*|podzol\w*)\b/)
+      return :aridisol if text.match?(/\b(?:aridisol\w*|calcisol\w*|gypsisol\w*)\b/)
+      return :mollisol if text.match?(/\b(?:mollisol\w*|chernozem\w*|phaeozem\w*|loess\w*)\b/)
+      return :alfisol  if text.match?(/\b(?:alfisol\w*|luvisol\w*)\b/)
+
+      cec_val = (best_hz&.dig("cec_cmol_kg") || @soil.cec)&.to_f
+      ph_val = (best_hz&.dig("ph") || @soil.soil_ph)&.to_f
+      clay_pct = (best_hz&.dig("clay_pct") || @soil.max_clay_pct)&.to_f
+      caco3_pct = (best_hz&.dig("caco3_pct") || @soil.max_caco3_pct).to_f
+
+      if cec_val && clay_pct && clay_pct >= 10.0
+        oc = (best_hz&.dig("soc_g_kg") || @soil.organic_carbon).to_f
+        mineral_cec = [ cec_val - [ oc * 0.25, cec_val * 0.70 ].min, 1.0 ].max
+        activity = mineral_cec / (clay_pct / 100.0)
+        return :vertisol if activity >= 65.0
+      end
+      return :aridisol if caco3_pct >= 8.0 || (ph_val && ph_val >= 8.0)
 
       if @lat && @lng
         return :deltaic_nl if @lat.between?(50.8, 53.6) && @lng.between?(3.0, 7.2)
         return :glaciated  if @lat >= 54.5 && (@lng.between?(4.5, 31.6) || @lng.between?(-135.0, -52.0))
-        if Clients::CsiroSlgaClient.australian_coordinates?(@lat, @lng)
-          return (@soil.cec.to_f > 32.0 ? :vertisol : :australian)
+        if defined?(Clients::CsiroSlgaClient) && Clients::CsiroSlgaClient.australian_coordinates?(@lat, @lng)
+          return (cec_val.to_f > 32.0 ? :vertisol : :australian)
         end
-        return :oxisol if @lat.abs <= 18.0
-        return :ultisol if @lat.abs.between?(18.0, 35.5) && (@soil.soil_ph.nil? || @soil.soil_ph.to_f < 6.0)
+        return :oxisol if @lat.abs <= 18.0 && (ph_val.nil? || ph_val < 6.2)
+        return :ultisol if @lat.abs.between?(18.0, 35.5) && ph_val.present? && ph_val < 5.8
       end
 
       :inceptisol
     end
 
     def calibrate_with_cec_and_ph!(suite, best_hz)
-      cec_val = @soil.cec&.to_f
+      cec_val = (best_hz&.dig("cec_cmol_kg") || @soil.cec)&.to_f
+      ph_val = (best_hz&.dig("ph") || @soil.soil_ph)&.to_f
       clay_pct = (best_hz&.dig("clay_pct") || @soil.max_clay_pct).to_f
       if cec_val && cec_val.positive? && clay_pct >= 5.0
-        oc = @soil.organic_carbon.to_f
+        oc = (best_hz&.dig("soc_g_kg") || @soil.organic_carbon).to_f
         mineral_cec = [ cec_val - [ oc * 0.25, cec_val * 0.70 ].min, 1.0 ].max
         activity = mineral_cec / (clay_pct / 100.0)
 
@@ -193,12 +214,11 @@ module Chemistry
         end
       end
 
-      if @soil.soil_ph.present?
-        ph = @soil.soil_ph.to_f
-        if ph < 5.3
+      if ph_val.present?
+        if ph_val < 5.3
           suite[:kaolinite] += 8.0
           suite[:smectite] = [ suite[:smectite] - 6.0, 2.0 ].max
-        elsif ph > 7.6
+        elsif ph_val > 7.6
           suite[:smectite] += 8.0
           suite[:kaolinite] = [ suite[:kaolinite] - 6.0, 3.0 ].max
         end
@@ -217,6 +237,8 @@ module Chemistry
     end
 
     def classify_dominant_family(suite)
+      return "Allophanic / Halloysitic Volcanic Soil" if @regime == :andisol
+
       if suite[:kaolinite] >= 45.0
         "1:1 Kaolinitic / Halloysitic"
       elsif suite[:smectite] >= 40.0
@@ -230,6 +252,8 @@ module Chemistry
 
     def build_studio_note(dominant, fractions)
       case dominant
+      when "Allophanic / Halloysitic Volcanic Soil"
+        "Amorphous allophane/imogolite + hydrated halloysite volcanic soil — expect high water of plasticity (50–90%) and extreme irreversible drying shrinkage (>14%); pre-calcine 40–60% of the batch before throwing."
       when "1:1 Kaolinitic / Halloysitic"
         "Low drying shrinkage & high refractoriness (~#{fractions['kaolinite']}% bulk kaolinite); add ball clay or 2% bentonite if wheel plasticity feels short."
       when "2:1 Expandable Smectitic"

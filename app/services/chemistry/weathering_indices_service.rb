@@ -140,8 +140,32 @@ module Chemistry
         (0.15188 * (a**4)) + (0.01203 * (a**5)) - (0.00033539 * (a**6))
     end
 
-    def self.call(oxides_hash)
-      new(oxides_hash).call
+    def self.call(oxides_hash = nil, material_category: nil, **keyword_oxides)
+      combined = (oxides_hash.is_a?(Hash) ? oxides_hash : {}).merge(keyword_oxides)
+      new(combined, material_category: material_category).call
+    end
+
+    def self.tas_applicable?(sample:, assay_result: nil, weathering: nil)
+      return false unless sample&.respond_to?(:crushed_rock?) && sample.crushed_rock?
+
+      prov = assay_result&.respond_to?(:spatial_provenance) && assay_result.spatial_provenance.is_a?(Hash) ? assay_result.spatial_provenance : {}
+      return false if prov["crm_key"].present? && Chemistry::CertifiedReferenceMaterials.find(prov["crm_key"])&.mineral_separate
+      return false if prov["world_benchmark_key"].present? && defined?(Chemistry::WorldCeramicBenchmarks) && Chemistry::WorldCeramicBenchmarks.find(prov["world_benchmark_key"])&.mineral_separate
+
+      ox = (assay_result&.oxides || {}).transform_keys(&:to_s)
+      return false if ox["LOI"].to_f >= 2.5
+
+      fired_sum = (CeramicOxides::KEYS - [ "LOI" ]).sum { |k| [ ox[k].to_f, 0.0 ].max }
+      return false unless fired_sum.positive?
+
+      al2o3_vf = ([ ox["Al2O3"].to_f, 0.0 ].max / fired_sum) * 100.0
+      return false if al2o3_vf > 25.5
+
+      w = weathering || call(ox, material_category: sample.material_category)
+      return false if w&.tas_volcanic_name.blank?
+      return false if w&.cia && w.cia >= 65.0
+
+      true
     end
 
     def self.acnk_coordinates(oxides_hash)
@@ -156,8 +180,9 @@ module Chemistry
       { sio2: res.tas_sio2, alkalis: res.tas_alkalis, volcanic: res.tas_volcanic_name, plutonic: res.tas_plutonic_name }
     end
 
-    def initialize(oxides_hash)
+    def initialize(oxides_hash, material_category: nil)
       @oxides = (oxides_hash.is_a?(Hash) ? oxides_hash : {}).transform_keys(&:to_s)
+      @material_category = material_category&.to_s
     end
 
     def call
@@ -185,7 +210,7 @@ module Chemistry
         carbonate_capped = false
       elsif loi_wt >= CARBONATE_LOI_THRESHOLD && cao_apatite_corr > m_na2o
         m_cao_star = m_na2o
-        carbonate_capped = true
+        carbonate_capped = wt("CaO") >= 1.0
       else
         m_cao_star = cao_apatite_corr
         carbonate_capped = false
@@ -293,6 +318,23 @@ module Chemistry
           "Unweathered / Feldspathic (CIA < 55)",
           "Fresh primary feldspar/pyroxene rock chemistry — acts as a natural Cone 6–10 glaze flux/melter rather than a plastic clay body."
         ]
+      elsif @material_category == "crushed_rock"
+        if cia < 65.0
+          [
+            "Weakly Altered / Peraluminous Rock (CIA 55–65)",
+            "Mildly sericitized/kaolinized or peraluminous hard rock — acts as a stoneware/porcelain China Stone flux when milled."
+          ]
+        elsif cia <= 82.0
+          [
+            "Hydrothermally Altered Rock · Sericite–Kaolin Zone (CIA 65–82)",
+            "Sericitized/kaolinized felsic rock (China Stone / Toseki type) — non-plastic raw rock unless finely milled/levigated for porcelain or celadon."
+          ]
+        else
+          [
+            "Intensely Altered / Kaolinized–Silicified Rock (CIA > 82)",
+            "Strongly alkali-leached hydrothermal rock — refractory alumina-silica stone requiring added feldspar/lime flux to vitrify."
+          ]
+        end
       elsif cia < 65.0
         [
           "Incipient Weathering / Rock Flour (CIA 55–65)",
@@ -335,7 +377,7 @@ module Chemistry
       matched = TAS_FIELDS.find { |f| point_in_polygon?(sio2, alkalis, f[:vertices]) }
       matched ||= nearest_tas_field(sio2, alkalis)
 
-      alk_series = if sio2.between?(39.5, 77.5)
+      alk_series = if sio2.between?(39.5, 85.0)
         alkalis >= 10.5 || sio2 < self.class.irvine_baragar_sio2(alkalis) ? "Alkaline" : "Subalkaline"
       end
 

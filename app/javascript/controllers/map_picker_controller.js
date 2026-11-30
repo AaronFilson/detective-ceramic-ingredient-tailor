@@ -383,6 +383,10 @@ export default class extends Controller {
   formatMineralSource(source) {
     switch (String(source || "").toLowerCase()) {
       case "usgs_mrds": return "USGS MRDS"
+      case "osm_overpass": return "OSM Quarry"
+      case "bc_minfile": return "BC MINFILE"
+      case "egdi_minerals4eu": return "EGDI Europe"
+      case "intl_curated_atlas": return "Survey Reference"
       case "mindat": return "Mindat"
       case "pnw_seed":
       case "pnw_curated_atlas":

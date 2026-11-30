@@ -255,9 +255,9 @@ class RegionalAtlasSyncJob < ApplicationJob
     }
   end
 
-  # Covers CONUS, Alaska, Hawaii, and US Caribbean territories.
+  # Covers CONUS, Alaska, Hawaii, and US Caribbean territories while excluding Canada & Mexico.
   def us_coordinates?(lat, lng)
-    lat.between?(17.5, 72.0) && lng.between?(-180.0, -64.0)
+    Clients::UsgsNldiClient.us_coordinates?(lat, lng)
   end
 
   def valid_coordinates?(lat, lng)

@@ -68,9 +68,12 @@ module Clients
       values = {}
       ATTRIBUTES.each do |mineral_sym, property_code|
         pct = fetch_property_pct(lat_f, lng_f, property_code)
-        values[mineral_sym.to_s] = pct.round(1) if pct && pct.positive?
+        values[mineral_sym.to_s] = pct.round(1) if !pct.nil? && pct >= 0.0
       end
-      return nil if values.empty?
+      return nil unless ATTRIBUTES.keys.all? { |k| values.key?(k.to_s) }
+
+      clay_sum = values.values.sum(&:to_f)
+      return nil unless clay_sum.between?(40.0, 125.0)
 
       payload = values.merge(
         "source" => "csiro_slga",
@@ -121,7 +124,13 @@ module Clients
         %w[value mean val estimate pct Value Mean].each do |k|
           return Float(obj[k]).clamp(0.0, 100.0) if obj[k].is_a?(Numeric) || obj[k].to_s.match?(/\A\d+(?:\.\d+)?\z/)
         end
-        obj.values.lazy.filter_map { |v| extract_numeric_value(v) }.first
+        %w[data result results layers values Data Result Layers Values].each do |nested_key|
+          next unless obj.key?(nested_key)
+
+          found = extract_numeric_value(obj[nested_key])
+          return found unless found.nil?
+        end
+        nil
       when Array
         vals = obj.filter_map { |item| extract_numeric_value(item) }
         vals.any? ? (vals.sum / vals.size.to_f) : nil

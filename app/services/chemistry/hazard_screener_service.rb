@@ -52,7 +52,7 @@ module Chemistry
     HARD_ROCK_PATTERN = /\b(granite|pegmatite|quartzite|quartz|rhyolite|basalt|andesite|flint|chert)\b/i
 
     NEARBY_MINERAL_RADIUS_METERS = 25_000
-    NEARBY_XRD_RADIUS_METERS = 100_000
+    NEARBY_XRD_RADIUS_METERS = 75_000
 
     def self.call(assay_result: nil, user_sample: nil, nearby_minerals: nil, nearby_xrd: nil)
       new(
@@ -636,6 +636,18 @@ module Chemistry
           recommendation: "Screen slip through 80–100 mesh to remove coarse limestone particles and vent kiln thoroughly between 700–900°C."
         )
       end
+
+      halloysite = xrd_pct("halloysite")
+      if halloysite >= 20.0
+        add_alert(
+          severity: :info,
+          category: :mineralogy,
+          code: "xrd_tubular_halloysite",
+          title: "Tubular Halloysite Morphology (#{format_pct(halloysite)}%) — Anisotropic Shrinkage & Dehydroxylation Care",
+          detail: "XRD mineralogy shows #{format_pct(halloysite)}% halloysite (nanotubular 1:1 aluminosilicate with interlayer/lumen H2O), which aligns strongly during throwing/extrusion and releases water sharply across 100–150 °C and 450–550 °C.",
+          recommendation: "Compress rims/bases thoroughly, dry evenly to minimize differential warping, and ramp bisque kilns gently (<80 °C/hr) through 450–600 °C."
+        )
+      end
     end
 
     def screen_normative_quartz_fallback!
@@ -706,9 +718,13 @@ module Chemistry
 
       return {} unless defined?(ReferenceAssay) && sample_has_coordinates?
 
-      nearest = ReferenceAssay
+      scope = ReferenceAssay
         .publicly_visible
         .where("xrd_mineralogy <> '{}'::jsonb")
+      if !(@user_sample.respond_to?(:crushed_rock?) && @user_sample.crushed_rock?)
+        scope = scope.where("sample_media IS NULL OR LOWER(sample_media) <> 'rock'")
+      end
+      nearest = scope
         .within_radius(@user_sample.latitude, @user_sample.longitude, NEARBY_XRD_RADIUS_METERS)
         .ordered_by_distance(@user_sample.latitude, @user_sample.longitude)
         .first
