@@ -181,6 +181,7 @@ module Lab
       @feo_converted = false
       @negative_apparent_loi = nil
       @extracted_minor_oxides = {}
+      @extracted_direct_minor_oxides = {}
       @extracted_trace_ppm = {}
       @input_mode = nil
     end
@@ -200,7 +201,16 @@ module Lab
         minor_oxides: @extracted_minor_oxides,
         negative_apparent_loi: @negative_apparent_loi
       )
-      normalized = Exporters::GlazecalcMaterialSerializer.normalize_oxides(raw_oxides)
+      direct_non_vol_minor_sum = @extracted_direct_minor_oxides
+        .slice(*Chemistry::UmfCalculator::MINOR_FIRED_OXIDES)
+        .values
+        .sum(&:to_f)
+      normalized = if direct_non_vol_minor_sum >= 0.5
+        target_sum = (100.0 - direct_non_vol_minor_sum).clamp(10.0, 100.0)
+        CeramicOxides.normalize(raw_oxides, target_sum: target_sum)
+      else
+        Exporters::GlazecalcMaterialSerializer.normalize_oxides(raw_oxides)
+      end
       umf = Chemistry::UmfCalculator.call(normalized, minor_oxides: @extracted_minor_oxides)
       heuristic_assay = @user_sample.latest_heuristic_assay_result
 
@@ -519,11 +529,12 @@ module Lab
         if is_loi_key
           next if val < MIN_APPARENT_LOI_PCT
 
+          is_high_temp_loi = key.match?(/(?:1000|950|900)/)
           if val.negative?
-            @negative_apparent_loi ||= val.round(2)
-            direct["LOI"] ||= 0.0
-          else
-            direct["LOI"] ||= val
+            @negative_apparent_loi = val.round(2) if @negative_apparent_loi.nil? || is_high_temp_loi
+            direct["LOI"] = 0.0 if direct["LOI"].nil? || is_high_temp_loi
+          elsif direct["LOI"].nil? || is_high_temp_loi
+            direct["LOI"] = val
           end
         elsif key.match?(OXIDE_PATTERNS["Fe2O3T"])
           fe2o3_total ||= val
@@ -612,6 +623,8 @@ module Lab
           break
         end
       end
+
+      @extracted_direct_minor_oxides = minors.dup
 
       CeramicOxides::MINOR_ELEMENT_TO_OXIDE_FACTORS.each do |element, spec|
         oxide = spec[:oxide]

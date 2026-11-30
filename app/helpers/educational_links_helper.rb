@@ -144,8 +144,8 @@ module EducationalLinksHelper
       },
       {
         region: "South Africa & Global Priors",
-        agencies: "Council for Geoscience (CGS) · Ito & Wagai (2017) Clay Priors · MERIT-Hydro · OSM",
-        url: "https://portal.earthchem.org/",
+        agencies: "Council for Geoscience (CGS) · EarthChem · Ito & Wagai (2017) · MERIT-Hydro",
+        url: "https://www.geoscience.org.za/",
         highlights: "Cape Granite primary kaolins, global Ito & Wagai (2017) + SoilGrids subsoil kaolinite/illite/smectite priors, global MERIT-Hydro upstream watersheds, and multilingual OpenStreetMap quarries."
       }
     ]

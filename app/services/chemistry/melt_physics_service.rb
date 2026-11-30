@@ -236,11 +236,24 @@ module Chemistry
       n_m2 = DIVALENT_MODIFIER_OXIDES.sum { |ox| n_ox[ox] }
       q_mod = n_m1 + (2.0 * n_m2)
 
-      asi = q_mod.positive? ? (n_al / q_mod).round(3) : (n_al.positive? ? 99.9 : 0.0)
-      peraluminous = n_al.positive? && (q_mod <= 0.0 || (n_al / q_mod) > 1.01)
+      # True petrological Shand (1943) Aluminum Saturation Index (redox-invariant, MgO/FeO-free):
+      # ASI = molar Al2O3 / (CaO* + Na2O + K2O + Li2O), subtracting fluorapatite CaO.
+      n_cao_sil = [ n_ox["CaO"] - ((10.0 / 3.0) * n_ox["P2O5"]), 0.0 ].max
+      asi_denom = n_cao_sil + n_ox["Na2O"] + n_ox["K2O"] + n_ox["Li2O"]
+      asi = if asi_denom.positive?
+        (n_ox["Al2O3"] / asi_denom).round(3)
+      else
+        n_ox["Al2O3"].positive? ? 99.9 : 0.0
+      end
+      peraluminous = n_ox["Al2O3"].positive? && (asi_denom <= 0.0 || (n_ox["Al2O3"] / asi_denom) > 1.01)
 
-      al_iv = [ n_al, q_mod ].min
-      q1 = [ q_mod - al_iv, 0.0 ].max
+      # Exact topological oxygen-charge pool for tetrahedral network balance (Mysen & Richet, 2005):
+      # Pentavalent P5+ (O=PO3/2) contributes +1 charge per P atom, simultaneously satisfying
+      # AlPO4 berlinite (NBO/T = 0.000) and Ca3(PO4)2 orthophosphate (NBO/T = 4.000).
+      q_tet_avail = q_mod + n_p
+
+      al_iv = [ n_al, q_tet_avail ].min
+      q1 = [ q_tet_avail - al_iv, 0.0 ].max
 
       fe3_iv = [ n_fe3, q1 ].min
       q2 = [ q1 - fe3_iv, 0.0 ].max
@@ -254,15 +267,29 @@ module Chemistry
       q_nbo = [ q2 - b_iv, 0.0 ].max
 
       t_total = n_si + n_ti + n_p + al_iv + fe3_iv + b_iv
-      raw_nbo_t = t_total.positive? ? (q_nbo / t_total) : 0.0
-      clamped_nbo_t = raw_nbo_t.clamp(0.0, 4.0).round(3)
-
-      regime, label, summary = classify_nbo_t(clamped_nbo_t, raw_nbo_t > 4.0)
+      if t_total.positive?
+        raw_nbo_t = q_nbo / t_total
+        clamped_nbo_t = raw_nbo_t.clamp(0.0, 4.0).round(3)
+        free_ox = raw_nbo_t > 4.0
+        regime, label, summary = classify_nbo_t(clamped_nbo_t, free_ox)
+      elsif q_nbo.positive?
+        raw_nbo_t = 4.0
+        clamped_nbo_t = 4.0
+        free_ox = true
+        regime = :non_silicate_modifier
+        label = "Non-Silicate Oxide / Carbonate Modifier"
+        summary = "Zero tetrahedral network formers (SiO₂/Al₂O₃/B₂O₃ = 0); acts as pure O²⁻ network-modifying flux when blended with silica."
+      else
+        raw_nbo_t = 0.0
+        clamped_nbo_t = 0.0
+        free_ox = false
+        regime, label, summary = classify_nbo_t(0.0, false)
+      end
 
       {
         nbo_t: clamped_nbo_t,
         raw_nbo_t: raw_nbo_t.round(3),
-        free_oxygen_excess: raw_nbo_t > 4.0,
+        free_oxygen_excess: free_ox,
         asi: asi,
         peraluminous: peraluminous,
         regime: regime,
@@ -311,6 +338,7 @@ module Chemistry
       sio2_wt = fired_wt["SiO2"].to_f
       al2o3_wt = fired_wt["Al2O3"].to_f
       cao_wt = fired_wt["CaO"].to_f
+      mgo_wt = fired_wt["MgO"].to_f
 
       out_reason = if sio2_wt < 35.0
         "Anhydrous SiO₂ (#{format('%.1f%%', sio2_wt)}) is below Giordano et al. (2008) silicate magma domain (≥35 wt%)."
@@ -320,6 +348,8 @@ module Chemistry
         "Anhydrous Al₂O₃ (#{format('%.1f%%', al2o3_wt)}) is a sub-liquidus refractory clay/mullite body (>26 wt% GRD08 limit)."
       elsif nbo_data[:peraluminous] && nbo_data[:asi] > 1.60
         "Strongly peraluminous clay/mullite body (ASI #{format('%.2f', nbo_data[:asi])} > 1.60): sub-liquidus crystal–melt assemblage outside Giordano et al. (2008) magmatic liquid domain."
+      elsif mgo_wt > 30.0
+        "Anhydrous MgO (#{format('%.1f%%', mgo_wt)}) exceeds Giordano et al. (2008) magmatic liquid calibration ceiling (≤30 wt%; sub-liquidus talc/ultramafic solid at kiln temperatures)."
       elsif cao_wt > 32.0
         "Anhydrous CaO (#{format('%.1f%%', cao_wt)}) exceeds Giordano et al. (2008) magmatic calibration domain (≤32 wt%)."
       end

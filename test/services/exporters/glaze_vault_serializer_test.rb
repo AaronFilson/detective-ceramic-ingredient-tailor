@@ -218,7 +218,7 @@ module Exporters
           "cone" => "6",
           "dryingShrinkage" => "5.2",
           "firingShrinkage" => "6.4",
-          "totalShrinkage" => "11.6",
+          "totalShrinkage" => "11.27",
           "absorption" => "1.85",
           "waterOfPlasticity" => "23.5"
         },

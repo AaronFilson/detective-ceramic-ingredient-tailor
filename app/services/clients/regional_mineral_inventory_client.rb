@@ -129,12 +129,12 @@ module Clients
         BC_WFS_PATH,
         {
           service: "WFS",
-          version: "2.0.0",
+          version: "1.0.0",
           request: "GetFeature",
-          typeNames: "pub:WHSE_MINERAL_TENURE.MINFIL_MINERAL_FILE_SVW",
-          srsName: "CRS:84",
-          bbox: format("%.5f,%.5f,%.5f,%.5f,CRS:84", bbox[:min_lng], bbox[:min_lat], bbox[:max_lng], bbox[:max_lat]),
-          count: @max_features,
+          typeName: "pub:WHSE_MINERAL_TENURE.MINFIL_MINERAL_FILE_SVW",
+          srsName: "EPSG:4326",
+          bbox: format("%.5f,%.5f,%.5f,%.5f,EPSG:4326", bbox[:min_lng], bbox[:min_lat], bbox[:max_lng], bbox[:max_lat]),
+          maxFeatures: @max_features,
           outputFormat: "application/json"
         }
       )
@@ -204,7 +204,8 @@ module Clients
           srsName: "CRS:84",
           bbox: format("%.5f,%.5f,%.5f,%.5f,CRS:84", bbox[:min_lng], bbox[:min_lat], bbox[:max_lng], bbox[:max_lat]),
           count: @max_features,
-          outputFormat: "application/json"
+          outputFormat: "application/json",
+          whoami: "dci-tailor@glazecalcapp.com"
         }
       )
       features = extract_features(payload)

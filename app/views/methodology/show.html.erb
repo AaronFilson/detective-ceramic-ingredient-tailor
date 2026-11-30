@@ -87,19 +87,19 @@
               Rather than pooling across fault contacts or batholith boundaries with isotropic circles first, <code>BaselineEstimatorService</code> evaluates:
             </p>
             <ul class="list-disc pl-4 space-y-1 text-[11px]">
-              <li><strong>Tier 0 (Same-Polygon):</strong> <code>ST_Covers(ST_MakeValid(unit.boundary), location)</code> with Quaternary surficial selection (<code>t_age &le; 2.58 Ma</code>) for <code>wild_clay</code> vs. pre-Quaternary bedrock (<code>b_age &gt; 2.58 Ma</code>) for <code>crushed_rock</code>, ranked by Macrostrat compilation scale.</li>
-              <li><strong>Tier 0b (Fluvial Basin):</strong> Upstream HUC-12 / USGS NLDI watershed polygon for floodplain alluvial clays.</li>
-              <li><strong>Tiers 1–3:</strong> 15 km and 50 km WGS84 spheroidal radii restricted to petrogenetically compatible rock families (never pooling felsic granite with calcitic limestone or ultramafic serpentinite).</li>
+              <li><strong>Tier 0 (Same-Polygon):</strong> <code>ST_Covers(ST_MakeValid(unit.boundary), location)</code> with Quaternary surficial sediment selection (<code>t_age &le; 2.58 Ma</code>, excluding Quaternary crystalline lavas) for <code>wild_clay</code> vs. consolidated bedrock for <code>crushed_rock</code>, ranked by compilation scale.</li>
+              <li><strong>Tier 0b (Fluvial Basin):</strong> Upstream HUC-12 / USGS NLDI (U.S.) and global MERIT-Hydro / HydroBASINS watershed polygons for floodplain alluvial clays.</li>
+              <li><strong>Tiers 1–3:</strong> 15 km and 50 km WGS84 spheroidal radii restricted to petrogenetically compatible rock families (never pooling felsic granite, intermediate andesite, mafic basalt, feldspathoid nepheline syenite, carbonate, or ultramafic serpentinite across boundaries).</li>
             </ul>
           </div>
 
           <div class="rounded-xl bg-[#FAF7F2] border border-[#E8DFD0] p-4 space-y-2">
             <h3 class="font-bold text-stone-900">Cell Declustering &amp; Kish Effective Sample Size</h3>
             <p>
-              Geochemical databases exhibit severe drillhole/quarry clustering. Specimens are declustered over <code>0.0025&deg;</code> (~275 m) spatial cells (<i>w<sub>i</sub></i> = <i>w</i><sub>source</sub> &middot; <i>w</i><sub>lith</sub> &middot; <i>w</i><sub>IDW</sub> / <i>n</i><sub>cell</sub>), and sample-count evidence is governed by <strong>Kish's (1965) effective sample size</strong> bounded by unique spatial cells <i>C</i>:
+              Geochemical databases exhibit severe drillhole/quarry clustering. Specimens are declustered over latitude-corrected <code>0.0025&deg; &times; (0.0025&deg;/cos &phi;)</code> (~275 m) spatial cells, and sample-count evidence is governed by <strong>Kish's (1965) effective sample size</strong> evaluated across declustered cell weights <i>W<sub>c</sub></i> (bounded by unique cells <i>C</i>):
             </p>
             <div class="rounded-lg bg-white border border-stone-200 px-3 py-2 font-mono text-[11px] text-stone-900">
-              n_eff = min( C, (&Sigma; w_i)&sup2; / &Sigma; w_i&sup2; )
+              n_eff = min( C, (&Sigma; W_c)&sup2; / &Sigma; W_c&sup2; )
             </div>
             <p class="text-[11px] text-stone-600">
               Heuristic scores are explicitly labeled <strong>Calibration Index (0–95%)</strong> alongside non-parametric <strong>IQR (P25–P75)</strong> bars, never conflated with frequentist 1 &minus; &alpha; confidence intervals.
@@ -155,13 +155,13 @@
           </div>
 
           <div class="rounded-xl bg-[#FAF7F2] border border-[#E8DFD0] p-4 space-y-2">
-            <h3 class="font-bold text-stone-900">Dual-Mode NNLS Normative Solver</h3>
+            <h3 class="font-bold text-stone-900">Dual-Mode Box-Constrained NNLS Normative Solver</h3>
             <p>
-              <code>NormativeMineralogyService</code> minimizes &Vert;<i>W</i>(<i>Ax</i> &minus; <i>b</i>)&Vert;<sub>2</sub><sup>2</sup> subject to <i>x</i> &ge; 0:
+              <code>NormativeMineralogyService</code> minimizes &Vert;<i>W</i>(<i>Ax</i> &minus; <i>b</i>)&Vert;<sub>2</sub><sup>2</sup> + &lambda;&Vert;<i>x</i>&Vert;<sub>2</sub><sup>2</sup> subject to stoichiometric box bounds 0 &le; <i>x<sub>j</sub></i> &le; <i>u<sub>j</sub></i>:
             </p>
             <ul class="list-disc pl-4 space-y-1 text-[11px]">
-              <li><strong>MINSQ Clay/Sediment Basis</strong> (Herrmann &amp; Berry, 2002): Quartz, Kaolinite, Illite, Smectite, Chlorite, Albite, K-Feldspar, Anorthite, Calcite, Dolomite, Hematite, Anatase, Apatite (gating carbonates when <code>vinegar_fizz = none</code>).</li>
-              <li><strong>3-Branch CIPW Igneous Basis</strong> (Cross et al., 1902): Evaluates mutually exclusive <em>Quartz + Hypersthene + Corundum</em>, <em>Hypersthene + Olivine</em>, and <em>Olivine + Nepheline</em> branches so neither <code>Q + Ol</code> nor <code>Ne + Hy</code> ever coexist.</li>
+              <li><strong>MINSQ Clay/Sediment Basis</strong> (Herrmann &amp; Berry, 2002): Quartz, Kaolinite, Illite, Smectite, Chlorite, Albite, K-Feldspar, Anorthite, Calcite, Dolomite, Hematite, Anatase, Apatite (differentiating cold 5% acetic acid vs. 10% HCl on powdered dolomite).</li>
+              <li><strong>3-Branch CIPW Igneous Basis</strong> (Cross et al., 1902; Middlemost, 1989): Enforces both the ASI = 1.0 switch (<em>Corundum</em> vs. <em>Diopside</em>), Middlemost ferric-iron Magnetite bounds, and mutually exclusive <em>Quartz + Hypersthene</em>, <em>Hypersthene + Olivine</em>, and <em>Olivine + Nepheline</em> branches.</li>
             </ul>
           </div>
         </div>
@@ -212,14 +212,14 @@
           <div class="rounded-xl bg-[#FAF7F2] border border-[#E8DFD0] p-4 space-y-1.5">
             <h3 class="font-bold text-stone-900">Washington (1917) / Rollinson (1993) Closure &amp; Ferrous LOI</h3>
             <p>
-              Pre-normalization lab XRF totals are audited against the standard <code>98.0–101.5 wt%</code> acceptance window before 100% closure, avoiding <code>FeOT/Fe₂O₃*</code> double-counting and permitting negative gravimetric <code>LOI &isin; [-2.5%, 0%)</code> on fresh ferrous basalts (2FeO + &frac12;O₂ &rarr; Fe₂O₃, +0.11135 wt% oxygen gain; Lechler &amp; Desilets, 1987). USGS DS-801 4-acid ICP analyses reconstruct volatilized SiF₄&uarr; silica from Rietveld QXRD mineral stoichiometries (including amorphous volcanic glass).
+              Pre-normalization lab XRF totals are audited against the standard <code>98.0–101.5 wt%</code> acceptance window before closure, avoiding <code>FeOT/Fe₂O₃*</code> double-counting and permitting negative gravimetric <code>LOI &isin; [-2.5%, 0%)</code> on fresh ferrous basalts (2FeO + &frac12;O₂ &rarr; Fe₂O₃, +0.11135 wt% O₂ gain per 1 wt% FeO; Lechler &amp; Desilets, 1987). USGS DS-801 4-acid ICP analyses reconstruct volatilized SiF₄&uarr; silica from Rietveld QXRD mineral stoichiometries (including amorphous volcanic glass).
             </p>
           </div>
 
           <div class="rounded-xl bg-[#FAF7F2] border border-[#E8DFD0] p-4 space-y-1.5">
             <h3 class="font-bold text-stone-900">Toxic Trace, NORM, Fibrous Silicate &amp; pXRF Line-Overlap Screening</h3>
             <p>
-              <code>HazardScreenerService</code> screens toxic heavy metals (<code>Pb, Cd, As, Ba, Cr, Mn, V</code>), pegmatite <strong>Beryllium (<code>Be &ge; 15 ppm</code> / beryl)</strong>, <strong>asbestiform amphiboles/serpentines/erionite</strong>, secular-equilibrium radioactivity (<i>A</i><sub>eq</sub> = U/81 + Th/246 Bq/g), LCT pegmatite <code>K/Rb &lt; 160</code> lithium pathfinders, and handheld ED-pXRF spectral interferences (<code>Pb L&alpha;/As K&alpha;</code>, <code>Ba L&alpha;/Ti K&alpha;</code>, <code>Ti K&beta;/V K&alpha;</code>, <code>Rb K&alpha;/U L&alpha;</code>).
+              <code>HazardScreenerService</code> screens toxic heavy metals (<code>Pb, Cd, As, Ba, Cr, Mn, V</code>), pegmatite <strong>Beryllium (<code>Be &ge; 15 ppm</code> / beryl)</strong>, <strong>asbestiform amphiboles/serpentines/erionite</strong>, head-of-chain parent activity index (<i>A</i>(²³⁸U) + <i>A</i>(²³²Th) &approx; U/81 + Th/246 Bq/g), leucocratic LCT pegmatite <code>K/Rb &lt; 160</code> pathfinders, and handheld ED-pXRF spectral interferences (<code>Pb L&alpha;/As K&alpha;</code>, <code>Ba L&alpha;/Ti K&alpha;</code>, <code>Ti K&beta;/V K&alpha;</code>, <code>Fe K&beta;/Co K&alpha;</code>, <code>Rb K&alpha;/U L&alpha;</code>).
             </p>
           </div>
         </div>

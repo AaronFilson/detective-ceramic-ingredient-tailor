@@ -152,14 +152,18 @@
           </tr>
         <% end %>
       </tbody>
+      <% add_rows = Array(@scaled_addition_rows) %>
+      <% add_pct_sum = add_rows.sum { |r| r[:percentage].to_f } %>
       <tfoot>
         <tr class="bg-stone-100 border-t border-stone-800 font-mono font-extrabold">
-          <td colspan="2" class="py-1.5 px-2.5 font-sans border-r border-stone-400">Total Dry Batch Weight</td>
-          <td class="py-1.5 px-2 text-right border-r border-stone-400">100.0%</td>
-          <td class="py-1.5 px-2 text-right border-r border-stone-400">100.0 g</td>
-          <td class="py-1.5 px-2 text-right border-r border-stone-400">500.0 g</td>
-          <td class="py-1.5 px-2 text-right border-r border-stone-400">1000.0 g</td>
-          <td class="py-1.5 px-2 text-right border-r border-stone-400">5000.0 g</td>
+          <td colspan="2" class="py-1.5 px-2.5 font-sans border-r border-stone-400">
+            Total Dry Batch Weight<%= add_pct_sum.positive? ? " (incl. +100% Additions)" : "" %>
+          </td>
+          <td class="py-1.5 px-2 text-right border-r border-stone-400"><%= format("%.1f%%", 100.0 + add_pct_sum) %></td>
+          <td class="py-1.5 px-2 text-right border-r border-stone-400"><%= format("%.1f g", 100.0 + add_rows.sum { |r| r[:grams][100].to_f }) %></td>
+          <td class="py-1.5 px-2 text-right border-r border-stone-400"><%= format("%.1f g", 500.0 + add_rows.sum { |r| r[:grams][500].to_f }) %></td>
+          <td class="py-1.5 px-2 text-right border-r border-stone-400"><%= format("%.1f g", 1000.0 + add_rows.sum { |r| r[:grams][1000].to_f }) %></td>
+          <td class="py-1.5 px-2 text-right border-r border-stone-400"><%= format("%.1f g", 5000.0 + add_rows.sum { |r| r[:grams][5000].to_f }) %></td>
           <td class="py-1.5 px-2"></td>
         </tr>
       </tfoot>

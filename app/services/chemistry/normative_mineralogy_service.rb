@@ -73,8 +73,9 @@ module Chemistry
 
     DIOPSIDE_MEMBER    = { key: "diopside",    label: "Diopside (Cpx)",    group: :mafic,     oxides: { "SiO2" => 55.49, "CaO" => 25.90, "MgO" => 18.61 } }.freeze
     ENSTATITE_MEMBER   = { key: "enstatite",   label: "Hypersthene (Opx)", group: :mafic,     oxides: { "SiO2" => 59.85, "MgO" => 40.15 } }.freeze
-    FERROSILITE_MEMBER = { key: "ferrosilite", label: "Hypersthene (Opx)", group: :mafic,     oxides: { "SiO2" => 42.94, "Fe2O3" => 57.06 } }.freeze
-    OLIVINE_MEMBER     = { key: "olivine",     label: "Olivine (Ol)",      group: :mafic,     oxides: { "SiO2" => 38.50, "Fe2O3" => 21.50, "MgO" => 40.00 } }.freeze
+    FERROSILITE_MEMBER = { key: "ferrosilite", label: "Hypersthene (Opx)", group: :mafic,     oxides: { "SiO2" => 42.94, "Fe2O3" => 56.06, "MnO" => 1.00 } }.freeze
+    FORSTERITE_MEMBER  = { key: "forsterite",  label: "Olivine (Ol)",      group: :mafic,     oxides: { "SiO2" => 42.71, "MgO" => 57.29 } }.freeze
+    FAYALITE_MEMBER    = { key: "fayalite",    label: "Olivine (Ol)",      group: :mafic,     oxides: { "SiO2" => 27.34, "Fe2O3" => 71.66, "MnO" => 1.00 } }.freeze
     NEPHELINE_MEMBER   = { key: "nepheline",   label: "Nepheline (Ne)",    group: :feldspar,  oxides: { "SiO2" => 42.30, "Al2O3" => 35.90, "Na2O" => 21.80 } }.freeze
     QUARTZ_MEMBER      = { key: "quartz",      label: "Quartz (Q)",        group: :quartz,    oxides: { "SiO2" => 100.0 } }.freeze
     CORUNDUM_MEMBER    = { key: "corundum",    label: "Corundum (C)",      group: :oxide,     oxides: { "Al2O3" => 100.0 } }.freeze
@@ -176,10 +177,11 @@ module Chemistry
       end
 
       opx = [ ENSTATITE_MEMBER, FERROSILITE_MEMBER ]
+      ol  = [ FORSTERITE_MEMBER, FAYALITE_MEMBER ]
       branches = [
         solve_assemblage(normalized, [ QUARTZ_MEMBER ] + base + opx, active_oxide_keys),
-        solve_assemblage(normalized, base + opx + [ OLIVINE_MEMBER ], active_oxide_keys),
-        solve_assemblage(normalized, base + [ OLIVINE_MEMBER, NEPHELINE_MEMBER ], active_oxide_keys)
+        solve_assemblage(normalized, base + opx + ol, active_oxide_keys),
+        solve_assemblage(normalized, base + ol + [ NEPHELINE_MEMBER ], active_oxide_keys)
       ]
       min_rmsd = branches.map { |b| b[:rmsd] }.min
       branches.find { |b| b[:rmsd] <= min_rmsd + 0.005 } || branches.first
@@ -188,9 +190,31 @@ module Chemistry
     def stoichiometric_upper_bound(member, target_oxides)
       case member[:key]
       when "calcite"
-        target_oxides["CaO"].to_f / 56.03
+        [
+          target_oxides["CaO"].to_f / 56.03,
+          (target_oxides["LOI"].to_f + 1.0) / 43.97
+        ].min
       when "dolomite"
-        [ target_oxides["CaO"].to_f / 30.41, target_oxides["MgO"].to_f / 21.86 ].min
+        [
+          target_oxides["CaO"].to_f / 30.41,
+          target_oxides["MgO"].to_f / 21.86,
+          (target_oxides["LOI"].to_f + 1.0) / 47.73
+        ].min
+      when "magnetite"
+        # Middlemost (1989, Earth-Sci. Rev. 27:215-224) volcanic ferric/total-iron ratio
+        # prevents XRF Fe2O3(T) collinearity from collapsing Ferrosilite (Opx) into Quartz + Magnetite:
+        # Magnetite (FeO·Fe2O3) uses 2/3 Fe3+ + 1/3 Fe2+, so wt_max(Mt) ≈ 1.5 * f_Fe3+ * Fe2O3(T).
+        anhydrous_sio2 = target_oxides["SiO2"].to_f / [ 1.0 - (target_oxides["LOI"].to_f / 100.0), 0.1 ].max
+        f_fe3 = if anhydrous_sio2 < 52.0
+          0.16
+        elsif anhydrous_sio2 < 57.0
+          0.21
+        elsif anhydrous_sio2 < 63.0
+          0.25
+        else
+          0.33
+        end
+        (1.5 * f_fe3 * target_oxides["Fe2O3"].to_f) / 98.50
       when "apatite"
         target_oxides["P2O5"].to_f / 42.40
       when "anatase"
@@ -271,8 +295,13 @@ module Chemistry
 
         wt = fit[:pct_weights][idx]
         group_sums[member[:group]] += wt
-        canon_key = %w[enstatite ferrosilite].include?(member[:key]) ? "hypersthene" : member[:key]
-        canon_label = canon_key == "hypersthene" ? "Hypersthene (Opx)" : member[:label]
+        canon_key, canon_label = if %w[enstatite ferrosilite].include?(member[:key])
+          [ "hypersthene", "Hypersthene (Opx)" ]
+        elsif %w[forsterite fayalite].include?(member[:key])
+          [ "olivine", "Olivine (Ol)" ]
+        else
+          [ member[:key], member[:label] ]
+        end
 
         if entries_by_key[canon_key]
           entries_by_key[canon_key][:raw_wt] += wt

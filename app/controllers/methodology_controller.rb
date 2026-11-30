@@ -62,11 +62,11 @@ class MethodologyController < ApplicationController
       notes: "Certified Reference Material (#{crm.locality}). #{crm.citation}. #{crm.petrological_note}"
     )
     assign_sample_ownership(sample)
-    sample.geologic_unit = GeologicUnit.where(
-      "boundary IS NOT NULL AND ST_Covers(ST_MakeValid(boundary), ST_SetSRID(ST_MakePoint(?, ?), 4326))",
+    sample.geologic_unit = GeologicUnit.best_covering_for(
+      crm.latitude,
       crm.longitude,
-      crm.latitude
-    ).first
+      material_category: crm.material_category
+    )
     if sample.soil_pedology_applicable? && crm.latitude.present? && crm.longitude.present?
       sample.soil_profile = SoilProfile.within_radius(crm.latitude, crm.longitude, 500).first
     end

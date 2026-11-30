@@ -82,7 +82,14 @@ module Ingestion
       return nil if lat.nil? || lng.nil? || !lat.between?(-90.0, 90.0) || !lng.between?(-180.0, 180.0)
       return nil if lat.abs < 1e-4 && lng.abs < 1e-4
 
-      external_id = external_id.gsub(/\s+/, " ").strip if source == "bc_minfile"
+      if source == "bc_minfile"
+        compact = external_id.gsub(/\s+/, "")
+        external_id = if compact =~ /\A(\d{3}[A-Z]{1,3})(\d{3})\z/
+          format("%-6s%3s", Regexp.last_match(1), Regexp.last_match(2))
+        else
+          external_id.gsub(/\s+/, " ").strip
+        end
+      end
 
       {
         source: source,

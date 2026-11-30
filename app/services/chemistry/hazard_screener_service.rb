@@ -161,6 +161,16 @@ module Chemistry
           detail: "Flagged by #{triggers.join(' and ')}; high barium levels pose toxic raw-dust risk and leach soluble barium into acidic food or drink.",
           recommendation: "Do not use on food-contact interiors unless certified via acid-leach testing; wear a P100 dust mask when weighing raw material."
         )
+      elsif bao_pct > 0.5
+        @food_safe_caution = true
+        add_alert(
+          severity: :warning,
+          category: :health,
+          code: "barium_caution",
+          title: "Moderate Barium Oxide (BaO #{format_pct(bao_pct)}%)",
+          detail: "BaO #{format_pct(bao_pct)}% (0.5–2.0 wt%) introduces soluble-barium raw dust and acid-leach sensitivity in matte or underfired glazes.",
+          recommendation: "Ensure full glaze vitrification (avoid dry barium-matte food interiors without acid-leach testing) and wear dust PPE when handling dry powder."
+        )
       end
 
       u_ppm = trace_ppm("U")
@@ -173,7 +183,7 @@ module Chemistry
         triggers << "Th #{format_ppm(th_ppm)} ppm" if th_ppm > 50.0
         triggers << "nearby radioactive host minerals (#{rad_minerals.join(', ')})" if rad_minerals.any?
         activity_bq_g = (u_ppm / 81.0) + (th_ppm / 246.0)
-        activity_note = activity_bq_g.positive? ? " Estimated secular-equilibrium specific activity A_eq ≈ #{format('%.2f', activity_bq_g)} Bq/g (IAEA/NRC NORM benchmark: 1.00 Bq/g)." : ""
+        activity_note = activity_bq_g.positive? ? " Estimated head-of-chain parent activity index A(²³⁸U) + A(²³²Th) ≈ #{format('%.2f', activity_bq_g)} Bq/g (IAEA GSR Part 3 NORM benchmark: 1.00 Bq/g per parent radionuclide)." : ""
         add_alert(
           severity: :danger,
           category: :health,
@@ -356,29 +366,43 @@ module Chemistry
       nb_ppm = trace_ppm("Nb")
       ta_ppm = trace_ppm("Ta")
       sn_ppm = trace_ppm("Sn")
+      li_ppm = trace_ppm("Li")
+      li2o_wt = @minor_oxides["Li2O"].to_f
       sio2_wt = oxide_pct("SiO2")
       nb_lct_trigger = nb_ppm > 50.0 && (sio2_wt.zero? || sio2_wt >= 58.0)
 
-      lct_triggered = (@k_rb_ratio && @k_rb_ratio < LCT_KRB_THRESHOLD) ||
-        cs_ppm > 50.0 || nb_lct_trigger || ta_ppm > 20.0 || sn_ppm > 50.0
+      # Ferruginous illitic shales (e.g. NIST SRM 679: 12.94% Fe2O3, K/Rb = 128, Li = 72 ppm)
+      # naturally fractionate Rb onto clay interlayers without being LCT pegmatites.
+      leucocratic_host = oxide_pct("Fe2O3") <= 3.5 && oxide_pct("MgO") <= 1.8
+      li_verified_low = @assay_result.respond_to?(:verified_lab?) && @assay_result.verified_lab? &&
+        (li_ppm.positive? || li2o_wt.positive?) && li_ppm < 500.0 && li2o_wt < 0.15
+      krb_lct_trigger = @k_rb_ratio && @k_rb_ratio < LCT_KRB_THRESHOLD && leucocratic_host && !li_verified_low
+      rare_metal_trigger = cs_ppm > 50.0 || nb_lct_trigger || ta_ppm > 20.0 || sn_ppm > 50.0
+
+      lct_triggered = krb_lct_trigger || (rare_metal_trigger && !li_verified_low)
       return unless lct_triggered
 
       pathfinder_bits = []
-      pathfinder_bits << "K/Rb = #{@k_rb_ratio.round(1)}" if @k_rb_ratio && @k_rb_ratio < LCT_KRB_THRESHOLD
+      pathfinder_bits << "K/Rb = #{@k_rb_ratio.round(1)}" if krb_lct_trigger
       pathfinder_bits << "Cs = #{format_ppm(cs_ppm)} ppm" if cs_ppm > 50.0
       pathfinder_bits << "Nb = #{format_ppm(nb_ppm)} ppm" if nb_lct_trigger
       pathfinder_bits << "Ta = #{format_ppm(ta_ppm)} ppm" if ta_ppm > 20.0
       pathfinder_bits << "Sn = #{format_ppm(sn_ppm)} ppm" if sn_ppm > 50.0
 
-      ratio_label = (@k_rb_ratio && @k_rb_ratio < LCT_KRB_THRESHOLD) ? " (K/Rb = #{@k_rb_ratio.round(1)})" : ""
+      ratio_label = krb_lct_trigger ? " (K/Rb = #{@k_rb_ratio.round(1)})" : ""
       extra_signals = pathfinder_bits.any? ? " [#{pathfinder_bits.join(', ')}]" : ""
+      li_phrase = if li2o_wt >= 0.15 || li_ppm >= 500.0
+        "elevated Lithium flux (Li2O via spodumene/petalite/lepidolite)"
+      else
+        "likely unmeasured Lithium (Li2O via spodumene/petalite/lepidolite)!"
+      end
 
       add_alert(
         severity: :info,
         category: :pxrf,
         code: "lct_pegmatite_pathfinder",
         title: "Fractionated LCT Pegmatite Pathfinder Signal#{ratio_label}",
-        detail: "Fractionated LCT Pegmatite Pathfinder Signal#{ratio_label}: likely unmeasured Lithium (Li2O via spodumene/petalite/lepidolite)!#{extra_signals}",
+        detail: "Fractionated LCT Pegmatite Pathfinder Signal#{ratio_label}: #{li_phrase}#{extra_signals}",
         recommendation: "Test melt behavior at Cone 6–10 (lithium strongly lowers melting point and thermal expansion) and confirm Li2O via ICP-MS if precise glaze stoichiometry is required."
       )
     end
@@ -435,6 +459,9 @@ module Chemistry
       if trace_ppm("Rb") >= 250.0 && trace_ppm("U") >= 10.0
         overlaps << "Rb Kα (13.39 keV) ↔ U Lα (13.61 keV) — high pegmatite Rb can bias apparent U Lα"
       end
+      if oxide_pct("Fe2O3") >= 5.0 && trace_ppm("Co") >= 50.0
+        overlaps << "Fe Kβ (7.06 keV) ↔ Co Kα (6.93 keV) — high iron strongly inflates apparent Co in handheld ED-XRF"
+      end
 
       return if overlaps.empty?
 
@@ -462,7 +489,8 @@ module Chemistry
       mesh = obs.respond_to?(:target_mesh_size) ? obs.target_mesh_size&.to_i : nil
       magnet = obs.respond_to?(:magnet_response) ? obs.magnet_response.to_s : ""
 
-      if sg && sg >= 4.05 && streak != "cherry_red" && streak != "yellow_ochre" && streak != "jet_black"
+      if sg && sg >= 4.05 && !(mohs && mohs >= 5.5) &&
+          !%w[cherry_red yellow_ochre jet_black straw_tan].include?(streak) && magnet != "strong_magnetite"
         @food_safe_caution = true
         witherite_note = (hcl == "cold_intact" || obs.vinegar_fizz.to_s == "vigorous") ? " Acid effervescence at SG >= 4.1 strongly indicates soluble toxic witherite (BaCO3, SG 4.30) or cerussite (PbCO3, SG 6.55)!" : ""
         add_alert(
@@ -508,6 +536,15 @@ module Chemistry
           detail: "Hand-lens inspection logged fibrous/splintery acicular habit (e.g., 56°/124° tremolite–actinolite or chrysotile).",
           recommendation: "Do not crush, sieve, or dry-brush; seal wet and reject from studio comminution."
         )
+      elsif cleavage == "amphibole_56_124"
+        add_alert(
+          severity: :warning,
+          category: :health,
+          code: "amphibole_cleavage_caution",
+          title: "56°/124° Amphibole Cleavage — Elongate Cleavage Fragment Dust Caution",
+          detail: "Non-90° wedge cleavage (56°/124°) identifies chain amphibole (hornblende, actinolite, tremolite); crushing generates acicular cleavage fragments and possible fibrous intergrowths.",
+          recommendation: "Inspect carefully for silky/fibrous tremolite needles (reject if fibrous) and crush/mill strictly wet with P100 respiratory protection."
+        )
       end
 
       if cleavage == "octahedral_fluorite" || uv == "blue_violet_fluorite"
@@ -552,7 +589,10 @@ module Chemistry
         )
       end
 
-      if cleavage == "splintery_spodumene" || uv == "cherry_red_lithium" || (sg && sg.between?(3.13, 3.23) && mohs && mohs >= 6.0)
+      spodumene_sg_match = sg && sg.between?(3.13, 3.23) && mohs && mohs >= 6.0 &&
+        (cleavage.blank? || cleavage == "splintery_spodumene") &&
+        (oxide_pct("Fe2O3") + oxide_pct("MgO")) <= 4.0
+      if cleavage == "splintery_spodumene" || uv == "cherry_red_lithium" || spodumene_sg_match
         add_alert(
           severity: :info,
           category: :processing,
@@ -626,7 +666,15 @@ module Chemistry
       end
 
       calcite = xrd_pct("calcite")
-      if calcite >= 5.0
+      same_sample_verified_low_cao = @assay_result.respond_to?(:verified_lab?) &&
+        @assay_result.verified_lab? &&
+        (!@assay_result.respond_to?(:user_sample_id) || @user_sample.nil? || !@user_sample.respond_to?(:id) || @assay_result.user_sample_id == @user_sample.id) &&
+        oxide_pct("CaO") < 1.0
+      calcite_ruled_out = @nearby_xrd_arg.nil? && (
+        (@user_sample.respond_to?(:carbonate_constraints) && @user_sample.carbonate_constraints(@oxides)[:calcite_free]) ||
+        same_sample_verified_low_cao
+      )
+      if calcite >= 5.0 && !calcite_ruled_out
         add_alert(
           severity: :warning,
           category: :mineralogy,
@@ -708,6 +756,7 @@ module Chemistry
 
     def resolve_nearby_xrd
       return @nearby_xrd_arg unless @nearby_xrd_arg.nil?
+      return {} if @user_sample.respond_to?(:wood_ash?) && @user_sample.wood_ash?
 
       if @assay_result.respond_to?(:reference_assay) &&
           !@assay_result.reference_assay&.hidden? &&
@@ -716,14 +765,13 @@ module Chemistry
         return @assay_result.reference_assay.xrd_mineralogy
       end
 
+      return {} if @user_sample.respond_to?(:crushed_rock?) && @user_sample.crushed_rock?
       return {} unless defined?(ReferenceAssay) && sample_has_coordinates?
 
       scope = ReferenceAssay
         .publicly_visible
         .where("xrd_mineralogy <> '{}'::jsonb")
-      if !(@user_sample.respond_to?(:crushed_rock?) && @user_sample.crushed_rock?)
-        scope = scope.where("sample_media IS NULL OR LOWER(sample_media) <> 'rock'")
-      end
+        .where("sample_media IS NULL OR LOWER(sample_media) <> 'rock'")
       nearest = scope
         .within_radius(@user_sample.latitude, @user_sample.longitude, NEARBY_XRD_RADIUS_METERS)
         .ordered_by_distance(@user_sample.latitude, @user_sample.longitude)

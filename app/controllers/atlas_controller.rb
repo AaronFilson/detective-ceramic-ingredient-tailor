@@ -64,10 +64,17 @@ class AtlasController < ApplicationController
       precision = @assay.fuzzed_coordinates? ? 4 : 5
       sample.latitude = @assay.latitude.round(precision)
       sample.longitude = @assay.longitude.round(precision)
+      sample.geologic_unit = GeologicUnit.best_covering_for(
+        sample.latitude,
+        sample.longitude,
+        material_category: sample.material_category
+      )
     end
 
-    normalized_oxides = CeramicOxides.normalize(@assay.oxides) || CeramicOxides::KEYS.index_with { 0.0 }
     minor_oxides = @assay.minor_oxides.is_a?(Hash) ? @assay.minor_oxides : {}
+    non_vol_minor = minor_oxides.transform_keys(&:to_s).slice(*Chemistry::UmfCalculator::MINOR_FIRED_OXIDES).values.sum(&:to_f)
+    target_sum = non_vol_minor >= 0.5 ? (100.0 - non_vol_minor).clamp(10.0, 100.0) : 100.0
+    normalized_oxides = CeramicOxides.normalize(@assay.oxides, target_sum: target_sum) || CeramicOxides::KEYS.index_with { 0.0 }
     trace_ppm = @assay.trace_elements_ppm.is_a?(Hash) ? @assay.trace_elements_ppm : {}
     umf = Chemistry::UmfCalculator.call(normalized_oxides, minor_oxides: minor_oxides)
 
@@ -211,6 +218,26 @@ class AtlasController < ApplicationController
     when "community_verified_icpms" then "Community ICP-MS"
     when "usgs_ngdb" then "USGS NGDB"
     when "usgs_ds801" then "USGS DS-801 XRD"
+    when "foregs_gemas" then "FOREGS / GEMAS Europe"
+    when "bgs_uk" then "BGS United Kingdom"
+    when "bgr_germany" then "BGR Germany"
+    when "brgm_france" then "BRGM France"
+    when "dov_belgium" then "DOV Belgium"
+    when "gba_austria" then "GeoSphere Austria"
+    when "swisstopo_ch" then "swisstopo Switzerland"
+    when "gsi_tellus" then "Tellus Ireland / NI"
+    when "sgu_sweden" then "SGU Sweden"
+    when "gtk_finland" then "GTK Finland"
+    when "ngu_norway" then "NGU Norway"
+    when "geus_denmark" then "GEUS Denmark"
+    when "tno_pdok_nl" then "TNO / PDOK Netherlands"
+    when "kigam_korea" then "KIGAM Korea"
+    when "ga_ozchem" then "GA OZCHEM Australia"
+    when "gns_petlab" then "GNS Petlab NZ"
+    when "gsj_japan" then "GSJ AIST Japan"
+    when "nrcan_canada" then "NRCan Canada"
+    when "cgs_south_africa" then "CGS South Africa"
+    when "intl_ceramic_atlas" then "World Ceramic Atlas"
     when "earthchem" then "EarthChem"
     when "georoc" then "GEOROC 2.0"
     when "navdat" then "NAVDAT"

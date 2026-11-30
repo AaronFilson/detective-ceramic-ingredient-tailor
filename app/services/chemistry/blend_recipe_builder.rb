@@ -139,12 +139,12 @@ module Chemistry
       ).freeze,
       Chemistry::StockMaterialsCatalog::StockMaterial.new(
         key: "copper_carbonate",
-        title: "Copper Carbonate (CuCO3)",
+        title: "Copper Carbonate (Cu2CO3(OH)2)",
         role: "colorant",
         material_category: "other",
-        oxides: CeramicOxides::KEYS.each_with_object({}) { |ox, h| h[ox] = (ox == "LOI" ? 32.0 : 0.0) }.freeze,
-        minor_oxides: { "CuO" => 68.0 }.freeze,
-        notes: "Turquoise/emerald oxidation & oxblood copper-red reduction colorant (1–4% +100% addition)."
+        oxides: CeramicOxides::KEYS.each_with_object({}) { |ox, h| h[ox] = (ox == "LOI" ? 28.05 : 0.0) }.freeze,
+        minor_oxides: { "CuO" => 71.95 }.freeze,
+        notes: "Basic copper carbonate / malachite: turquoise/emerald oxidation & oxblood copper-red reduction colorant (1–4% +100% addition)."
       ).freeze,
       Chemistry::StockMaterialsCatalog::StockMaterial.new(
         key: "manganese_dioxide",

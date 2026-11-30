@@ -14,7 +14,7 @@ module Inference
     # Stoichiometric mass ratio CO2 / CaO for CaCO3 -> CaO + CO2 (44.01 / 56.08)
     CACO3_LOI_PER_CAO = 0.785
 
-    IRON_RICH_COLOR_PATTERN = /\b(?:red|reddish|brown|brownish|terracotta|terra[\s-]?cotta|rust|rusty|mahogany|ochre|ocher|dark|chocolate|iron|brick|sienna|umber|maroon|burgundy|auburn)\b/i
+    IRON_RICH_COLOR_PATTERN = /\b(?:red|reddish|brown|brownish|terracotta|terra[\s-]?cotta|rust|rusty|mahogany|ochre|ocher|chocolate|iron|brick|sienna|umber|maroon|burgundy|auburn)\b/i
     LOW_IRON_COLOR_PATTERN  = /\b(?:buff|white|ivory|cream|creamy|pale|off[\s-]?white|porcelain|bone|chalky[\s-]?white)\b/i
     STRONG_IRON_COLOR_PATTERN = /\b(?:red|reddish|terracotta|terra[\s-]?cotta|rust|rusty|mahogany|ochre|ocher|chocolate|iron|brick|sienna|umber|maroon)\b/i
 
@@ -133,6 +133,10 @@ module Inference
     private
 
     def apply_vinegar_fizz_rule!
+      hcl = read_obs(:hcl_powder_fizz)&.to_s
+      # When authoritative 10% HCl reagent was tested, let apply_hcl_powder_fizz_rule! govern
+      return if hcl.present? && hcl != "untested"
+
       fizz = read_obs(:vinegar_fizz)&.to_s
       return if fizz.nil? || fizz.empty?
 
@@ -315,13 +319,20 @@ module Inference
           @reasoning_log << "Bloated melt state at high fire (#{cone_label}) indicates over-firing gas evolution: modestly increased iron/alkali fluxes and LOI."
         end
       when "refractory_chalky"
-        if cone_num && cone_num >= 8
+        if @material_category == "wood_ash" || @working["CaO"] >= 15.0 || @working["MgO"] >= 15.0 || @working["SiO2"] < 35.0
+          @confidence_adjustment += 0.04
+          @reasoning_log << "Refractory/chalky state at #{cone_label} corroborates high-melting non-aluminosilicate refractory oxide (CaO/MgO/ash) without applying kaolinite shifts."
+        elsif cone_num && cone_num >= 8
+          cao_before = @working["CaO"]
           @working["Al2O3"] += 5.5
           @working["SiO2"] += 3.0
           @working["Na2O"] *= 0.5
           @working["K2O"] *= 0.5
           @working["CaO"] *= 0.5
           @working["MgO"] *= 0.6
+          if @working["LOI"] > 10.0 && cao_before > 3.0
+            @working["LOI"] = [ @working["LOI"] - ((cao_before - @working["CaO"]) * CACO3_LOI_PER_CAO), 6.0 ].max
+          end
           @confidence_adjustment += 0.09
           @reasoning_log << "Refractory/chalky state at high fire (#{cone_label}) indicates a low-flux refractory clay (kaolin/fireclay): boosted Al2O3 (+5.50%) and SiO2 (+3.00%) while dampening Na2O, K2O, CaO, and MgO fluxes."
         else
@@ -424,14 +435,32 @@ module Inference
         @confidence_adjustment += 0.06
         @reasoning_log << "Warm-acid-only 10% HCl effervescence indicates magnesite/siderite carbonate: shifted MgO +3.50% and LOI +3.80%."
       when "cold_intact"
-        if read_obs(:vinegar_fizz)&.to_s != "vigorous"
-          @working["CaO"] += 3.0
-          @working["LOI"] += 2.35
+        cao_range = @baseline_ranges["CaO"]
+        upper_spread = [ cao_range["q3"] - cao_range["median"], 0.0 ].max
+        delta_cao = [ upper_spread, 4.0 ].max.clamp(3.0, 7.5)
+        delta_loi = (delta_cao * CACO3_LOI_PER_CAO).clamp(2.35, 6.0)
+        @working["CaO"] += delta_cao
+        @working["LOI"] += delta_loi
+        @confidence_adjustment += 0.07
+        @reasoning_log << format(
+          "Brisk cold 10%% HCl fizz on intact specimen confirms free calcite (CaCO3): shifted CaO +%.2f%% and LOI +%.2f%%.",
+          delta_cao, delta_loi
+        )
+      when "none"
+        if @working["CaO"] >= 5.5 && @working["LOI"] >= 6.0 && @working["SiO2"] >= 25.0
+          cao_range = @baseline_ranges["CaO"]
+          target_silicate_cao = [ cao_range["q1"], 3.0 ].max
+          excess_cao = [ @working["CaO"] - target_silicate_cao, 0.0 ].max
+          if excess_cao >= 0.8
+            delta_cao = (excess_cao * 0.65).clamp(0.8, 6.0)
+            delta_mgo = @working["MgO"] > 3.5 ? ((@working["MgO"] - 2.5) * 0.5).clamp(0.0, 3.0) : 0.0
+            delta_loi = ((delta_cao * CACO3_LOI_PER_CAO) + (delta_mgo * 1.09)).clamp(0.6, 6.5)
+            @working["CaO"] -= delta_cao
+            @working["MgO"] -= delta_mgo
+            @working["LOI"] = [ @working["LOI"] - delta_loi, 1.0 ].max
+          end
         end
         @confidence_adjustment += 0.05
-        @reasoning_log << "Brisk cold 10% HCl fizz on intact specimen confirms free calcite (CaCO3)."
-      when "none"
-        @confidence_adjustment += 0.04
         @reasoning_log << "Zero effervescence on knife-powdered 10% HCl rules out both calcite (CaCO3) and dolomite (CaMg(CO3)2)."
       when "sulfide_h2s"
         @confidence_adjustment += 0.05
@@ -446,12 +475,14 @@ module Inference
       case streak
       when "cherry_red"
         @working["Fe2O3"] = [ @working["Fe2O3"], 6.5 ].max
+        @fe_max_cap = nil
         @melt_boosted_fe = true
         @confidence_adjustment += 0.06
         @reasoning_log << "Cherry-red porcelain bisque streak identifies anhydrous hematite (Fe2O3): reinforced Fe2O3 (>= 6.50%)."
       when "yellow_ochre"
         @working["Fe2O3"] = [ @working["Fe2O3"], 5.8 ].max
         @working["LOI"] += 1.4
+        @fe_max_cap = nil
         @melt_boosted_fe = true
         @confidence_adjustment += 0.06
         @reasoning_log << "Yellow-ochre porcelain streak identifies hydrous goethite/limonite (FeO(OH)): reinforced Fe2O3 (>= 5.80%) and hydrate LOI (+1.40%)."
@@ -468,6 +499,7 @@ module Inference
       case magnet
       when "strong_magnetite"
         @working["Fe2O3"] += 2.5
+        @fe_max_cap = nil
         @melt_boosted_fe = true
         @confidence_adjustment += 0.06
         @reasoning_log << "Strong N52 neodymium magnet attraction confirms magnetite (Fe3O4): boosted Fe2O3 +2.50%."
@@ -505,6 +537,11 @@ module Inference
         @working["SiO2"] += 1.5
         @confidence_adjustment += 0.07
         @reasoning_log << "Woody/splintery prismatic pyroxene laths indicate pegmatitic spodumene (LiAlSi2O6): boosted Al2O3 (+2.50%) and flagged unmeasured Li2O flux."
+      when "rhombohedral_carbonate"
+        @working["CaO"] += 4.0
+        @working["LOI"] += 3.14
+        @confidence_adjustment += 0.07
+        @reasoning_log << "3-way 75°/105° rhombohedral cleavage confirms crystalline carbonate (calcite/dolomite): shifted CaO +4.00% and CO2 LOI +3.14%."
       end
 
       case uv
@@ -523,6 +560,11 @@ module Inference
         @working["LOI"] = [ @working["LOI"] - 1.5, 0.2 ].max
         @confidence_adjustment += 0.06
         @reasoning_log << "Yellow-orange SW UV fluorescence in calc-silicate skarn indicates wollastonite (CaSiO3): boosted low-LOI CaO (+4.50%)."
+      when "orange_red_calcite"
+        @working["CaO"] += 3.5
+        @working["LOI"] += 2.75
+        @confidence_adjustment += 0.06
+        @reasoning_log << "Orange-red Mn2+-activated UV fluorescence identifies calcite (CaCO3): shifted CaO +3.50% and CO2 LOI +2.75%."
       end
     end
 

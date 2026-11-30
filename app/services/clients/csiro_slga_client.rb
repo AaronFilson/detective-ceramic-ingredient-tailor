@@ -12,15 +12,16 @@ module Clients
     class Error < StandardError; end
 
     BASE_URL = "https://esoil.io"
-    ENDPOINT_PATH = "/TERNLandscapes/SoilDataFederator/SoilDataAPI/SoilData"
+    ENDPOINT_PATH = "/TERNLandscapes/RasterProductsAPI/Drill"
     CACHE_TTL = 7.days
     DEFAULT_OPEN_TIMEOUT = 4
     DEFAULT_TIMEOUT = 8
 
+    # Cloud-Optimized GeoTIFF paths on TERN SLGA for 90 m Australian spectroscopic clay mineralogy
     ATTRIBUTES = {
-      kaolinite: "Kaolinite",
-      illite: "Illite",
-      smectite: "Smectite"
+      kaolinite: "/datasets/SLGA/NationalMaps/ClayMineralogy/Kaolinite/Kaolinite_30_60_EV_N_P_AU_TRN_N_20210902.tif",
+      illite: "/datasets/SLGA/NationalMaps/ClayMineralogy/Illite/Illite_30_60_EV_N_P_AU_TRN_N_20210902.tif",
+      smectite: "/datasets/SLGA/NationalMaps/ClayMineralogy/Smectite/Smectite_30_60_EV_N_P_AU_TRN_N_20210902.tif"
     }.freeze
 
     def self.australian_coordinates?(lat, lng)
@@ -98,13 +99,14 @@ module Clients
       end
     end
 
-    def fetch_property_pct(lat, lng, property_code)
+    def fetch_property_pct(lat, lng, cog_path)
       resp = connection.get(
         ENDPOINT_PATH,
         {
-          lat: lat.round(5),
-          lon: lng.round(5),
-          attribute: property_code,
+          latitude: lat.round(5),
+          longitude: lng.round(5),
+          COGPath: cog_path,
+          verbose: "false",
           format: "json"
         }
       )

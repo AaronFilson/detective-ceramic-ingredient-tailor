@@ -58,7 +58,13 @@ module Ingestion
         min_v = super(normalized_row, MIN_LONGITUDE_KEYS, range)
         max_v = super(normalized_row, MAX_LONGITUDE_KEYS, range)
         if !min_v.nil? && !max_v.nil?
-          mid = ((min_v + max_v) / 2.0).round(6)
+          mid = if min_v > max_v
+            # Antimeridian crossing (e.g. min_lng = 179.4, max_lng = -179.4 -> +180.0, not 0.0!)
+            wrapped = ((min_v + max_v + 360.0) / 2.0)
+            (wrapped > 180.0 ? wrapped - 360.0 : wrapped).round(6)
+          else
+            ((min_v + max_v) / 2.0).round(6)
+          end
           return mid if range.cover?(mid)
         end
         return min_v || max_v

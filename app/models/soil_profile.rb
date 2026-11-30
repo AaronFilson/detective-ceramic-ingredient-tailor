@@ -7,11 +7,12 @@ class SoilProfile < ApplicationRecord
 
   validates :mukey, presence: true, uniqueness: true
 
-  # Returns the horizon with the highest measured clay percentage (typically B/Bt claypan).
+  # Returns the mineral horizon with the highest measured clay percentage (typically B/Bt claypan),
+  # preferring mineral horizons over organic O/L surface litter layers.
   def clay_rich_horizon
-    Array(horizons)
-      .select { |h| h.is_a?(Hash) && h["clay_pct"].present? }
-      .max_by { |h| h["clay_pct"].to_f }
+    valid = Array(horizons).select { |h| h.is_a?(Hash) && h["clay_pct"].present? }
+    mineral = valid.reject { |h| h["hzname"].to_s.strip.match?(/\A\^?\d*[OL]/i) }
+    (mineral.any? ? mineral : valid).max_by { |h| h["clay_pct"].to_f }
   end
 
   def summary_label

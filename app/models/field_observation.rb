@@ -138,7 +138,9 @@ class FieldObservation < ApplicationRecord
     return shrinkage_percent.to_f if shrinkage_percent.present?
     return nil if drying_shrinkage_percent.blank? && firing_shrinkage_percent.blank?
 
-    (drying_shrinkage_percent.to_f + firing_shrinkage_percent.to_f).round(2)
+    d = drying_shrinkage_percent.to_f
+    f = firing_shrinkage_percent.to_f
+    (d + f - ((d * f) / 100.0)).round(2)
   end
 
   private

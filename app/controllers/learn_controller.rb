@@ -32,11 +32,11 @@ class LearnController < ApplicationController
       notes: "#{bm.ceramic_tradition} — #{bm.geologic_setting}. #{bm.studio_firing_note} (#{bm.citation})"
     )
     assign_sample_ownership(sample)
-    sample.geologic_unit = GeologicUnit.where(
-      "boundary IS NOT NULL AND ST_Covers(ST_MakeValid(boundary), ST_SetSRID(ST_MakePoint(?, ?), 4326))",
+    sample.geologic_unit = GeologicUnit.best_covering_for(
+      bm.latitude,
       bm.longitude,
-      bm.latitude
-    ).first
+      material_category: bm.material_category
+    )
     if sample.soil_pedology_applicable?
       sample.soil_profile = SoilProfile.within_radius(bm.latitude, bm.longitude, 250)
         .ordered_by_distance(bm.latitude, bm.longitude)

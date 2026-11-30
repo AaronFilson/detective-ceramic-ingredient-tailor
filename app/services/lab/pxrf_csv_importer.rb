@@ -166,6 +166,9 @@ module Lab
         0.0
       end
 
+      # Capture true pre-normalization analytical sum BEFORE scaling major oxides to (100 - LOI)%
+      pxrf_raw_sum = (fired_major_sum + effective_loi.to_f).round(2)
+
       # Preserve studio-measured kiln LOI while normalizing measured major fired oxides to (100 - LOI)%.
       normalized_input = major_oxides.dup
       if @loi_measured && effective_loi.positive?
@@ -188,8 +191,6 @@ module Lab
       reference_assay = nil
       comparison = nil
       hazard_report = nil
-
-      pxrf_raw_sum = ((CeramicOxides::KEYS - [ "LOI" ]).sum { |k| normalized_input[k].to_f } + effective_loi.to_f).round(2)
 
       AssayResult.transaction do
         assay_result = @user_sample.assay_results.build(

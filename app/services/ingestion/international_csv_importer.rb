@@ -32,6 +32,8 @@ module Ingestion
       bgr_germany
       brgm_france
       dov_belgium
+      gba_austria
+      swisstopo_ch
       cgs_south_africa
     ].freeze
 

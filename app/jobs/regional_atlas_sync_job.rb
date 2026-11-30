@@ -94,7 +94,7 @@ class RegionalAtlasSyncJob < ApplicationJob
       regional_inventory_count: regional_inv_count,
       osm_count: osm_count,
       earthchem_count: earthchem_count,
-      georoc_count: georoc_stats[:imported].positive? ? georoc_stats[:imported] : georoc_stats[:fetched],
+      georoc_count: georoc_stats[:imported].to_i,
       radius_km: effective_radius_km,
       bbox: bbox_string,
       summary: summary
