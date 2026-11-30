@@ -81,10 +81,10 @@
           href="<%= geologic_unit.macrostrat_sift_url %>"
           target="_blank"
           rel="noopener noreferrer"
-          title="Inspect primary geological map unit on Macrostrat Sift"
+          title="Inspect primary geological map unit"
           class="shrink-0 font-mono text-[11px] px-2 py-0.5 rounded-md bg-white hover:bg-stone-50 border border-stone-200 text-[#1E4E79] hover:underline transition-colors"
         >
-          Macrostrat #<%= geologic_unit.macrostrat_id %> &#8599;
+          <%= geologic_unit.external_unit_badge_label %> &#8599;
         </a>
       </div>
 
@@ -102,12 +102,13 @@
 
       <% catchment_meta = local_assigns[:sample]&.catchment_metadata %>
       <% if catchment_meta.is_a?(Hash) && catchment_meta.any? %>
+        <% is_merit = catchment_meta["source"] == "merit_hydro" %>
         <div class="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] text-[#1E4E79]" data-upstream-catchment-provenance>
           <span class="px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold bg-sky-50 border border-sky-200 text-[#1E4E79]">
-            USGS NLDI Upstream Basin
+            <%= is_merit ? "MERIT-Hydro Upstream Basin" : "USGS NLDI Upstream Basin" %>
           </span>
           <span>
-            COMID <strong class="font-mono"><%= catchment_meta["comid"] || "—" %></strong>
+            <%= is_merit ? "Basin" : "COMID" %> <strong class="font-mono"><%= catchment_meta["comid"] || "—" %></strong>
             <% if catchment_meta["gnis_name"].present? %>
               · <%= catchment_meta["gnis_name"] %>
             <% end %>

@@ -23,7 +23,7 @@ class SoilProfileLookupJob < ApplicationJob
 
     if sample.upstream_catchment.nil? &&
         defined?(FluvialCatchmentLookupJob) &&
-        Clients::UsgsNldiClient.eligible_alluvial_sample?(sample)
+        Clients::UsgsNldiClient.eligible_global_alluvial_sample?(sample)
       FluvialCatchmentLookupJob.perform_later(sample.id)
     end
 

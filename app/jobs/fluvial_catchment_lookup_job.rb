@@ -6,9 +6,15 @@ class FluvialCatchmentLookupJob < ApplicationJob
   def perform(user_sample_id)
     sample = UserSample.find_by(id: user_sample_id)
     return nil if sample.nil?
-    return nil unless Clients::UsgsNldiClient.eligible_alluvial_sample?(sample)
+    return nil unless Clients::UsgsNldiClient.eligible_global_alluvial_sample?(sample)
 
-    basin = Clients::UsgsNldiClient.lookup(lat: sample.latitude, lng: sample.longitude)
+    lat = sample.latitude.to_f
+    lng = sample.longitude.to_f
+    basin = if Clients::UsgsNldiClient.us_coordinates?(lat, lng)
+      Clients::UsgsNldiClient.lookup(lat: lat, lng: lng)
+    elsif defined?(Clients::MeritWatershedClient)
+      Clients::MeritWatershedClient.lookup(lat: lat, lng: lng)
+    end
     return nil if basin.nil? || basin.boundary.nil?
 
     sample.update!(

@@ -118,6 +118,20 @@ class BlendsController < ApplicationController
     render json: { error: e.message }, status: :unprocessable_content
   end
 
+  def export_insight_xml
+    blend_result, recipe_title = build_export_blend
+    xml_payload = Exporters::InsightXmlSerializer.from_blend(
+      blend_result,
+      recipe_title: recipe_title
+    )
+    slug = export_slug(recipe_title || blend_result.default_recipe_title)
+
+    response.headers["Content-Disposition"] = %(attachment; filename="#{slug}-insight.xml")
+    render body: xml_payload, content_type: "application/xml; charset=utf-8"
+  rescue ArgumentError => e
+    render json: { error: e.message }, status: :unprocessable_content
+  end
+
   private
 
   def load_available_samples

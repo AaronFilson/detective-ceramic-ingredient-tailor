@@ -4,6 +4,7 @@ class GeologicUnit < ApplicationRecord
   IGNORED_LITHOLOGY_KEYS = %w[
     id lith_id unit_id prop proportion color colour descrip description refs scale
     ref_title ref_authors ref_year ref_source isbn_doi b_int_name t_int_name url
+    provider_code provider_label
   ].freeze
   QUATERNARY_MAX_MA = 2.58
   MAP_SCALE_LABELS = {
@@ -41,7 +42,17 @@ class GeologicUnit < ApplicationRecord
   end
 
   def macrostrat_sift_url
+    meta = lithology.is_a?(Hash) ? lithology : {}
+    if meta["provider_code"].present? && meta["url"].to_s.match?(/\Ahttps?:\/\/\S+\z/i)
+      return meta["url"].to_s
+    end
+
     "https://macrostrat.org/sift/#/map_object/#{macrostrat_id}"
+  end
+
+  def external_unit_badge_label
+    meta = lithology.is_a?(Hash) ? lithology : {}
+    meta["provider_label"].presence || "Macrostrat ##{macrostrat_id}"
   end
 
   def macrostrat_source_url

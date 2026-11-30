@@ -32,6 +32,23 @@ class SampleExportsController < ActionController::API
     render json: { error: e.message }, status: :unprocessable_content
   end
 
+  # GET /samples/:id/export/insight_xml
+  def insight_xml
+    assay_result = @sample.latest_assay_result
+    return render_not_found("No assay result available for sample #{@sample.id}") if assay_result.nil?
+
+    payload = Exporters::InsightXmlSerializer.call(assay_result)
+    filename = "#{sample_slug}-insight.xml"
+    response.headers["Content-Disposition"] = if download_requested?
+      %(attachment; filename="#{filename}")
+    else
+      %(inline; filename="#{filename}")
+    end
+    render body: payload, content_type: "application/xml; charset=utf-8"
+  rescue ArgumentError => e
+    render json: { error: e.message }, status: :unprocessable_content
+  end
+
   # GET /samples/:id/export/geojson
   def geojson
     assay_result = @sample.latest_assay_result

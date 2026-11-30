@@ -422,9 +422,11 @@ class GeologyReviewP1Track2Test < ActiveSupport::TestCase
     assert est.reasoning_log.any? { |l| l.include?("Tier 0b hit") && l.include?("23989415") }
     assert_operator est.oxides["Al2O3"], :>, 21.0
 
-    # Non-US alluvial clay (Mashiko, Japan) gracefully skips NLDI with zero HTTP calls
+    # Non-US alluvial clay (Mashiko, Japan) skips USGS NLDI and routes to MERIT-Hydro
     WebMock.reset!
     nldi_guard_stub = stub_request(:get, %r{api\.water\.usgs\.gov})
+    merit_stub = stub_request(:get, %r{mghydro\.com/app/watershed_api})
+      .to_return(status: 200, body: { type: "FeatureCollection", features: [] }.to_json, headers: { "Content-Type" => "application/json" })
     japan_sample = UserSample.create!(
       title: "Mashiko River Alluvial Clay",
       material_category: :wild_clay,
@@ -433,6 +435,7 @@ class GeologyReviewP1Track2Test < ActiveSupport::TestCase
     )
     assert_nil FluvialCatchmentLookupJob.perform_now(japan_sample.id)
     assert_not_requested nldi_guard_stub
+    assert_requested merit_stub, times: 1
   end
 
   private

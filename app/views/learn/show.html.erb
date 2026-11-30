@@ -1,0 +1,321 @@
+<% content_for :title, "Field, Mineralogy & Glaze Science Guide — DCI Tailor" %>
+
+<div class="flex flex-col flex-1 min-h-0 lg:h-screen bg-[#F5F0E6]">
+  <%# Top Studio Header Bar %>
+  <header class="shrink-0 bg-[#1F1B18] text-[#FAF7F2] border-b border-stone-800 px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3 z-20">
+    <%= link_to root_path, class: "flex items-center gap-2.5 group focus:outline-none" do %>
+      <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#B84A27] text-[#FAF7F2] shadow-inner font-mono text-xs font-bold tracking-tight group-hover:bg-[#C85A32] transition-colors">
+        SiO₂
+      </span>
+      <div class="leading-tight">
+        <div class="flex items-center gap-2">
+          <span class="font-semibold tracking-tight text-sm sm:text-base text-[#FAF7F2]">DCI Tailor</span>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-mono uppercase tracking-wider bg-emerald-950/90 text-emerald-200 border border-emerald-700/70">
+            Field &amp; Science Library
+          </span>
+        </div>
+        <div class="text-[11px] text-stone-400">World Ceramic Districts, Optical Mineralogy, Phase Equilibria &amp; Lab Scripts</div>
+      </div>
+    <% end %>
+
+    <div class="flex items-center gap-2 flex-wrap">
+      <%= link_to "Spatial Atlas",
+        atlas_path,
+        class: "px-3 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-200 border border-stone-700 text-xs font-medium transition-colors" %>
+      <%= link_to "Methodology",
+        methodology_path,
+        class: "px-3 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-200 border border-stone-700 text-xs font-medium transition-colors" %>
+      <%= link_to "Blend Builder",
+        blends_path,
+        class: "px-3 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-200 border border-stone-700 text-xs font-medium transition-colors" %>
+      <%= link_to "← Studio Workbench",
+        root_path,
+        class: "px-3 py-1.5 rounded-lg bg-[#B84A27] hover:bg-[#C85A32] text-[#FAF7F2] text-xs font-semibold transition-colors" %>
+      <%= render "shared/auth_header_controls" %>
+    </div>
+  </header>
+
+  <main class="flex-1 min-h-0 overflow-y-auto studio-scroll px-4 sm:px-6 py-6">
+    <div class="max-w-7xl mx-auto space-y-6 pb-14">
+      <% if flash[:notice].present? %>
+        <div class="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs font-medium text-emerald-950">
+          <%= flash[:notice] %>
+        </div>
+      <% end %>
+      <% if flash[:alert].present? %>
+        <div class="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-xs font-medium text-red-900" role="alert">
+          <%= flash[:alert] %>
+        </div>
+      <% end %>
+
+      <%# Hero Overview + Section Navigation %>
+      <section class="rounded-2xl bg-[#FCFBF8] border border-[#D6C7B2] p-5 sm:p-6 shadow-sm space-y-4">
+        <div class="space-y-1.5">
+          <div class="font-mono text-[11px] uppercase tracking-widest text-[#963B1D] font-bold">
+            Open Educational Ecosystem &amp; Global Ceramic Raw Materials
+          </div>
+          <h1 class="text-xl sm:text-2xl font-extrabold text-stone-950 tracking-tight">
+            Field Prospecting, Mineralogy &amp; Silicate Glaze Science Guide
+          </h1>
+          <p class="text-xs sm:text-sm text-stone-700 leading-relaxed max-w-4xl">
+            Explore historic clay, porcelain stone, and feldspar districts across <strong>Canada, the UK &amp; Ireland, Germany/Austria/Switzerland (DACH), Australia, New Zealand, South Africa, and Japan</strong>, alongside open-access petrography thin sections, ternary phase diagrams, glaze chemistry libraries, and reproducible Python/R scripts.
+          </p>
+        </div>
+
+        <nav aria-label="Learn sections" class="flex flex-wrap gap-2 text-xs pt-1">
+          <a href="#sec-world-tour" class="px-3 py-1.5 rounded-lg bg-[#FAF7F2] hover:bg-stone-200/70 border border-[#D6C7B2] font-semibold text-stone-800">1. World Ceramic Geology Tour (1-Click Load)</a>
+          <a href="#sec-glaze-science" class="px-3 py-1.5 rounded-lg bg-[#FAF7F2] hover:bg-stone-200/70 border border-[#D6C7B2] font-semibold text-stone-800">2. Phase Equilibria &amp; Glaze Tools</a>
+          <a href="#sec-petrography" class="px-3 py-1.5 rounded-lg bg-[#FAF7F2] hover:bg-stone-200/70 border border-[#D6C7B2] font-semibold text-stone-800">3. Optical Mineralogy &amp; Clay XRD OER</a>
+          <a href="#sec-intl-surveys" class="px-3 py-1.5 rounded-lg bg-[#FAF7F2] hover:bg-stone-200/70 border border-[#D6C7B2] font-semibold text-stone-800">4. International Geological Survey Portals</a>
+          <a href="#sec-lab-scripts" class="px-3 py-1.5 rounded-lg bg-[#FAF7F2] hover:bg-stone-200/70 border border-[#D6C7B2] font-semibold text-stone-800">5. Python &amp; R Lab Starter Scripts</a>
+        </nav>
+      </section>
+
+      <%# 1. World Ceramic Geology Tour (1-Click Benchmarks) %>
+      <section id="sec-world-tour" class="rounded-2xl bg-[#FCFBF8] border border-[#D6C7B2] p-5 sm:p-6 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="font-mono text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#B84A27]/12 text-[#963B1D] border border-[#B84A27]/25">
+              Interactive Field Trip
+            </span>
+            <h2 class="mt-1 text-base sm:text-lg font-bold text-stone-950">
+              1. World Ceramic Districts — 1-Click Workbench Benchmarks
+            </h2>
+            <p class="text-xs text-stone-600">
+              Load published whole-rock and clay analyses from classic international ceramic districts directly into your Studio Workbench to inspect Seger UMF, Stull coordinates, CAS eutectics, or Digitalfire Insight XML exports.
+            </p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4" data-world-ceramic-benchmarks>
+          <% @benchmarks.each do |bm| %>
+            <article class="rounded-xl border border-[#D6C7B2] bg-[#FAF7F2] p-4 flex flex-col justify-between space-y-3" data-benchmark-card="<%= bm.key %>">
+              <div class="space-y-2">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="font-mono text-[10px] font-bold uppercase tracking-wider text-[#1E4E79]">
+                      <%= bm.country %> · <%= bm.region %>
+                    </div>
+                    <h3 class="text-sm font-bold text-stone-900 leading-snug">
+                      <%= bm.name %>
+                    </h3>
+                  </div>
+                  <span class="shrink-0 px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-white border border-[#D6C7B2] text-stone-700">
+                    <%= bm.material_category == "crushed_rock" ? "Rock / Stone" : "Clay" %>
+                  </span>
+                </div>
+
+                <div class="font-mono text-[11px] rounded-lg bg-white border border-[#E8DFD0] px-2.5 py-1.5 text-stone-800 flex flex-wrap gap-x-2.5 gap-y-0.5 tabular-nums">
+                  <span>SiO₂ <strong><%= format("%.1f%%", bm.oxides["SiO2"]) %></strong></span>
+                  <span>Al₂O₃ <strong><%= format("%.1f%%", bm.oxides["Al2O3"]) %></strong></span>
+                  <span>Fe₂O₃ <strong><%= format("%.2f%%", bm.oxides["Fe2O3"]) %></strong></span>
+                  <span>K₂O+Na₂O <strong><%= format("%.1f%%", bm.oxides["K2O"] + bm.oxides["Na2O"]) %></strong></span>
+                  <span>LOI <strong><%= format("%.1f%%", bm.oxides["LOI"]) %></strong></span>
+                </div>
+
+                <p class="text-xs text-stone-800 font-medium leading-snug">
+                  <%= bm.ceramic_tradition %>
+                </p>
+                <p class="text-[11px] text-stone-600 leading-relaxed">
+                  <strong>Geology:</strong> <%= bm.geologic_setting %>.<br>
+                  <strong>Kiln Note:</strong> <%= bm.studio_firing_note %>
+                </p>
+              </div>
+
+              <div class="pt-2 border-t border-[#E8DFD0] flex items-center justify-between gap-2">
+                <a
+                  href="<%= bm.survey_url %>"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="font-mono text-[10px] font-semibold text-stone-600 hover:text-[#1E4E79] hover:underline truncate"
+                >
+                  <%= bm.survey_agency %> &#8599;
+                </a>
+
+                <%= button_to "Load in Workbench",
+                  import_learn_benchmark_path(bm.key),
+                  method: :post,
+                  class: "shrink-0 px-3 py-1.5 rounded-lg bg-[#1E4E79] hover:bg-[#163B5C] text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer" %>
+              </div>
+            </article>
+          <% end %>
+        </div>
+      </section>
+
+      <%# 2. Silicate Phase Equilibria & Glaze Science Ecosystem %>
+      <section id="sec-glaze-science" class="rounded-2xl bg-[#FCFBF8] border border-[#D6C7B2] p-5 sm:p-6 shadow-sm space-y-4">
+        <div>
+          <span class="font-mono text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#1E4E79]/12 text-[#1E4E79] border border-[#1E4E79]/25">
+            Ceramic Chemistry &amp; Phase Diagrams
+          </span>
+          <h2 class="mt-1 text-base sm:text-lg font-bold text-stone-950">
+            2. Silicate Phase Equilibria, Digitalfire &amp; Glazy Interoperability
+          </h2>
+          <p class="text-xs text-stone-600">
+            Connect DCI Tailor's Seger UMF, CAS eutectic projections, and Digitalfire Insight `.xml` files directly into open ceramic reference tools.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <% learn_glaze_science_resources.each do |item| %>
+            <a
+              href="<%= item[:url] %>"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="group rounded-xl border border-[#D6C7B2] bg-[#FAF7F2] hover:bg-white p-4 space-y-1.5 transition-colors block"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-sm font-bold text-stone-900 group-hover:text-[#1E4E79] transition-colors">
+                  <%= item[:title] %> &#8599;
+                </h3>
+                <span class="shrink-0 px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-white border border-[#E8DFD0] text-[#963B1D]">
+                  <%= item[:badge] %>
+                </span>
+              </div>
+              <p class="text-xs text-stone-600 leading-relaxed">
+                <%= item[:description] %>
+              </p>
+            </a>
+          <% end %>
+        </div>
+      </section>
+
+      <%# 3. Optical Petrography, Mineralogy & Clay XRD OER %>
+      <section id="sec-petrography" class="rounded-2xl bg-[#FCFBF8] border border-[#D6C7B2] p-5 sm:p-6 shadow-sm space-y-4">
+        <div>
+          <span class="font-mono text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-900/10 text-emerald-950 border border-emerald-800/20">
+            University Petrology &amp; Rockhounding OER
+          </span>
+          <h2 class="mt-1 text-base sm:text-lg font-bold text-stone-950">
+            3. Optical Thin Sections, Hand-Specimen Mineralogy &amp; Clay XRD Guides
+          </h2>
+          <p class="text-xs text-stone-600">
+            Free, peer-reviewed mineralogy textbooks, interactive PPL/XPL polarizing microscope collections, and USGS X-ray diffraction identification keys.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <% learn_petrography_resources.each do |item| %>
+            <a
+              href="<%= item[:url] %>"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="group rounded-xl border border-[#D6C7B2] bg-[#FAF7F2] hover:bg-white p-4 space-y-1.5 transition-colors block"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-sm font-bold text-stone-900 group-hover:text-[#1E4E79] transition-colors">
+                  <%= item[:title] %> &#8599;
+                </h3>
+                <span class="shrink-0 px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-white border border-[#E8DFD0] text-emerald-900">
+                  <%= item[:badge] %>
+                </span>
+              </div>
+              <p class="text-xs text-stone-600 leading-relaxed">
+                <%= item[:description] %>
+              </p>
+            </a>
+          <% end %>
+        </div>
+      </section>
+
+      <%# 4. International Geological Survey Portals %>
+      <section id="sec-intl-surveys" class="rounded-2xl bg-[#FCFBF8] border border-[#D6C7B2] p-5 sm:p-6 shadow-sm space-y-4">
+        <div>
+          <span class="font-mono text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-900/10 text-indigo-950 border border-indigo-800/20">
+            Global Open Geochemistry &amp; OGC Maps
+          </span>
+          <h2 class="mt-1 text-base sm:text-lg font-bold text-stone-950">
+            4. National Geological Surveys &amp; Geochemical Atlases Outside the US
+          </h2>
+          <p class="text-xs text-stone-600">
+            DCI Tailor pairs Macrostrat, ISRIC SoilGrids, MERIT-Hydro global watersheds, and OpenStreetMap Overpass quarries with national OGC map services and open CSV importers (`bin/rails "geochem:import_international_csv[file.csv,source]"`).
+          </p>
+        </div>
+
+        <div class="overflow-x-auto rounded-xl border border-[#D6C7B2] bg-white">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-[#FAF7F2] border-b border-[#E8DFD0] text-[10px] uppercase tracking-wider text-stone-500">
+                <th class="py-2.5 pl-4 pr-3 font-semibold">Region</th>
+                <th class="py-2.5 px-3 font-semibold">Primary Survey &amp; Open Data Portals</th>
+                <th class="py-2.5 pl-3 pr-4 font-semibold">Key Ceramic Formations &amp; Datasets</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-stone-100">
+              <% learn_international_portals.each do |portal| %>
+                <tr class="hover:bg-[#FAF7F2]/60">
+                  <td class="py-2.5 pl-4 pr-3 font-bold text-stone-900 whitespace-nowrap">
+                    <%= portal[:region] %>
+                  </td>
+                  <td class="py-2.5 px-3">
+                    <a href="<%= portal[:url] %>" target="_blank" rel="noopener noreferrer" class="font-semibold text-[#1E4E79] hover:underline">
+                      <%= portal[:agencies] %> &#8599;
+                    </a>
+                  </td>
+                  <td class="py-2.5 pl-3 pr-4 text-stone-600 leading-relaxed">
+                    <%= portal[:highlights] %>
+                  </td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <%# 5. University Data-Science Lab Starter Scripts %>
+      <section id="sec-lab-scripts" class="rounded-2xl bg-[#FCFBF8] border border-[#D6C7B2] p-5 sm:p-6 shadow-sm space-y-4">
+        <div>
+          <span class="font-mono text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-stone-800 text-amber-200">
+            Reproducible Computational Geochemistry
+          </span>
+          <h2 class="mt-1 text-base sm:text-lg font-bold text-stone-950">
+            5. Python &amp; R Starter Scripts for DCI Tailor CSV / GeoJSON Exports
+          </h2>
+          <p class="text-xs text-stone-600">
+            Copy-paste starter workflows for undergraduate petrology labs and graduate ceramic-archaeometry courses using Aitchison log-ratios (`CLR` / `ILR`), Nesbitt &amp; Young `CIA`, and ternary phase plots.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="rounded-xl border border-[#D6C7B2] bg-[#1F1B18] text-[#FAF7F2] p-4 space-y-2.5" data-controller="clipboard" data-python-lab-snippet>
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono text-xs font-bold text-amber-200">Python 3 · pandas / numpy / pyrolite</span>
+              <div class="flex items-center gap-2">
+                <span data-clipboard-target="feedback" class="text-[11px] font-semibold text-emerald-300 hidden"></span>
+                <button
+                  type="button"
+                  data-action="click->clipboard#copyText"
+                  data-clipboard-text-param="<%= learn_python_snippet %>"
+                  data-clipboard-default-label-param="Copy Python"
+                  class="px-2.5 py-1 rounded bg-stone-800 hover:bg-stone-700 border border-stone-600 text-[11px] font-mono text-[#FAF7F2] cursor-pointer"
+                >
+                  Copy Python
+                </button>
+              </div>
+            </div>
+            <pre class="font-mono text-[11px] leading-relaxed overflow-x-auto text-stone-200"><code><%= learn_python_snippet %></code></pre>
+          </div>
+
+          <div class="rounded-xl border border-[#D6C7B2] bg-[#1F1B18] text-[#FAF7F2] p-4 space-y-2.5" data-controller="clipboard" data-r-lab-snippet>
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono text-xs font-bold text-sky-200">R · compositions / GCDkit</span>
+              <div class="flex items-center gap-2">
+                <span data-clipboard-target="feedback" class="text-[11px] font-semibold text-emerald-300 hidden"></span>
+                <button
+                  type="button"
+                  data-action="click->clipboard#copyText"
+                  data-clipboard-text-param="<%= learn_r_snippet %>"
+                  data-clipboard-default-label-param="Copy R Script"
+                  class="px-2.5 py-1 rounded bg-stone-800 hover:bg-stone-700 border border-stone-600 text-[11px] font-mono text-[#FAF7F2] cursor-pointer"
+                >
+                  Copy R Script
+                </button>
+              </div>
+            </div>
+            <pre class="font-mono text-[11px] leading-relaxed overflow-x-auto text-stone-200"><code><%= learn_r_snippet %></code></pre>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>

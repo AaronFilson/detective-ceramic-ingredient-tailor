@@ -140,6 +140,10 @@ class RegionalAtlasSyncJobTest < ActiveJob::TestCase
     setting = StudioSetting.current
     mrds_stub = stub_mrds_response(features: [])
     sb_stub = stub_request(:get, SCIENCEBASE_CATALOG_PATTERN)
+    stub_request(:post, "https://overpass-api.de/api/interpreter")
+      .to_return(status: 200, body: { elements: [] }.to_json, headers: { "Content-Type" => "application/json" })
+    stub_request(:get, %r{portal\.earthchem\.org/ecapi/samples})
+      .to_return(status: 200, body: { features: [] }.to_json, headers: { "Content-Type" => "application/json" })
 
     result = RegionalAtlasSyncJob.perform_now(
       setting.id,

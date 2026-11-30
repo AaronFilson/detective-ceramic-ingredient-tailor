@@ -52,6 +52,16 @@ class MineralOccurrencesController < ApplicationController
       radius_km: radius_km,
       force_refresh: true
     )
+    osm_records = if !Clients::UsgsNldiClient.us_coordinates?(lat, lng) && defined?(Clients::OverpassQuarryClient)
+      Clients::OverpassQuarryClient.search_nearby(
+        lat: lat,
+        lng: lng,
+        radius_km: radius_km,
+        force_refresh: true
+      )
+    else
+      []
+    end
     mindat_records = if Clients::MindatClient.configured?
       Clients::MindatClient.search_nearby(
         lat: lat,
@@ -65,7 +75,7 @@ class MineralOccurrencesController < ApplicationController
 
     display_radius_km = [ radius_km, CARD_MIN_DISPLAY_RADIUS_KM ].max
     occurrences = fetch_nearby(lat: lat, lng: lng, radius_km: display_radius_km, limit: CARD_LIMIT)
-    refresh_status = build_refresh_status(mrds_records.size, mindat_records.size)
+    refresh_status = build_refresh_status(mrds_records.size, mindat_records.size, osm_records.size)
 
     respond_to do |format|
       format.turbo_stream do
@@ -86,6 +96,7 @@ class MineralOccurrencesController < ApplicationController
           message: refresh_status,
           refreshed_counts: {
             usgs_mrds: mrds_records.size,
+            osm_overpass: osm_records.size,
             mindat: mindat_records.size
           },
           mineral_occurrences: serialize_occurrences(occurrences, lat, lng)
@@ -142,11 +153,12 @@ class MineralOccurrencesController < ApplicationController
     6371.0 * 2.0 * Math.atan2(Math.sqrt(a), Math.sqrt(1.0 - a))
   end
 
-  def build_refresh_status(mrds_count, mindat_count)
+  def build_refresh_status(mrds_count, mindat_count, osm_count = 0)
+    osm_clause = osm_count.positive? ? ", #{osm_count} OpenStreetMap quarry/mine" : ""
     if Clients::MindatClient.configured?
-      "Live refresh complete: #{mrds_count} USGS MRDS and #{mindat_count} Mindat.org occurrence(s) synced."
+      "Live refresh complete: #{mrds_count} USGS MRDS#{osm_clause} and #{mindat_count} Mindat.org occurrence(s) synced."
     else
-      "Live refresh complete: #{mrds_count} USGS MRDS occurrence(s) synced (set MINDAT_API_TOKEN to also query Mindat.org)."
+      "Live refresh complete: #{mrds_count} USGS MRDS#{osm_clause} occurrence(s) synced (set MINDAT_API_TOKEN to also query Mindat.org)."
     end
   end
 

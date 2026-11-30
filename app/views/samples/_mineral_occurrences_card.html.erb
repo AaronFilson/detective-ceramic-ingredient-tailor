@@ -21,8 +21,12 @@
       [ "USGS MRDS", "bg-[#1E4E79]/10 text-[#1E4E79] border-[#1E4E79]/25" ]
     when "mindat"
       [ "Mindat.org", "bg-[#B84A27]/12 text-[#963B1D] border-[#B84A27]/25" ]
+    when "osm_overpass"
+      [ "OSM Quarry", "bg-emerald-900/10 text-emerald-950 border-emerald-700/25" ]
     when "pnw_curated_atlas"
       [ "PNW Atlas", "bg-amber-900/10 text-amber-950 border-amber-800/20" ]
+    when "intl_curated_atlas"
+      [ "World Atlas", "bg-indigo-900/10 text-indigo-950 border-indigo-800/20" ]
     else
       [ src.to_s.tr("_", " ").titleize, "bg-stone-100 text-stone-700 border-stone-200" ]
     end
