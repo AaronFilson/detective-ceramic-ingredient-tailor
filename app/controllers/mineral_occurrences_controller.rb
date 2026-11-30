@@ -52,6 +52,17 @@ class MineralOccurrencesController < ApplicationController
       radius_km: radius_km,
       force_refresh: true
     )
+    regional_records = if defined?(Clients::RegionalMineralInventoryClient) &&
+        Clients::RegionalMineralInventoryClient.supported_coordinates?(lat, lng)
+      Clients::RegionalMineralInventoryClient.search_nearby(
+        lat: lat,
+        lng: lng,
+        radius_km: radius_km,
+        force_refresh: true
+      )
+    else
+      []
+    end
     osm_records = if !Clients::UsgsNldiClient.us_coordinates?(lat, lng) && defined?(Clients::OverpassQuarryClient)
       Clients::OverpassQuarryClient.search_nearby(
         lat: lat,
@@ -75,7 +86,7 @@ class MineralOccurrencesController < ApplicationController
 
     display_radius_km = [ radius_km, CARD_MIN_DISPLAY_RADIUS_KM ].max
     occurrences = fetch_nearby(lat: lat, lng: lng, radius_km: display_radius_km, limit: CARD_LIMIT)
-    refresh_status = build_refresh_status(mrds_records.size, mindat_records.size, osm_records.size)
+    refresh_status = build_refresh_status(mrds_records.size, mindat_records.size, osm_records.size + regional_records.size)
 
     respond_to do |format|
       format.turbo_stream do
@@ -96,6 +107,7 @@ class MineralOccurrencesController < ApplicationController
           message: refresh_status,
           refreshed_counts: {
             usgs_mrds: mrds_records.size,
+            regional_survey: regional_records.size,
             osm_overpass: osm_records.size,
             mindat: mindat_records.size
           },

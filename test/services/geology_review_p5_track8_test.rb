@@ -108,6 +108,8 @@ class GeologyReviewP5Track8Test < ActionDispatch::IntegrationTest
 
     stub_request(:get, %r{mrdata\.usgs\.gov/services/mrds})
       .to_return(status: 200, body: { type: "FeatureCollection", features: [] }.to_json, headers: { "Content-Type" => "application/json" })
+    stub_request(:get, %r{data\.geus\.dk/egdi/wfs})
+      .to_return(status: 200, body: { type: "FeatureCollection", features: [] }.to_json, headers: { "Content-Type" => "application/json" })
 
     results = MineralOccurrenceLookupJob.perform_now(50.4530, 7.6740, radius_km: 30)
     assert_requested overpass_stub, times: 1
@@ -279,10 +281,10 @@ class GeologyReviewP5Track8Test < ActionDispatch::IntegrationTest
     assert_in_delta 2.33, ec_assay.oxides["Fe2O3"], 0.05
   end
 
-  test "Track 8B: InternationalAtlasSeeder seeds all 7 international target regions and semicolon FOREGS CSV imports cleanly" do
+  test "Track 8B: InternationalAtlasSeeder seeds all international target regions and semicolon FOREGS CSV imports cleanly" do
     seeded = Ingestion::InternationalAtlasSeeder.call
-    assert_equal 34, seeded.assays.imported
-    assert_equal 23, seeded.occurrences.imported
+    assert_equal 56, seeded.assays.imported
+    assert_equal 38, seeded.occurrences.imported
 
     # Idempotent re-run creates 0 duplicates
     reseeded = Ingestion::InternationalAtlasSeeder.call
@@ -327,7 +329,7 @@ class GeologyReviewP5Track8Test < ActionDispatch::IntegrationTest
     # 1. Dedicated /learn page renders World Ceramic Districts, OER, and Python/R snippets
     get learn_path
     assert_response :success
-    assert_select "[data-world-ceramic-benchmarks] [data-benchmark-card]", 9
+    assert_select "[data-world-ceramic-benchmarks] [data-benchmark-card]", 13
     assert_includes response.body, "St Austell Cornwall Stone"
     assert_includes response.body, "Westerwald Salt-Glaze Stoneware Clay"
     assert_includes response.body, "Arita Izumiyama Porcelain Stone"

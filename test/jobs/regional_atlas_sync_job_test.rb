@@ -142,6 +142,8 @@ class RegionalAtlasSyncJobTest < ActiveJob::TestCase
     sb_stub = stub_request(:get, SCIENCEBASE_CATALOG_PATTERN)
     stub_request(:post, "https://overpass-api.de/api/interpreter")
       .to_return(status: 200, body: { elements: [] }.to_json, headers: { "Content-Type" => "application/json" })
+    stub_request(:get, %r{data\.geus\.dk/egdi/wfs})
+      .to_return(status: 200, body: { features: [] }.to_json, headers: { "Content-Type" => "application/json" })
     stub_request(:get, %r{portal\.earthchem\.org/ecapi/samples})
       .to_return(status: 200, body: { features: [] }.to_json, headers: { "Content-Type" => "application/json" })
 

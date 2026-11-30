@@ -22,33 +22,33 @@ module Clients
     DEFAULT_MAX_RETRIES = 1
     RETRYABLE_STATUSES = [ 429, *(500..599) ].freeze
 
-    # Multilingual OSM resource/name keyword mapping (English, German/DACH, Japanese)
+    # Multilingual OSM resource/name keyword mapping (English, German/DACH, Nordic SV/NO/DA/FI, Dutch NL, Japanese, Korean)
     MULTILINGUAL_COMMODITY_PATTERNS = [
-      [ /\b(?:kaolin\w*|china[\s_-]*clay|porzellanerde|カオリン)\b/i, "Kaolin" ],
-      [ /\b(?:ball[\s_-]*clay|木節|蛙目|gairome|kibushi)\b/i, "Ball Clay" ],
-      [ /\b(?:fire[\s_-]*clay|schamotte|chamotte)\b/i, "Fire Clay" ],
-      [ /\b(?:bentonit\w*|montmorillonit\w*|smectit\w*)\b/i, "Bentonite" ],
-      [ /\b(?:halloysit\w*)\b/i, "Kaolin" ],
-      [ /\b(?:clay|brick[\s_-]*earth|marl|ton|tongrube|lehm|mergel|粘土|陶土)\b/i, "Clay" ],
-      [ /\b(?:porcelain[\s_-]*stone|cornwall[\s_-]*stone|china[\s_-]*stone|陶石|izumiyama|amakusa)\b/i, "Feldspar" ],
-      [ /\b(?:feldspar|feldspat|pegmatit\w*|nepheline|syenit\w*|albit\w*|orthoclas\w*|microclin\w*|長石|珪長石)\b/i, "Feldspar" ],
-      [ /\b(?:lithium|spodumen\w*|petalit\w*|lepidolit\w*)\b/i, "Lithium" ],
-      [ /\b(?:quartz\w*|silica|quarz\w*|kieselsäure|flint|chert|珪石|石英)\b/i, "Quartz" ],
-      [ /\b(?:dolomit\w*|苦灰石)\b/i, "Dolomite" ],
-      [ /\b(?:limestone|chalk|marble|calcite|kalkstein|kalk|kreide|marmor|石灰\w*)\b/i, "Limestone" ],
-      [ /\b(?:talc|soapstone|steatit\w*|speckstein|talk\w*|pyrophyllit\w*|滑石|蝋石)\b/i, "Talc" ],
-      [ /\b(?:wollastonit\w*)\b/i, "Wollastonite" ],
-      [ /\b(?:magnesit\w*)\b/i, "Magnesite" ],
-      [ /\b(?:basalt\w*|diabas\w*|andesit\w*|玄武岩|安山岩)\b/i, "Basalt" ],
-      [ /\b(?:granit\w*|granodiorit\w*|rhyolit\w*|aplit\w*|花崗岩|流紋岩)\b/i, "Granite" ],
-      [ /\b(?:pumic\w*|perlit\w*|tuff|trass|bims\w*|scoria|軽石|凝灰岩)\b/i, "Pumice" ],
-      [ /\b(?:iron|hematit\w*|magnetit\w*|ochre|limonit\w*|eisen\w*|鉄)\b/i, "Iron" ],
-      [ /\b(?:mangan\w*|pyrolusit\w*)\b/i, "Manganese" ],
-      [ /\b(?:copper|chalcopyrit\w*|kupfer|銅)\b/i, "Copper" ],
-      [ /\b(?:cobalt|kobalt)\b/i, "Cobalt" ],
-      [ /\b(?:barit\w*|baryt\w*|schwerspat)\b/i, "Barite" ],
-      [ /\b(?:fluorit\w*|fluorspar|flussspat|蛍石)\b/i, "Fluorite" ],
-      [ /\b(?:tin|cassiterit\w*|zinn|錫)\b/i, "Tin" ]
+      [ /(?:kaolin\w*|kaoliini|china[\s_-]*clay|porzellanerde|カオリン|고령토|백토)/i, "Kaolin" ],
+      [ /(?:ball[\s_-]*clay|木節|蛙目|gairome|kibushi)/i, "Ball Clay" ],
+      [ /(?:fire[\s_-]*clay|eldfast[\s_-]*lera|ildfast[\s_-]*leire|schamotte|chamotte|내화점토)/i, "Fire Clay" ],
+      [ /(?:bentonit\w*|montmorillonit\w*|smectit\w*)/i, "Bentonite" ],
+      [ /(?:halloysit\w*)/i, "Kaolin" ],
+      [ /(?:\b(?:clay|brick[\s_-]*earth|marl|ton|tongrube|lehm|mergel|lera|lergrav|leire|leirgrav|ler|lergrav|savi|klei|kleigroeve|leem)\b|粘土|陶土|점토|옹기토)/i, "Clay" ],
+      [ /(?:porcelain[\s_-]*stone|cornwall[\s_-]*stone|china[\s_-]*stone|陶石|도석|izumiyama|amakusa)/i, "Feldspar" ],
+      [ /(?:feldspar|feldspat|fältspat|feltspat|maasälpä|veldspaat|pegmatit\w*|nepheline|syenit\w*|anorthosit\w*|albit\w*|orthoclas\w*|microclin\w*|長石|珪長石|장석)/i, "Feldspar" ],
+      [ /(?:lithium|spodumen\w*|petalit\w*|lepidolit\w*)/i, "Lithium" ],
+      [ /(?:quartz\w*|silica|quarz\w*|kvarts\w*|kvartsi|kwarts|kieselsäure|flint|chert|珪石|石英|규석|석영)/i, "Quartz" ],
+      [ /(?:dolomit\w*|dolomiitti|苦灰石|백운석)/i, "Dolomite" ],
+      [ /(?:limestone|chalk|marble|calcite|kalkstein|kalk|kreide|marmor|kalksten|kalkkikivi|kalksteen|krijt|石灰\w*|석회석)/i, "Limestone" ],
+      [ /(?:talc|soapstone|steatit\w*|speckstein|talk\w*|täljsten|kleberstein|vuolukivi|pyrophyllit\w*|滑石|蝋石|활석|납석)/i, "Talc" ],
+      [ /(?:wollastonit\w*|wollastoniitti)/i, "Wollastonite" ],
+      [ /(?:magnesit\w*)/i, "Magnesite" ],
+      [ /(?:basalt\w*|diabas\w*|andesit\w*|玄武岩|安山岩|현무암)/i, "Basalt" ],
+      [ /(?:granit\w*|graniitti|granodiorit\w*|rapakivi|larvikit\w*|rhyolit\w*|aplit\w*|花崗岩|流紋岩|화강암)/i, "Granite" ],
+      [ /(?:pumic\w*|perlit\w*|tuff|trass|bims\w*|scoria|軽石|凝灰岩|부석)/i, "Pumice" ],
+      [ /(?:\b(?:iron|hematit\w*|magnetit\w*|ochre|limonit\w*|eisen\w*|järn\w*|jern\w*|rauta)\b|鉄|철광)/i, "Iron" ],
+      [ /(?:mangan\w*|pyrolusit\w*)/i, "Manganese" ],
+      [ /(?:\b(?:copper|chalcopyrit\w*|kupfer|koppar|kobber|kupari)\b|銅|동광)/i, "Copper" ],
+      [ /(?:cobalt|kobalt|koboltti)/i, "Cobalt" ],
+      [ /(?:barit\w*|baryt\w*|schwerspat)/i, "Barite" ],
+      [ /(?:fluorit\w*|fluorspar|flussspat|flusspat|蛍石|형석)/i, "Fluorite" ],
+      [ /(?:\b(?:tin|cassiterit\w*|zinn|tenn)\b|錫)/i, "Tin" ]
     ].freeze
 
     EXCLUDED_NON_CERAMIC_RESOURCES = /\A(?:coal|lignite|peat|oil|gas|uranium|salt|halite|asphalt|bitumen)\z/i

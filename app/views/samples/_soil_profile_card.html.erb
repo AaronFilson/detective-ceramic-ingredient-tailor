@@ -289,7 +289,7 @@
               XRD
             </span>
             <h4 class="text-xs font-bold text-stone-900">
-              Regional Soil XRD Mineralogy (USGS DS-801)
+              Regional Soil XRD Mineralogy (<%= nearby_xrd.all? { |a| a.source.to_s == "usgs_ds801" } ? "USGS DS-801" : "Published Survey QXRD" %>)
             </h4>
           </div>
           <span class="font-mono text-[11px] text-stone-500">
@@ -319,6 +319,65 @@
           <% end %>
         </div>
       </div>
+    <% end %>
+  <% elsif soil_profile.present? && defined?(Chemistry::GlobalClayMineralogyService) %>
+    <% global_clay = Chemistry::GlobalClayMineralogyService.call(soil_profile: soil_profile, geologic_unit: local_assigns[:geologic_unit]) %>
+    <% if global_clay.present? %>
+      <%
+        prior_defs = [
+          { key: "quartz", label: "Quartz", color: "#C8B69E", value: global_clay.fractions["quartz"].to_f },
+          { key: "kaolinite", label: "Kaolinite", color: "#1E4E79", value: global_clay.fractions["kaolinite"].to_f },
+          { key: "illite", label: "Illite", color: "#B84A27", value: global_clay.fractions["illite"].to_f },
+          { key: "smectite", label: "Smectite", color: "#D97706", value: global_clay.fractions["smectite"].to_f },
+          { key: "chlorite", label: "Chlorite", color: "#4D7C0F", value: global_clay.fractions["chlorite"].to_f },
+          { key: "feldspar", label: "Feldspar", color: "#64748B", value: global_clay.fractions["feldspar"].to_f },
+          { key: "calcite", label: "Calcite", color: "#059669", value: global_clay.fractions["calcite"].to_f }
+        ].select { |m| m[:value] >= 0.8 }
+        prior_total = prior_defs.sum { |m| m[:value] }
+      %>
+      <% if prior_defs.any? && prior_total.positive? %>
+        <div class="rounded-xl border border-[#D6C7B2] bg-[#FAF7F2] px-4 py-3 space-y-2" data-global-clay-mineralogy-card>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-emerald-900/10 text-emerald-950 border border-emerald-800/20">
+                <%= global_clay.dominant_clay_family %>
+              </span>
+              <h4 class="text-xs font-bold text-stone-900">
+                Subsoil Clay-Mineralogy Prior
+              </h4>
+            </div>
+            <span class="font-mono text-[10px] text-stone-500" title="<%= global_clay.citation %>">
+              <%= global_clay.source_label %>
+            </span>
+          </div>
+
+          <div class="h-2.5 w-full rounded-full overflow-hidden flex bg-stone-200" role="img" aria-label="Estimated subsoil clay mineralogy breakdown">
+            <% prior_defs.each do |mineral| %>
+              <% width_pct = (mineral[:value] / prior_total * 100.0).round(1) %>
+              <div
+                style="width: <%= width_pct %>%; background-color: <%= mineral[:color] %>;"
+                title="<%= mineral[:label] %>: <%= number_with_precision(mineral[:value], precision: 1, strip_insignificant_zeros: true) %>%"
+              ></div>
+            <% end %>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-stone-700">
+            <% prior_defs.each do |mineral| %>
+              <span class="inline-flex items-center gap-1.5" data-prior-mineral="<%= mineral[:key] %>">
+                <span class="inline-block w-2 h-2 rounded-full shrink-0" style="background-color: <%= mineral[:color] %>;"></span>
+                <span class="font-medium"><%= mineral[:label] %></span>
+                <span class="font-mono font-semibold tabular-nums text-stone-900">
+                  <%= number_with_precision(mineral[:value], precision: 1, strip_insignificant_zeros: true) %>%
+                </span>
+              </span>
+            <% end %>
+          </div>
+
+          <p class="text-[11px] text-stone-600 leading-snug">
+            <%= global_clay.studio_note %>
+          </p>
+        </div>
+      <% end %>
     <% end %>
   <% end %>
 </div>
