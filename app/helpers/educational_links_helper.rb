@@ -6,7 +6,7 @@ module EducationalLinksHelper
 
   # Builds a clean Glazy.org recipe explorer link pre-scoped around a material or
   # blend's fired Seger UMF SiO2 and Al2O3 coordinates so potters can inspect
-  # crowd-tested fired glaze photos in the same Stull region.
+  # crowd-tested fired glaze photos along the same Si:Al slope on the Stull chart.
   def glazy_similar_umf_url(umf)
     return GLAZY_SEARCH_BASE_URL unless umf.is_a?(Hash)
 
@@ -14,14 +14,22 @@ module EducationalLinksHelper
     al2o3 = umf.dig("intermediates", "Al2O3") || umf["Al2O3"]
     return GLAZY_SEARCH_BASE_URL if sio2.blank? || al2o3.blank?
 
-    si_f = sio2.to_f.clamp(0.5, 12.0).round(2)
-    al_f = al2o3.to_f.clamp(0.05, 2.0).round(2)
+    raw_si = [ sio2.to_f, 0.01 ].max
+    raw_al = [ al2o3.to_f, 0.01 ].max
+    # Scale proportionally into Glazy's fired glaze domain [Al2O3 <= 1.5, SiO2 <= 12.0]
+    # so unfluxed clays/kaolins preserve their true molar Si:Al slope!
+    scale = [ 1.0, 1.5 / raw_al, 12.0 / raw_si ].min
+    si_f = (raw_si * scale).clamp(0.5, 12.0).round(2)
+    al_f = (raw_al * scale).clamp(0.05, 1.5).round(2)
+
     query = {
       base_type: 460,
-      SiO2_min: [ (si_f - 0.5).round(2), 0.5 ].max,
-      SiO2_max: (si_f + 0.5).round(2),
-      Al2O3_min: [ (al_f - 0.1).round(2), 0.02 ].max,
-      Al2O3_max: (al_f + 0.1).round(2)
+      analysisName: "umfAnalysis",
+      photo: "true",
+      sio2_min: [ (si_f - 0.5).round(2), 0.3 ].max,
+      sio2_max: (si_f + 0.5).round(2),
+      al2o3_min: [ (al_f - 0.1).round(2), 0.02 ].max,
+      al2o3_max: (al_f + 0.1).round(2)
     }
     "#{GLAZY_SEARCH_BASE_URL}?#{URI.encode_www_form(query)}"
   end
@@ -145,26 +153,30 @@ module EducationalLinksHelper
 
   def learn_python_snippet
     <<~PYTHON
-      import json
       import numpy as np
       import pandas as pd
 
-      # 1. Load a DCI Tailor Geochemistry CSV export (or CRM benchmark table)
+      # 1. Load a DCI Tailor Geochemistry CSV export (exact ScientificCsvSerializer headers)
       df = pd.read_csv("sample-geochemistry.csv")
-      oxides = ["SiO2", "Al2O3", "Fe2O3", "CaO", "MgO", "Na2O", "K2O", "TiO2", "P2O5", "MnO"]
+      ox_cols = [
+          "SiO2_wt_pct", "Al2O3_wt_pct", "Fe2O3_wt_pct", "CaO_wt_pct", "MgO_wt_pct",
+          "Na2O_wt_pct", "K2O_wt_pct", "TiO2_wt_pct", "P2O5_wt_pct", "MnO_wt_pct"
+      ]
 
-      # 2. Centered Log-Ratio (CLR) transform (Aitchison, 1986) for closed wt% data
-      comp = df[oxides].clip(lower=1e-4)
+      # 2. Centered Log-Ratio (CLR) transform (Aitchison, 1986) on 10-oxide anhydrous subcomposition
+      comp = df[ox_cols].clip(lower=5e-3)
       comp = comp.div(comp.sum(axis=1), axis=0) * 100.0
-      clr = np.log(comp).sub(np.log(comp).mean(axis=1), axis=0)
+      log_comp = np.log(comp)
+      clr = log_comp.sub(log_comp.mean(axis=1), axis=0)
 
-      # 3. Nesbitt & Young (1982) molar Chemical Index of Alteration (CIA)
-      mw = {"Al2O3": 101.96, "CaO": 56.08, "Na2O": 61.98, "K2O": 94.20}
-      moles = {k: df[k] / w for k, w in mw.items()}
-      df["CIA_molar"] = 100.0 * moles["Al2O3"] / (
-          moles["Al2O3"] + moles["CaO"] + moles["Na2O"] + moles["K2O"]
-      )
-      print(df[["sample_title", "SiO2", "Al2O3", "CIA_molar", "umf_si_al_ratio"]])
+      # 3. Nesbitt & Young (1982) + McLennan (1993) silicate CaO* molar CIA
+      m_al = df["Al2O3_wt_pct"] / 101.96
+      m_ca_ap = (df["CaO_wt_pct"] / 56.08 - (10.0 / 3.0) * (df["P2O5_wt_pct"] / 141.94)).clip(lower=0.0)
+      m_na = df["Na2O_wt_pct"] / 61.98
+      m_k  = df["K2O_wt_pct"] / 94.20
+      m_ca_star = np.where(df["LOI_wt_pct"] >= 2.5, np.minimum(m_ca_ap, m_na), m_ca_ap)
+      df["CIA_molar"] = (100.0 * m_al / (m_al + m_ca_star + m_na + m_k)).round(1)
+      print(df[["title", "SiO2_wt_pct", "Al2O3_wt_pct", "cia", "CIA_molar", "umf_si_al_molar"]])
     PYTHON
   end
 
@@ -174,15 +186,20 @@ module EducationalLinksHelper
 
       # 1. Read DCI Tailor tidy geochemistry CSV export
       dci <- read.csv("sample-geochemistry.csv", stringsAsFactors = FALSE)
-      ox_cols <- c("SiO2", "Al2O3", "Fe2O3", "CaO", "MgO", "Na2O", "K2O", "TiO2")
+      ox_cols <- c(
+        "SiO2_wt_pct", "Al2O3_wt_pct", "Fe2O3_wt_pct", "CaO_wt_pct", "MgO_wt_pct",
+        "Na2O_wt_pct", "K2O_wt_pct", "TiO2_wt_pct", "P2O5_wt_pct", "MnO_wt_pct"
+      )
 
-      # 2. Close simplex to 100% anhydrous basis & compute Isometric Log-Ratio (ILR)
-      X <- acomp(dci[, ox_cols])
+      # 2. Replace rounded zeros (Martin-Fernandez et al., 2003), close to 100%, & compute ILR
+      raw_mat <- as.matrix(dci[, ox_cols])
+      raw_mat[is.na(raw_mat) | raw_mat <= 0] <- 5e-3
+      X <- acomp(raw_mat)
       ilr_coords <- ilr(X)
 
       # 3. Plot CaO-Al2O3-SiO2 ceramic ternary projection
-      cas <- acomp(dci[, c("CaO", "Al2O3", "SiO2")])
-      plot(cas, pch = 19, col = "#1E4E79", main = "DCI Tailor CAS Ternary Projection")
+      cas_mat <- pmax(as.matrix(dci[, c("CaO_wt_pct", "Al2O3_wt_pct", "SiO2_wt_pct")]), 5e-3)
+      plot(acomp(cas_mat), pch = 19, col = "#1E4E79", main = "DCI Tailor CAS Ternary Projection")
     RSCRIPT
   end
 end

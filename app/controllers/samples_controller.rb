@@ -335,7 +335,8 @@ class SamplesController < ApplicationController
     @nearby_xrd_assays = ReferenceAssay
       .publicly_visible
       .where("xrd_mineralogy <> '{}'::jsonb")
-      .within_radius(@map_lat, @map_lng, 250_000)
+      .where("sample_media IS NULL OR LOWER(sample_media) <> 'rock'")
+      .within_radius(@map_lat, @map_lng, 75_000)
       .ordered_by_distance(@map_lat, @map_lng)
       .limit(5)
   end

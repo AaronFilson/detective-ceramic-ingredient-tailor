@@ -180,7 +180,7 @@ module Ingestion
     def import_batch_bulk(batch, errors)
       skipped = 0
       duplicate_in_batch = 0
-      records_by_ext_id = {}
+      records_by_pair = {}
       now = Time.current
 
       batch.each do |row, idx|
@@ -190,24 +190,31 @@ module Ingestion
           next
         end
 
-        ext_id = attrs[:external_id]
-        duplicate_in_batch += 1 if records_by_ext_id.key?(ext_id)
-        records_by_ext_id[ext_id] = attrs.merge(created_at: now, updated_at: now)
+        pair_key = [ attrs[:source].to_s, attrs[:external_id].to_s ]
+        duplicate_in_batch += 1 if records_by_pair.key?(pair_key)
+        records_by_pair[pair_key] = attrs.merge(created_at: now, updated_at: now)
       end
 
-      return { created: 0, updated: 0, skipped: skipped } if records_by_ext_id.empty?
+      return { created: 0, updated: 0, skipped: skipped } if records_by_pair.empty?
 
-      ext_ids = records_by_ext_id.keys
+      pairs = records_by_pair.keys
       created = 0
       updated = 0
 
       ReferenceAssay.transaction do
-        existing_map = ReferenceAssay.where(source: @source, external_id: ext_ids).pluck(:external_id).index_with(true)
-        created = ext_ids.count { |eid| !existing_map.key?(eid) }
-        updated = ext_ids.count { |eid| existing_map.key?(eid) } + duplicate_in_batch
+        existing_pairs = {}
+        pairs.group_by(&:first).each do |src, src_pairs|
+          eids = src_pairs.map(&:last)
+          ReferenceAssay.where(source: src, external_id: eids).pluck(:external_id).each do |eid|
+            existing_pairs[[ src, eid.to_s ]] = true
+          end
+        end
+
+        created = pairs.count { |pair| !existing_pairs.key?(pair) }
+        updated = pairs.count { |pair| existing_pairs.key?(pair) } + duplicate_in_batch
 
         ReferenceAssay.upsert_all(
-          records_by_ext_id.values,
+          records_by_pair.values,
           unique_by: :index_reference_assays_on_source_and_external_id
         )
       end
@@ -224,6 +231,10 @@ module Ingestion
         errors << { row: row_num, reason: "Missing or invalid latitude/longitude" }
         return nil
       end
+      if lat.abs < 1e-4 && lng.abs < 1e-4
+        errors << { row: row_num, reason: "Invalid Null Island (0, 0) coordinates" }
+        return nil
+      end
 
       raw_oxides, apparent_loi = extract_oxides_with_apparent_loi(normalized_row)
       if raw_oxides["SiO2"].nil? || !raw_oxides["SiO2"].positive? ||
@@ -232,16 +243,22 @@ module Ingestion
         return nil
       end
 
-      normalized_oxides = CeramicOxides.normalize(raw_oxides)
+      rock_type = extract_rock_type(normalized_row)
+      sample_media = extract_sample_media(normalized_row)
+      trace_elements_ppm = extract_trace_elements_ppm(normalized_row)
+      minor_oxides, direct_minor_oxides = extract_minor_oxides_with_direct(normalized_row, trace_elements_ppm)
+      direct_non_volatile_minor_sum = direct_minor_oxides
+        .slice(*Chemistry::UmfCalculator::MINOR_FIRED_OXIDES)
+        .values
+        .sum(&:to_f)
+      target_sum = direct_non_volatile_minor_sum >= 0.5 ? (100.0 - direct_non_volatile_minor_sum).clamp(10.0, 100.0) : 100.0
+
+      normalized_oxides = CeramicOxides.normalize(raw_oxides, target_sum: target_sum)
       if normalized_oxides.nil?
         errors << { row: row_num, reason: "Oxide total must be positive" }
         return nil
       end
 
-      rock_type = extract_rock_type(normalized_row)
-      sample_media = extract_sample_media(normalized_row)
-      trace_elements_ppm = extract_trace_elements_ppm(normalized_row)
-      minor_oxides = extract_minor_oxides(normalized_row, trace_elements_ppm)
       external_id = extract_external_id(normalized_row, lat, lng, rock_type, normalized_oxides)
       raw_metadata = build_raw_metadata(row)
       raw_metadata["apparent_loi_pct"] = apparent_loi if apparent_loi&.negative?
@@ -262,6 +279,7 @@ module Ingestion
         oxides: normalized_oxides,
         minor_oxides: minor_oxides,
         trace_elements_ppm: trace_elements_ppm,
+        xrd_mineralogy: {},
         raw_metadata: raw_metadata
       }
     end
@@ -460,7 +478,12 @@ module Ingestion
     end
 
     def extract_minor_oxides(normalized_row, trace_elements_ppm)
+      extract_minor_oxides_with_direct(normalized_row, trace_elements_ppm).first
+    end
+
+    def extract_minor_oxides_with_direct(normalized_row, trace_elements_ppm)
       minor = {}
+      direct_minor = {}
 
       # Pass 1: Direct minor oxide wt% columns
       normalized_row.each do |key, raw_val|
@@ -470,6 +493,7 @@ module Ingestion
         MINOR_OXIDE_PATTERNS.each do |oxide, pattern|
           if key.match?(pattern)
             minor[oxide] ||= val.round(4)
+            direct_minor[oxide] ||= val.round(4)
             break
           end
         end
@@ -482,13 +506,17 @@ module Ingestion
         val = parse_float(raw_val, allow_negative: false)
         if val&.positive?
           minor["F"] ||= val.round(4)
+          direct_minor["F"] ||= val.round(4)
           break
         end
       end
 
       if !minor.key?("F") && normalized_row.key?("f")
         val = parse_float(normalized_row["f"], allow_negative: false)
-        minor["F"] = val.round(4) if val&.positive? && val <= FLUORINE_BARE_WT_PCT_MAX
+        if val&.positive? && val <= FLUORINE_BARE_WT_PCT_MAX
+          minor["F"] = val.round(4)
+          direct_minor["F"] = val.round(4)
+        end
       end
 
       # Pass 2: Convert elemental ppm/wt% via CeramicOxides::MINOR_ELEMENT_TO_OXIDE_FACTORS when >= 0.01 wt%
@@ -503,7 +531,7 @@ module Ingestion
         minor[oxide] = oxide_wt_pct.round(4) if oxide_wt_pct >= MINOR_OXIDE_MIN_WT_PCT
       end
 
-      minor
+      [ minor, direct_minor ]
     end
 
     def extract_sample_media(normalized_row)

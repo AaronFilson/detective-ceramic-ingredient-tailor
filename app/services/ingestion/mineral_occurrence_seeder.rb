@@ -80,6 +80,9 @@ module Ingestion
 
       return nil if name.nil? || external_id.nil?
       return nil if lat.nil? || lng.nil? || !lat.between?(-90.0, 90.0) || !lng.between?(-180.0, 180.0)
+      return nil if lat.abs < 1e-4 && lng.abs < 1e-4
+
+      external_id = external_id.gsub(/\s+/, " ").strip if source == "bc_minfile"
 
       {
         source: source,

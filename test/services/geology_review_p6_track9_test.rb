@@ -17,7 +17,7 @@ class GeologyReviewP6Track9Test < ActionDispatch::IntegrationTest
     assert_equal :gsj_japan, Clients::InternationalGeologyClient.region_for(33.1910, 129.9030)
 
     # 1. Sweden SGU OGC API - Features
-    sgu_stub = stub_request(:get, %r{api\.sgu\.se/oppnadata/berggrund/ogc/features/v1/collections/berggrundsytor/items})
+    sgu_stub = stub_request(:get, %r{api\.sgu\.se/oppnadata/berggrund50k-250k/ogc/features/v1/collections/geologisk-enhet-yta/items})
       .to_return(
         status: 200,
         headers: { "Content-Type" => "application/geo+json" },
@@ -43,8 +43,8 @@ class GeologyReviewP6Track9Test < ActionDispatch::IntegrationTest
     assert_equal "SGU Sweden", se_unit.external_unit_badge_label
     assert_includes se_unit.lithology_terms, "pegmatite"
 
-    # 2. Finland GTK WFS
-    gtk_stub = stub_request(:get, %r{gtkdata\.gtk\.fi/arcgis/services/GTKTietotuotteet/SuomenKallioperakartta200k/MapServer/WFSServer})
+    # 2. Finland GTK ArcGIS REST / WFS
+    gtk_stub = stub_request(:get, %r{gtkdata\.gtk\.fi/arcgis/services/GTKTietotuotteet/SuomenKallioperakartta200k/MapServer/0/query})
       .to_return(
         status: 200,
         headers: { "Content-Type" => "application/json" },
@@ -69,7 +69,7 @@ class GeologyReviewP6Track9Test < ActionDispatch::IntegrationTest
     assert_equal "GTK Finland 200k", fi_unit.external_unit_badge_label
 
     # 3. Norway NGU WFS
-    ngu_stub = stub_request(:get, %r{geo\.ngu\.no/mapserver/BerggrunnN250WFS})
+    ngu_stub = stub_request(:get, %r{geo\.ngu\.no/mapserver/BerggrunnWFS})
       .to_return(
         status: 200,
         headers: { "Content-Type" => "application/json" },
@@ -117,31 +117,37 @@ class GeologyReviewP6Track9Test < ActionDispatch::IntegrationTest
     assert_includes nl_unit.name, "Ooivaaggrond"
     assert_equal "PDOK BRO 50k", nl_unit.external_unit_badge_label
 
-    # 5. South Korea KIGAM WMS GetFeatureInfo
-    kigam_stub = stub_request(:get, %r{data\.kigam\.re\.kr/ogc/wms})
-      .to_return(
-        status: 200,
-        headers: { "Content-Type" => "application/json" },
-        body: {
-          type: "FeatureCollection",
-          features: [
-            {
-              type: "Feature",
-              properties: {
-                code: "KR-HADONG-AN",
-                unit_name_en: "Hadong-Sancheong Anorthosite Complex",
-                lithology_en: "Anorthosite and halloysite-kaolin saprolite",
-                age_en: "Paleoproterozoic"
+    # 5. South Korea KIGAM WMS GetFeatureInfo (gated on KIGAM_API_KEY)
+    prev_kigam_key = ENV["KIGAM_API_KEY"]
+    ENV["KIGAM_API_KEY"] = "test-kigam-key"
+    begin
+      kigam_stub = stub_request(:get, %r{data\.kigam\.re\.kr/openapi/wms})
+        .to_return(
+          status: 200,
+          headers: { "Content-Type" => "application/json" },
+          body: {
+            type: "FeatureCollection",
+            features: [
+              {
+                type: "Feature",
+                properties: {
+                  code: "KR-HADONG-AN",
+                  unit_name_en: "Hadong-Sancheong Anorthosite Complex",
+                  lithology_en: "Anorthosite and halloysite-kaolin saprolite",
+                  age_en: "Paleoproterozoic"
+                }
               }
-            }
-          ]
-        }.to_json
-      )
+            ]
+          }.to_json
+        )
 
-    kr_unit = SamplesController.lookup_geologic_unit(lat: 35.1950, lng: 127.8420, material_category: "wild_clay")
-    assert_requested kigam_stub, times: 1
-    assert_equal "Hadong-Sancheong Anorthosite Complex", kr_unit.name
-    assert_equal "KIGAM Korea 250k", kr_unit.external_unit_badge_label
+      kr_unit = SamplesController.lookup_geologic_unit(lat: 35.1950, lng: 127.8420, material_category: "wild_clay")
+      assert_requested kigam_stub, times: 1
+      assert_equal "Hadong-Sancheong Anorthosite Complex", kr_unit.name
+      assert_equal "KIGAM Korea 250k", kr_unit.external_unit_badge_label
+    ensure
+      ENV["KIGAM_API_KEY"] = prev_kigam_key
+    end
   end
 
   test "Track 9A: RegionalMineralInventoryClient queries BC MINFILE & European EGDI WFS and Overpass parses Nordic/Dutch/Korean tags" do

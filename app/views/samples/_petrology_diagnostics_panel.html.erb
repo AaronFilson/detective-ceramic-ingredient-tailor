@@ -1,5 +1,5 @@
 <%
-  weathering = local_assigns[:weathering] || Chemistry::WeatheringIndicesService.call(assay_result.oxides)
+  weathering = local_assigns[:weathering] || Chemistry::WeatheringIndicesService.call(assay_result.oxides, material_category: sample.material_category)
   regional_assays = load_petrology_regional_assays(sample)
   acnk_data = acnk_ternary_svg_data(assay_result, sample: sample, weathering: weathering, regional_assays: regional_assays)
   tas_data  = tas_diagram_svg_data(assay_result, sample: sample, weathering: weathering, regional_assays: regional_assays)
@@ -8,10 +8,12 @@
   normative = local_assigns[:normative] || Chemistry::NormativeMineralogyService.call(
     assay_result.oxides,
     material_category: sample.material_category,
+    minor_oxides: assay_result.minor_oxides,
     **carb
   )
   fe2o3_wt = assay_result.oxides["Fe2O3"].to_f
-  is_sedimentary_tas_projection = !sample.crushed_rock? || assay_result.oxides["LOI"].to_f >= 3.0
+  tas_is_applicable = Chemistry::WeatheringIndicesService.tas_applicable?(sample: sample, assay_result: assay_result, weathering: weathering)
+  is_sedimentary_tas_projection = !tas_is_applicable
   reduction_umf = if fe2o3_wt >= 1.5
     Chemistry::UmfCalculator.call(
       assay_result.oxides,
@@ -140,8 +142,11 @@
       <% end %>
 
       <% if tas_data.present? %>
-        <% crm_key_tag = assay_result.spatial_provenance.is_a?(Hash) ? assay_result.spatial_provenance["crm_key"] : nil %>
-        <% is_mineral_sep = crm_key_tag.present? && Chemistry::CertifiedReferenceMaterials.find(crm_key_tag)&.mineral_separate %>
+        <% prov_hash = assay_result.spatial_provenance.is_a?(Hash) ? assay_result.spatial_provenance : {} %>
+        <% crm_key_tag = prov_hash["crm_key"] %>
+        <% wb_key_tag = prov_hash["world_benchmark_key"] %>
+        <% is_mineral_sep = (crm_key_tag.present? && Chemistry::CertifiedReferenceMaterials.find(crm_key_tag)&.mineral_separate) ||
+                            (wb_key_tag.present? && Chemistry::WorldCeramicBenchmarks.find(wb_key_tag)&.mineral_separate) %>
         <div class="rounded-xl bg-white border border-[#E8DFD0] p-3 space-y-1.5" data-tas-chart>
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <span class="text-[11px] font-bold text-stone-800">

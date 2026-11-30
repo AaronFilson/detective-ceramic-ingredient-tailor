@@ -22,7 +22,7 @@ module Clients
 
     DEFAULT_RADIUS_KM = 50.0
     MAX_RADIUS_KM = 150.0
-    DEFAULT_MAX_FEATURES = 50
+    DEFAULT_MAX_FEATURES = 200
     DEFAULT_OPEN_TIMEOUT = 4
     DEFAULT_TIMEOUT = 10
     KM_PER_DEGREE_LAT = 111.32
@@ -41,7 +41,7 @@ module Clients
     def self.europe_egdi_coordinates?(lat, lng)
       return false unless lat.is_a?(Numeric) && lng.is_a?(Numeric)
 
-      lat.to_f.between?(45.5, 71.5) && lng.to_f.between?(-10.8, 31.6)
+      lat.to_f.between?(34.5, 71.5) && lng.to_f.between?(-10.8, 31.6)
     end
 
     def self.supported_coordinates?(lat, lng)
@@ -132,8 +132,8 @@ module Clients
           version: "2.0.0",
           request: "GetFeature",
           typeNames: "pub:WHSE_MINERAL_TENURE.MINFIL_MINERAL_FILE_SVW",
-          srsName: "EPSG:4326",
-          bbox: format("%.5f,%.5f,%.5f,%.5f,EPSG:4326", bbox[:min_lng], bbox[:min_lat], bbox[:max_lng], bbox[:max_lat]),
+          srsName: "CRS:84",
+          bbox: format("%.5f,%.5f,%.5f,%.5f,CRS:84", bbox[:min_lng], bbox[:min_lat], bbox[:max_lng], bbox[:max_lat]),
           count: @max_features,
           outputFormat: "application/json"
         }

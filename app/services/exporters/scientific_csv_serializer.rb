@@ -30,11 +30,13 @@ module Exporters
       raise ArgumentError, "AssayResult has no oxide values" if majors.values.all? { |v| v.to_f <= 0.0 }
 
       minors = (assay.minor_oxides || {}).transform_keys(&:to_s)
-      w = Chemistry::WeatheringIndicesService.call(majors)
+      w = Chemistry::WeatheringIndicesService.call(majors, material_category: sample.material_category)
+      tas_ok = Chemistry::WeatheringIndicesService.tas_applicable?(sample: sample, assay_result: assay, weathering: w)
       carb = sample.respond_to?(:carbonate_constraints) ? sample.carbonate_constraints(majors) : { carbonate_free: false }
       norm = Chemistry::NormativeMineralogyService.call(
         majors,
         material_category: sample.material_category,
+        minor_oxides: minors,
         **carb
       )
       umf = assay.umf_formula.presence || Chemistry::UmfCalculator.call(majors, minor_oxides: minors)
@@ -66,9 +68,9 @@ module Exporters
             w&.pia,
             w&.icv,
             w&.wip,
-            (sample.crushed_rock? ? w&.tas_volcanic_name : nil),
-            (sample.crushed_rock? ? w&.tas_plutonic_name : nil),
-            (sample.crushed_rock? ? w&.tas_alkaline_series : nil),
+            (tas_ok ? w&.tas_volcanic_name : nil),
+            (tas_ok ? w&.tas_plutonic_name : nil),
+            (tas_ok ? w&.tas_alkaline_series : nil),
             norm&.mode,
             norm&.free_quartz_pct,
             norm&.total_phyllosilicates_pct,

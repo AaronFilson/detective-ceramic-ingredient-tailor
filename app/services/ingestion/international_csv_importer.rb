@@ -30,10 +30,15 @@ module Ingestion
       intl_ceramic_atlas
       bgs_uk
       bgr_germany
+      brgm_france
+      dov_belgium
       cgs_south_africa
     ].freeze
 
-    # Tellus Ireland / Northern Ireland XRF & ICP header aliases normalized to BaseCsvImporter keys
+    # Tellus Ireland / Northern Ireland total WD-XRF header aliases normalized to BaseCsvImporter keys.
+    # Aqua-regia partial leach columns (`icp_al_pct`..`icp_ti_pct`) are deliberately excluded so refractory
+    # aluminosilicates (feldspar, quartz, rutile) are never imported as artificially depleted whole-rock majors.
+    # Ceramic firing LOI (`loi_1000_pct`) takes strict priority over 450°C organic-ashing LOI (`loi_450_pct`).
     TELLUS_HEADER_ALIASES = {
       "xrfs_sio2_pct" => "sio2_xrf_pct",
       "xrfs_al2o3_pct" => "al2o3_xrf_pct",
@@ -45,20 +50,15 @@ module Ingestion
       "xrfs_tio2_pct" => "tio2_xrf_pct",
       "xrfs_p2o5_pct" => "p2o5_xrf_pct",
       "xrfs_mno_pct" => "mno_xrf_pct",
-      "loi_450_pct" => "loi_pct",
       "loi_1000_pct" => "loi_pct",
-      "icp_al_pct" => "al_icp_pct",
-      "icp_fe_pct" => "fe_icp_pct",
-      "icp_ca_pct" => "ca_icp_pct",
-      "icp_mg_pct" => "mg_icp_pct",
-      "icp_na_pct" => "na_icp_pct",
-      "icp_k_pct" => "k_icp_pct",
-      "icp_ti_pct" => "ti_icp_pct"
+      "loi_450_pct" => "loi_pct"
     }.freeze
 
     XRD_COLUMN_PATTERNS = {
       "quartz" => /\A(?:quartz|qtz)(?:_(?:wt_?pct|wt|pct|xrd))*\z/,
-      "kaolinite" => /\A(?:kaolinite|kaolin|halloysite)(?:_(?:wt_?pct|wt|pct|xrd))*\z/,
+      "cristobalite" => /\Acristobalite(?:_(?:wt_?pct|wt|pct|xrd))*\z/,
+      "kaolinite" => /\A(?:kaolinite|kaolin)(?:_(?:wt_?pct|wt|pct|xrd))*\z/,
+      "halloysite" => /\Ahalloysite(?:_(?:wt_?pct|wt|pct|xrd))*\z/,
       "illite" => /\A(?:illite|muscovite|sericite|mica)(?:_(?:wt_?pct|wt|pct|xrd))*\z/,
       "smectite" => /\A(?:smectite|montmorillonite)(?:_(?:wt_?pct|wt|pct|xrd))*\z/,
       "chlorite" => /\Achlorite(?:_(?:wt_?pct|wt|pct|xrd))*\z/,
@@ -126,12 +126,20 @@ module Ingestion
 
       normalized_row = normalize_row_headers(row)
       row_source = normalized_row["source"].to_s.strip.downcase
-      if row_source.present? && ALLOWED_ROW_SOURCES.include?(row_source) && !@bulk
+      if row_source.present? && ALLOWED_ROW_SOURCES.include?(row_source)
         attrs[:source] = row_source
       end
 
+      if normalized_row["loi_450_pct"].present?
+        loi_450 = parse_float(normalized_row["loi_450_pct"], allow_negative: false)
+        attrs[:raw_metadata]["loi_450_organic_pct"] = loi_450.round(2) if loi_450
+        if normalized_row["loi_1000_pct"].to_s.strip.empty? && normalized_row["loi"].to_s.strip.empty?
+          attrs[:raw_metadata]["loi_basis"] = "450C_organic_ashing_only"
+        end
+      end
+
       xrd = extract_xrd_mineralogy(normalized_row)
-      attrs[:xrd_mineralogy] = xrd if xrd.any?
+      attrs[:xrd_mineralogy] = xrd
       attrs
     end
 
@@ -146,12 +154,15 @@ module Ingestion
           end
         end
       end
+      json_keys = xrd.keys.index_with(true)
 
       normalized_row.each do |key, raw_val|
         val = parse_float(raw_val, allow_negative: false)
         next unless val&.positive?
 
         XRD_COLUMN_PATTERNS.each do |mineral, pattern|
+          next if json_keys.key?(mineral)
+
           if key.match?(pattern)
             xrd[mineral] = (xrd[mineral].to_f + val).round(2)
             break

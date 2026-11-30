@@ -20,6 +20,8 @@ module Inference
 
     LOCAL_RADIUS_METERS = 15_000
     REGIONAL_RADIUS_METERS = 50_000
+    MAX_CATCHMENT_AREA_SQ_KM = 25_000.0
+    MAX_CATCHMENT_RADIUS_METERS = 150_000
     MIN_POLYGON_MATCHES = 3
     MIN_SPATIAL_MATCHES = 5
     MAX_GLOBAL_ASSAYS = 500
@@ -35,9 +37,14 @@ module Inference
     FUZZED_COORDINATE_UNCERTAINTY_KM = 2.0
 
     VERIFIED_LAB_SOURCES = %w[community_verified_xrf community_verified_icpms].freeze
-    AUTHORITATIVE_LAB_DB_SOURCES = %w[usgs_ds801 earthchem georoc navdat].freeze
+    NATIONAL_SURVEY_LAB_SOURCES = %w[
+      foregs_gemas gsi_tellus sgu_sweden gtk_finland ngu_norway geus_denmark
+      tno_pdok_nl kigam_korea ga_ozchem gns_petlab gsj_japan nrcan_canada
+      cgs_south_africa bgs_uk bgr_germany brgm_france dov_belgium
+    ].freeze
+    AUTHORITATIVE_LAB_DB_SOURCES = (%w[usgs_ds801 earthchem georoc navdat] + NATIONAL_SURVEY_LAB_SOURCES).freeze
     ANHYDROUS_IGNEOUS_SOURCES = %w[georoc navdat earthchem].freeze
-    AUTHORITATIVE_MINOR_SOURCES = (VERIFIED_LAB_SOURCES + %w[usgs_ds801]).freeze
+    AUTHORITATIVE_MINOR_SOURCES = (VERIFIED_LAB_SOURCES + %w[usgs_ds801] + NATIONAL_SURVEY_LAB_SOURCES).freeze
     VERIFIED_SOURCE_WEIGHT = 2.5
     PXRF_SOURCE_WEIGHT = 1.35
     AUTHORITATIVE_DB_SOURCE_WEIGHT = 1.35
@@ -59,13 +66,13 @@ module Inference
       "wild_clay" => %w[
         glacial_clay alluvial_clay marine_clay kaolin_clay
         shale siltstone clay mudstone claystone ball_clay
-        fire_clay stoneware_clay earthenware_clay loess marl
+        fire_clay stoneware_clay earthenware_clay ferruginous_clay loess marl
       ].freeze,
       "crushed_rock" => %w[
         basalt andesite granite granodiorite rhyolite gabbro limestone
         diorite dacite diabase dolerite dolomite marble gneiss schist
-        slate quartzite sandstone feldspar pegmatite syenite tuff
-        pumice obsidian scoria perlite peridotite serpentinite dunite
+        slate quartzite sandstone feldspar pegmatite syenite nepheline_syenite
+        anorthosite tuff pumice obsidian scoria perlite peridotite serpentinite dunite
       ].freeze,
       "wood_ash" => %w[
         wood_ash ash plant_ash
@@ -77,6 +84,8 @@ module Inference
     # (e.g. felsic granite + calcitic limestone + ultramafic serpentinite) are never pooled.
     PETROGENETIC_ROCK_FAMILIES = {
       felsic: %w[granite granodiorite rhyolite dacite pegmatite feldspar syenite tuff pumice obsidian perlite gneiss].freeze,
+      feldspathoidal: %w[nepheline_syenite syenite].freeze,
+      anorthositic: %w[anorthosite gabbro diorite].freeze,
       mafic: %w[basalt andesite gabbro diorite diabase dolerite scoria].freeze,
       ultramafic: %w[peridotite serpentinite dunite].freeze,
       calcitic_carbonate: %w[limestone marble].freeze,
@@ -85,14 +94,21 @@ module Inference
     }.freeze
 
     LITHOLOGY_KEYWORD_RULES = [
-      [ /\b(?:kaolin|china\s+clay|residual\s+clay|bauxite|laterite)\b/i, %w[kaolin_clay] ],
+      [ /\b(?:kaolin\w*|china\s+clay|halloysit\w*|residual\s+clay|bauxite|laterite)\b/i, %w[kaolin_clay] ],
+      [ /\b(?:ball\s+clay)\b/i, %w[ball_clay kaolin_clay stoneware_clay] ],
+      [ /\b(?:stoneware\s+clay)\b/i, %w[stoneware_clay ball_clay fire_clay clay] ],
+      [ /\b(?:fire\s*clay|underclay|seat[\s-]?earth|refractory\s+clay)\b/i, %w[fire_clay kaolin_clay stoneware_clay] ],
+      [ /\b(?:ferruginous\s+clay|terra\s+rossa|ochre|red\s+clay|iron[\s-]?rich\s+clay)\b/i, %w[ferruginous_clay earthenware_clay alluvial_clay clay] ],
+      [ /\b(?:marl\w*|calcareous\s+clay|mergel)\b/i, %w[marl marine_clay glacial_clay] ],
       [ /\b(?:glacial|till|drift|moraine|outwash|glaciolacustrine|lacustrine)\b/i, %w[glacial_clay marine_clay alluvial_clay clay] ],
       [ /\b(?:glaciomarine|marine|estuar\w*|tidal)\b/i, %w[marine_clay glacial_clay clay shale] ],
       [ /\b(?:alluvi\w*|fluvial|river|floodplain|delta\w*|terrace)\b/i, %w[alluvial_clay glacial_clay clay siltstone] ],
       [ /\b(?:siltstone|silt)\b/i, %w[siltstone shale alluvial_clay] ],
       [ /\b(?:shale|mudstone|claystone|argill\w*)\b/i, %w[shale siltstone mudstone clay] ],
-      [ /\b(?:clay|mud|loam|loess|marl)\b/i, %w[glacial_clay alluvial_clay marine_clay kaolin_clay clay mudstone shale] ],
+      [ /\b(?:clay|mud|loam|loess)\b/i, %w[glacial_clay alluvial_clay marine_clay kaolin_clay clay mudstone shale] ],
       [ /\b(?:ultramafic|peridotit\w*|serpentinit\w*|dunit\w*|pyroxenit\w*|ophiolit\w*)\b/i, %w[peridotite serpentinite dunite] ],
+      [ /\b(?:nepheline\s+syenit\w*|foyait\w*|phonolit\w*|feldspathoid\w*)\b/i, %w[nepheline_syenite syenite] ],
+      [ /\b(?:anorthosit\w*|labradorit\w*|norit\w*)\b/i, %w[anorthosite gabbro] ],
       [ /\b(?:basalt\w*|mafic|diabase|dolerite|scoria|trap)\b/i, %w[basalt gabbro] ],
       [ /\b(?:gabbro\w*)\b/i, %w[gabbro basalt] ],
       [ /\b(?:andesit\w*|lahar|dacit\w*)\b/i, %w[andesite basalt] ],
@@ -295,15 +311,29 @@ module Inference
         end
       end
 
-      # Tier 0b: Upstream fluvial drainage basin (USGS NLDI catchment) for alluvial wild clays
+      # Tier 0b: Upstream fluvial drainage basin (USGS NLDI / MERIT-Hydro) for mesoscale alluvial wild clays
       if category == "wild_clay" && @user_sample.respond_to?(:upstream_catchment) && @user_sample.upstream_catchment.present?
-        catchment_scope = polygon_spatial_scope(@user_sample.upstream_catchment, lat: lat, lng: lng, has_coords: has_coords)
-        tier0b = match_filtered_in_scope(catchment_scope, filter_plan, min_count: MIN_POLYGON_MATCHES, category: category)
-        if tier0b[:assays].size >= MIN_POLYGON_MATCHES
-          river_note = @user_sample.catchment_metadata.is_a?(Hash) ? @user_sample.catchment_metadata["comid"] : nil
-          basin_label = river_note.present? ? "USGS NLDI catchment COMID #{river_note}" : "USGS NLDI upstream catchment"
-          @reasoning_log << "Tier 0b hit (#{basin_label}, #{tier0b[:label]}): matched #{tier0b[:assays].size} upstream watershed assays."
-          return [ tier0b[:assays], :upstream_catchment, nil ]
+        cmeta = @user_sample.catchment_metadata.is_a?(Hash) ? @user_sample.catchment_metadata : {}
+        area_sq_km = cmeta["area_sq_km"]&.to_f
+        if area_sq_km && area_sq_km > MAX_CATCHMENT_AREA_SQ_KM
+          @reasoning_log << format(
+            "Tier 0b skipped: upstream drainage basin area (%.0f km²) exceeds %.0f km² mesoscale threshold; using local/regional spatial tiers.",
+            area_sq_km, MAX_CATCHMENT_AREA_SQ_KM
+          )
+        else
+          catchment_scope = polygon_spatial_scope(
+            @user_sample.upstream_catchment,
+            lat: lat,
+            lng: lng,
+            has_coords: has_coords,
+            max_radius_meters: MAX_CATCHMENT_RADIUS_METERS
+          )
+          tier0b = match_filtered_in_scope(catchment_scope, filter_plan, min_count: MIN_POLYGON_MATCHES, category: category)
+          if tier0b[:assays].size >= MIN_POLYGON_MATCHES
+            basin_label = describe_catchment_source(cmeta)
+            @reasoning_log << "Tier 0b hit (#{basin_label}, #{tier0b[:label]}): matched #{tier0b[:assays].size} upstream watershed assays."
+            return [ tier0b[:assays], :upstream_catchment, nil ]
+          end
         end
       end
 
@@ -371,9 +401,19 @@ module Inference
       [ [], :category_default, nil ]
     end
 
-    def polygon_spatial_scope(geometry, lat:, lng:, has_coords:)
+    def describe_catchment_source(cmeta)
+      comid = cmeta["comid"].to_s.strip.presence
+      if cmeta["source"].to_s == "merit_hydro"
+        comid ? "MERIT-Hydro upstream basin #{comid}" : "MERIT-Hydro upstream basin"
+      else
+        comid ? "USGS NLDI catchment COMID #{comid}" : "USGS NLDI upstream catchment"
+      end
+    end
+
+    def polygon_spatial_scope(geometry, lat:, lng:, has_coords:, max_radius_meters: nil)
       scope = ReferenceAssay.publicly_visible.within_polygon(geometry)
       if has_coords
+        scope = scope.within_radius(lat, lng, max_radius_meters) if max_radius_meters
         scope = scope.with_distance_from(lat, lng).ordered_by_distance(lat, lng)
       end
       scope.limit(MAX_GLOBAL_ASSAYS)
@@ -771,7 +811,12 @@ module Inference
     end
 
     def compute_declustered_weights(assays, preferred_types:, category:)
-      catchment = category == "wild_clay" && @user_sample.respond_to?(:upstream_catchment) ? @user_sample.upstream_catchment : nil
+      cmeta = @user_sample.respond_to?(:catchment_metadata) && @user_sample.catchment_metadata.is_a?(Hash) ? @user_sample.catchment_metadata : {}
+      area_sq_km = cmeta["area_sq_km"]&.to_f
+      catchment = if category == "wild_clay" && @user_sample.respond_to?(:upstream_catchment) &&
+                     (area_sq_km.nil? || area_sq_km <= MAX_CATCHMENT_AREA_SQ_KM)
+        @user_sample.upstream_catchment
+      end
       cell_counts = Hash.new(0)
       assay_cells = assays.map do |assay|
         if assay.latitude.present? && assay.longitude.present?
@@ -858,7 +903,11 @@ module Inference
       profile = @user_sample.soil_profile
       return unless profile
 
-      soil_source_label = profile.source.to_s == "isric_soilgrids" ? "ISRIC SoilGrids v2 horizon prior" : "USDA SSURGO soil horizon prior"
+      soil_source_label = case profile.source.to_s
+      when "isric_soilgrids" then "ISRIC SoilGrids v2 horizon prior"
+      when "csiro_slga" then "CSIRO SLGA soil prior"
+      else "USDA SSURGO soil horizon prior"
+      end
       clay_hz = profile.clay_rich_horizon
 
       # Bind carbonate & clay priors to the target clay-rich digging horizon (e.g. Bt)

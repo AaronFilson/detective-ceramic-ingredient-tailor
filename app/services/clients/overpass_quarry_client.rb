@@ -17,6 +17,7 @@ module Clients
     DEFAULT_RADIUS_KM = 50.0
     MAX_QUERY_RADIUS_KM = 60.0
     DEFAULT_MAX_FEATURES = 50
+    OVERPASS_ELEMENT_LIMIT = 250
     DEFAULT_OPEN_TIMEOUT = 5
     DEFAULT_TIMEOUT = 14
     DEFAULT_MAX_RETRIES = 1
@@ -122,15 +123,16 @@ module Clients
     def build_query(lat, lng, radius_km)
       radius_m = (radius_km * 1000.0).round
       coord_clause = format("around:%d,%.5f,%.5f", radius_m, lat, lng)
+      non_bulk = '["resource"!~"^(coal|lignite|peat|oil|gas|uranium|salt|halite|asphalt|bitumen|gravel|sand|aggregate)$",i]'
       <<~OVERPASS
         [out:json][timeout:12];
         (
-          nwr["landuse"="quarry"]["resource"](#{coord_clause});
-          nwr["landuse"="quarry"]["name"](#{coord_clause});
-          nwr["historic"="mine"](#{coord_clause});
-          nwr["industrial"="mine"](#{coord_clause});
+          nwr["landuse"="quarry"]["resource"]#{non_bulk}(#{coord_clause});
+          nwr["landuse"="quarry"]["name"]#{non_bulk}(#{coord_clause});
+          nwr["historic"="mine"]#{non_bulk}(#{coord_clause});
+          nwr["industrial"="mine"]#{non_bulk}(#{coord_clause});
         );
-        out center tags #{@max_features};
+        out center tags #{OVERPASS_ELEMENT_LIMIT};
       OVERPASS
     end
 

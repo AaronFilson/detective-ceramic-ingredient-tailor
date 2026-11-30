@@ -36,11 +36,12 @@ module Exporters
       minors = (@assay_result.minor_oxides || {}).transform_keys(&:to_s).select { |_, v| v.to_f.positive? }
       traces = (@assay_result.trace_elements_ppm || {}).transform_keys(&:to_s).select { |_, v| v.to_f.positive? }
 
-      weathering = Chemistry::WeatheringIndicesService.call(majors)
+      weathering = Chemistry::WeatheringIndicesService.call(majors, material_category: @sample.material_category)
       carb = @sample.respond_to?(:carbonate_constraints) ? @sample.carbonate_constraints(majors) : { carbonate_free: false }
       normative = Chemistry::NormativeMineralogyService.call(
         majors,
         material_category: @sample.material_category,
+        minor_oxides: minors,
         **carb
       )
       umf_ox = @assay_result.umf_formula.presence || Chemistry::UmfCalculator.call(majors, minor_oxides: minors)
@@ -116,6 +117,7 @@ module Exporters
     def serialize_weathering(w)
       return nil unless w
 
+      tas_ok = Chemistry::WeatheringIndicesService.tas_applicable?(sample: @sample, assay_result: @assay_result, weathering: w)
       {
         "cia_nesbitt_young_1982" => w.cia,
         "pia_fedo_1995" => w.pia,
@@ -124,12 +126,12 @@ module Exporters
         "carbonate_cao_star_capped" => w.carbonate_capped,
         "a_cn_k_molar_pct" => w.a_cn_k,
         "weathering_regime" => w.weathering_regime,
-        "tas_applicable_igneous" => @sample.crushed_rock?,
+        "tas_applicable_igneous" => tas_ok,
         "tas_anhydrous_sio2_wt_pct" => w.tas_sio2,
         "tas_anhydrous_alkalis_wt_pct" => w.tas_alkalis,
-        "iugs_tas_volcanic" => (@sample.crushed_rock? ? w.tas_volcanic_name : nil),
-        "iugs_tas_plutonic" => (@sample.crushed_rock? ? w.tas_plutonic_name : nil),
-        "irvine_baragar_1971_series" => (@sample.crushed_rock? ? w.tas_alkaline_series : nil)
+        "iugs_tas_volcanic" => (tas_ok ? w.tas_volcanic_name : nil),
+        "iugs_tas_plutonic" => (tas_ok ? w.tas_plutonic_name : nil),
+        "irvine_baragar_1971_series" => (tas_ok ? w.tas_alkaline_series : nil)
       }
     end
 

@@ -138,9 +138,9 @@ module CeramicOxides
   module_function
 
   # Normalizes a hash of major oxide weight percentages (including LOI) so that
-  # all canonical KEYS are present and sum to 100.0% (within +-0.001%).
+  # all canonical KEYS are present and sum to target_sum (default 100.0%, within +-0.001%).
   # Returns nil when total is not positive.
-  def normalize(raw_oxides = nil, precision: 4, **keyword_oxides)
+  def normalize(raw_oxides = nil, precision: 4, target_sum: 100.0, **keyword_oxides)
     combined = (raw_oxides.is_a?(Hash) ? raw_oxides : {}).merge(keyword_oxides)
     source = combined.transform_keys(&:to_s)
     values = KEYS.each_with_object({}) do |key, acc|
@@ -150,9 +150,9 @@ module CeramicOxides
     end
 
     total = values.values.sum
-    return nil unless total.positive?
+    return nil unless total.positive? && target_sum.to_f.positive?
 
-    scale = 100.0 / total
+    scale = target_sum.to_f / total
     values.transform_values { |v| (v * scale).round(precision) }
   end
 end

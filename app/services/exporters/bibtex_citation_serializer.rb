@@ -269,6 +269,7 @@ module Exporters
       entries = []
       entries << build_sample_entry
       entries << build_crm_entry
+      entries << build_world_benchmark_entry
       entries << build_geologic_unit_entry if @sample.geologic_unit.present?
       entries << build_soil_entry if @sample.soil_profile.present?
       entries.concat(build_matched_specimen_entries)
@@ -277,6 +278,25 @@ module Exporters
     end
 
     private
+
+    def build_world_benchmark_entry
+      return nil unless defined?(Chemistry::WorldCeramicBenchmarks)
+
+      prov = @assay_result.spatial_provenance.is_a?(Hash) ? @assay_result.spatial_provenance : {}
+      wb_key = prov["world_benchmark_key"].presence || @assay_result.lab_report_ref.to_s.downcase
+      bm = Chemistry::WorldCeramicBenchmarks.find(wb_key)
+      return nil unless bm
+
+      yr = bm.citation.to_s[/\b(19\d{2}|20\d{2})\b/, 1] || "2026"
+      <<~BIB.strip
+        @techreport{world_benchmark_#{bm.key},
+          title        = {#{escape_bib(bm.citation)}: #{escape_bib(bm.name)} (#{escape_bib(bm.region)}, #{escape_bib(bm.country)})},
+          institution  = {#{escape_bib(bm.survey_agency)}},
+          year         = {#{yr}},
+          howpublished = {\\url{#{sanitize_bib_raw(bm.survey_url)}}}
+        }
+      BIB
+    end
 
     def build_crm_entry
       prov = @assay_result.spatial_provenance.is_a?(Hash) ? @assay_result.spatial_provenance : {}
@@ -313,17 +333,35 @@ module Exporters
 
     def build_geologic_unit_entry
       unit = @sample.geologic_unit
-      ref_note = unit.primary_reference_summary.present? ? "; Primary survey: #{escape_bib(unit.primary_reference_summary)}" : ""
-      age_note = unit.chronostratigraphic_age_bounds.present? ? " (#{escape_bib(unit.chronostratigraphic_age_bounds)})" : ""
-      <<~BIB.strip
-        @misc{macrostrat_unit_#{unit.macrostrat_id},
-          title        = {Macrostrat Geologic Map Unit \\##{unit.macrostrat_id}: #{escape_bib(unit.name || unit.strat_name || 'Mapped Unit')}#{age_note}},
-          author       = {{Macrostrat}},
-          year         = {2026},
-          howpublished = {\\url{#{unit.macrostrat_sift_url}}},
-          note         = {Scale: #{escape_bib(unit.map_scale || 'unspecified')}#{ref_note}}
-        }
-      BIB
+      meta = unit.lithology.is_a?(Hash) ? unit.lithology : {}
+      age_note = (unit.chronostratigraphic_age_bounds.presence || unit.age.presence)
+      age_suffix = age_note ? " (#{escape_bib(age_note)})" : ""
+
+      if meta["provider_code"].present?
+        provider_label = meta["provider_label"].presence || meta["provider_code"].to_s.upcase
+        ref_source = meta["ref_source"].presence || provider_label
+        bib_key = "geologic_unit_#{meta['provider_code'].to_s.gsub(/[^A-Za-z0-9]/, '_')}_#{unit.macrostrat_id}"
+        <<~BIB.strip
+          @misc{#{bib_key},
+            title        = {#{escape_bib(provider_label)} Geologic Map Unit: #{escape_bib(unit.name || unit.strat_name || 'Mapped Unit')}#{age_suffix}},
+            author       = {{#{escape_bib(ref_source)}}},
+            year         = {2026},
+            howpublished = {\\url{#{sanitize_bib_raw(unit.macrostrat_sift_url)}}},
+            note         = {Scale: #{escape_bib(unit.map_scale || 'unspecified')}}
+          }
+        BIB
+      else
+        ref_note = unit.primary_reference_summary.present? ? "; Primary survey: #{escape_bib(unit.primary_reference_summary)}" : ""
+        <<~BIB.strip
+          @misc{macrostrat_unit_#{unit.macrostrat_id},
+            title        = {Macrostrat Geologic Map Unit \\##{unit.macrostrat_id}: #{escape_bib(unit.name || unit.strat_name || 'Mapped Unit')}#{age_suffix}},
+            author       = {{Macrostrat}},
+            year         = {2026},
+            howpublished = {\\url{#{unit.macrostrat_sift_url}}},
+            note         = {Scale: #{escape_bib(unit.map_scale || 'unspecified')}#{ref_note}}
+          }
+        BIB
+      end
     end
 
     def build_soil_entry

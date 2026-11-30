@@ -43,7 +43,7 @@
 
     <div class="text-xs text-stone-700 space-y-1">
       <div>
-        <strong>Geologic Formation (Macrostrat):</strong>
+        <strong>Geologic Formation (<%= unit&.lithology.is_a?(Hash) && unit.lithology["provider_label"].present? ? unit.lithology["provider_label"] : "Macrostrat" %>):</strong>
         <% if unit.present? %>
           <%= [
             unit.name,
@@ -51,7 +51,7 @@
             unit.age.present? ? "(#{unit.age})" : nil,
             unit.chronostratigraphic_age_bounds,
             unit.map_scale_label,
-            "Macrostrat ##{unit.macrostrat_id}",
+            unit.external_unit_badge_label,
             unit.source_id.present? ? "Survey Source ##{unit.source_id}" : nil
           ].compact_blank.uniq.join(" · ") %>
           <% if unit.primary_reference_summary.present? %>
@@ -232,9 +232,7 @@
               <% if @weathering.carbonate_capped %><span>(CaO* ≤ Na₂O capped)</span><% end %>
             </div>
             <div class="text-[11px] text-stone-800"><%= @weathering.weathering_regime %></div>
-            <% print_crm_key = @assay_result&.spatial_provenance.is_a?(Hash) ? @assay_result.spatial_provenance["crm_key"] : nil %>
-            <% print_min_sep = print_crm_key.present? && Chemistry::CertifiedReferenceMaterials.find(print_crm_key)&.mineral_separate %>
-            <% if @sample.crushed_rock? && !print_min_sep && @weathering.tas_volcanic_name.present? %>
+            <% if Chemistry::WeatheringIndicesService.tas_applicable?(sample: @sample, assay_result: @assay_result, weathering: @weathering) %>
               <div class="text-[11px] text-stone-800">
                 <strong>IUGS TAS:</strong>
                 <%= @weathering.tas_volcanic_name %> / <%= @weathering.tas_plutonic_name %>
