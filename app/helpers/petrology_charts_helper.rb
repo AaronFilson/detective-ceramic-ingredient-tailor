@@ -264,6 +264,7 @@ module PetrologyChartsHelper
     winkler_assessment = if best_pt
       total_tex = [ best_pt[:clay] + best_pt[:sand] + best_pt[:silt], 1.0 ].max
       c_norm = (best_pt[:clay] / total_tex) * 100.0
+      sa_norm = (best_pt[:sand] / total_tex) * 100.0
       si_norm = (best_pt[:silt] / total_tex) * 100.0
       matched_zone = zones.reverse.find { |z| svg_point_in_polygon?(best_pt[:x], best_pt[:y], z[:pts]) }
 
@@ -276,7 +277,9 @@ module PetrologyChartsHelper
       elsif c_norm > 42.0
         "Fat / High-Shrinkage Clay (>42% clay) — add 15–25% sand or grog to enter Winkler Zone I"
       elsif si_norm > 55.0
-        "Silty / Short Loessic Body (>55% silt) — low green strength; blend 20–30% plastic ball/stoneware clay"
+        "Silty / Short Loessic Body (#{si_norm.round(0)}% silt) — blend 15–25% plastic stoneware clay to enter Winkler Zone I/II"
+      elsif sa_norm < 20.0
+        "Clayey Silt / Low-Sand Body (#{si_norm.round(0)}% silt, #{sa_norm.round(0)}% sand) — temper with 15–20% fine sand or grog to enter Winkler Zone I"
       else
         "Lean / Sandy Body — levigate coarse sand or blend plastic clay"
       end
@@ -384,6 +387,18 @@ module PetrologyChartsHelper
       yi = pts[i][:y]
       xj = pts[j][:x]
       yj = pts[j][:y]
+
+      dx = xj - xi
+      dy = yj - yi
+      seg_len_sq = (dx * dx) + (dy * dy)
+      if seg_len_sq.positive?
+        t = (((px - xi) * dx) + ((py - yi) * dy)) / seg_len_sq.to_f
+        if t.between?(0.0, 1.0)
+          dist_sq = ((px - (xi + (t * dx)))**2) + ((py - (yi + (t * dy)))**2)
+          return true if dist_sq <= 0.25
+        end
+      end
+
       if (yi > py) != (yj > py)
         x_int = ((xj - xi) * (py - yi) / (yj - yi).to_f) + xi
         inside = !inside if px <= x_int

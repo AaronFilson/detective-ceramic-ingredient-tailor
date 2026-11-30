@@ -44,7 +44,7 @@ class GeologyReviewP6Track9Test < ActionDispatch::IntegrationTest
     assert_includes se_unit.lithology_terms, "pegmatite"
 
     # 2. Finland GTK ArcGIS REST / WFS
-    gtk_stub = stub_request(:get, %r{gtkdata\.gtk\.fi/arcgis/services/GTKTietotuotteet/SuomenKallioperakartta200k/MapServer/0/query})
+    gtk_stub = stub_request(:get, %r{gtkdata\.gtk\.fi/arcgis/rest/services/GTKTietotuotteet/SuomenKallioperakartta200k/MapServer/4/query})
       .to_return(
         status: 200,
         headers: { "Content-Type" => "application/json" },
@@ -246,14 +246,14 @@ class GeologyReviewP6Track9Test < ActionDispatch::IntegrationTest
     original_cache = Rails.cache
     Rails.cache = ActiveSupport::Cache::MemoryStore.new
 
-    slga_stub = stub_request(:get, %r{esoil\.io/TERNLandscapes/SoilDataFederator/SoilDataAPI/SoilData})
-      .with(query: hash_including("attribute" => "Kaolinite"))
+    slga_stub = stub_request(:get, %r{esoil\.io/TERNLandscapes/RasterProductsAPI/Drill})
+      .with(query: hash_including("COGPath" => Clients::CsiroSlgaClient::ATTRIBUTES[:kaolinite]))
       .to_return(status: 200, body: { value: 68.4 }.to_json, headers: { "Content-Type" => "application/json" })
-    stub_request(:get, %r{esoil\.io/TERNLandscapes/SoilDataFederator/SoilDataAPI/SoilData})
-      .with(query: hash_including("attribute" => "Illite"))
+    stub_request(:get, %r{esoil\.io/TERNLandscapes/RasterProductsAPI/Drill})
+      .with(query: hash_including("COGPath" => Clients::CsiroSlgaClient::ATTRIBUTES[:illite]))
       .to_return(status: 200, body: { value: 21.6 }.to_json, headers: { "Content-Type" => "application/json" })
-    stub_request(:get, %r{esoil\.io/TERNLandscapes/SoilDataFederator/SoilDataAPI/SoilData})
-      .with(query: hash_including("attribute" => "Smectite"))
+    stub_request(:get, %r{esoil\.io/TERNLandscapes/RasterProductsAPI/Drill})
+      .with(query: hash_including("COGPath" => Clients::CsiroSlgaClient::ATTRIBUTES[:smectite]))
       .to_return(status: 200, body: { value: 10.0 }.to_json, headers: { "Content-Type" => "application/json" })
 
     au_soil = SoilProfile.create!(

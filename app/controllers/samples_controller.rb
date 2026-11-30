@@ -43,8 +43,8 @@ class SamplesController < ApplicationController
     {
       label: "Cornwall UK",
       subtitle: "St Austell China Stone",
-      lat: 50.3440,
-      lng: -4.8850,
+      lat: 50.3540,
+      lng: -4.8580,
       zoom: 10,
       category: "crushed_rock"
     },
@@ -244,7 +244,7 @@ class SamplesController < ApplicationController
   def self.lookup_soil_profile(lat:, lng:)
     return nil if lat.nil? || lng.nil?
 
-    profile = if defined?(Clients::UsdaSsurgoClient)
+    profile = if defined?(Clients::UsdaSsurgoClient) && (!defined?(Clients::UsgsNldiClient) || Clients::UsgsNldiClient.us_coordinates?(lat.to_f, lng.to_f))
       Clients::UsdaSsurgoClient.lookup(lat: lat.to_f, lng: lng.to_f)
     else
       SoilProfile.within_radius(lat.to_f, lng.to_f, 250).ordered_by_distance(lat.to_f, lng.to_f).first

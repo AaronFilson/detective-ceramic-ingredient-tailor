@@ -40,7 +40,7 @@ module Inference
     NATIONAL_SURVEY_LAB_SOURCES = %w[
       foregs_gemas gsi_tellus sgu_sweden gtk_finland ngu_norway geus_denmark
       tno_pdok_nl kigam_korea ga_ozchem gns_petlab gsj_japan nrcan_canada
-      cgs_south_africa bgs_uk bgr_germany brgm_france dov_belgium
+      cgs_south_africa bgs_uk bgr_germany brgm_france dov_belgium gba_austria swisstopo_ch
     ].freeze
     AUTHORITATIVE_LAB_DB_SOURCES = (%w[usgs_ds801 earthchem georoc navdat] + NATIONAL_SURVEY_LAB_SOURCES).freeze
     ANHYDROUS_IGNEOUS_SOURCES = %w[georoc navdat earthchem].freeze
@@ -81,12 +81,13 @@ module Inference
     }.freeze
 
     # Petrogenetically compatible rock families so incompatible end-members
-    # (e.g. felsic granite + calcitic limestone + ultramafic serpentinite) are never pooled.
+    # (e.g. felsic granite + feldspathoid nepheline syenite + mafic basalt + calcitic limestone) are never pooled.
     PETROGENETIC_ROCK_FAMILIES = {
-      felsic: %w[granite granodiorite rhyolite dacite pegmatite feldspar syenite tuff pumice obsidian perlite gneiss].freeze,
+      felsic: %w[granite granodiorite rhyolite dacite pegmatite feldspar tuff pumice obsidian perlite gneiss].freeze,
       feldspathoidal: %w[nepheline_syenite syenite].freeze,
-      anorthositic: %w[anorthosite gabbro diorite].freeze,
-      mafic: %w[basalt andesite gabbro diorite diabase dolerite scoria].freeze,
+      anorthositic: %w[anorthosite].freeze,
+      intermediate: %w[andesite diorite dacite].freeze,
+      mafic: %w[basalt gabbro diabase dolerite scoria].freeze,
       ultramafic: %w[peridotite serpentinite dunite].freeze,
       calcitic_carbonate: %w[limestone marble].freeze,
       dolomitic_carbonate: %w[dolomite].freeze,
@@ -107,14 +108,14 @@ module Inference
       [ /\b(?:shale|mudstone|claystone|argill\w*)\b/i, %w[shale siltstone mudstone clay] ],
       [ /\b(?:clay|mud|loam|loess)\b/i, %w[glacial_clay alluvial_clay marine_clay kaolin_clay clay mudstone shale] ],
       [ /\b(?:ultramafic|peridotit\w*|serpentinit\w*|dunit\w*|pyroxenit\w*|ophiolit\w*)\b/i, %w[peridotite serpentinite dunite] ],
-      [ /\b(?:nepheline\s+syenit\w*|foyait\w*|phonolit\w*|feldspathoid\w*)\b/i, %w[nepheline_syenite syenite] ],
-      [ /\b(?:anorthosit\w*|labradorit\w*|norit\w*)\b/i, %w[anorthosite gabbro] ],
-      [ /\b(?:basalt\w*|mafic|diabase|dolerite|scoria|trap)\b/i, %w[basalt gabbro] ],
+      [ /\b(?:nepheline\s+syenit\w*|foyait\w*|phonolit\w*|feldspathoid\w*)\b/i, %w[nepheline_syenite] ],
+      [ /\b(?:anorthosit\w*|labradorit\w*)\b/i, %w[anorthosite] ],
+      [ /\b(?:basalt\w*|mafic|diabase|dolerite|scoria|trap|norit\w*)\b/i, %w[basalt gabbro diabase dolerite scoria] ],
       [ /\b(?:gabbro\w*)\b/i, %w[gabbro basalt] ],
-      [ /\b(?:andesit\w*|lahar|dacit\w*)\b/i, %w[andesite basalt] ],
-      [ /\b(?:granodiorit\w*|tonalit\w*|diorit\w*|monzonit\w*|batholith|pluton\w*)\b/i, %w[granodiorite granite] ],
-      [ /\b(?:granit\w*|pegmatit\w*|feldspar|syenit\w*|gneiss)\b/i, %w[granite granodiorite] ],
-      [ /\b(?:rhyolit\w*|obsidian|pumice|tuff|ignimbrite|ash[\s-]?flow)\b/i, %w[rhyolite andesite] ],
+      [ /\b(?:andesit\w*|lahar|diorit\w*)\b/i, %w[andesite diorite] ],
+      [ /\b(?:dacit\w*|granodiorit\w*|tonalit\w*|monzonit\w*|batholith|pluton\w*)\b/i, %w[granodiorite dacite granite] ],
+      [ /\b(?:granit\w*|pegmatit\w*|feldspar|(?<!nepheline\s)syenit\w*|gneiss)\b/i, %w[granite granodiorite pegmatite feldspar] ],
+      [ /\b(?:rhyolit\w*|obsidian|pumice|tuff|ignimbrite|ash[\s-]?flow|perlit\w*)\b/i, %w[rhyolite tuff pumice obsidian perlite] ],
       [ /\b(?:dolomit\w*|dolostone)\b/i, %w[dolomite] ],
       [ /\b(?:limestone|calcite|chalk|travertine)\b/i, %w[limestone] ],
       [ /\b(?:marble|carbonat\w*)\b/i, %w[limestone dolomite marble] ],
@@ -386,7 +387,7 @@ module Inference
 
       # Tier 4: Global lithology/category-only query (bounded for large USGS/EarthChem tables)
       tier4 = match_filtered_in_scope(
-        ReferenceAssay.publicly_visible.order(id: :desc).limit(MAX_GLOBAL_ASSAYS),
+        ReferenceAssay.publicly_visible.where("reference_assays.oxides <> '{}'::jsonb").order(id: :desc).limit(MAX_GLOBAL_ASSAYS),
         filter_plan,
         min_count: 1,
         category: category
@@ -411,7 +412,7 @@ module Inference
     end
 
     def polygon_spatial_scope(geometry, lat:, lng:, has_coords:, max_radius_meters: nil)
-      scope = ReferenceAssay.publicly_visible.within_polygon(geometry)
+      scope = ReferenceAssay.publicly_visible.where("reference_assays.oxides <> '{}'::jsonb").within_polygon(geometry)
       if has_coords
         scope = scope.within_radius(lat, lng, max_radius_meters) if max_radius_meters
         scope = scope.with_distance_from(lat, lng).ordered_by_distance(lat, lng)
@@ -422,6 +423,7 @@ module Inference
     def spatial_scope(lat, lng, radius_meters)
       ReferenceAssay
         .publicly_visible
+        .where("reference_assays.oxides <> '{}'::jsonb")
         .within_radius(lat, lng, radius_meters)
         .with_distance_from(lat, lng)
         .ordered_by_distance(lat, lng)
@@ -529,7 +531,7 @@ module Inference
     def build_assay_result(assays:, strategy:, search_radius:, category:, filter_plan:)
       oxide_ranges = {}
       preferred_types = Array(filter_plan[:preferred_types]).map(&:downcase)
-      weights, declustered_cells = compute_declustered_weights(assays, preferred_types: preferred_types, category: category)
+      weights, declustered_cells, cell_weights = compute_declustered_weights(assays, preferred_types: preferred_types, category: category)
 
       measured_loi_pairs = []
       assays.each_with_index do |assay, idx|
@@ -576,21 +578,24 @@ module Inference
         oxide_ranges[oxide]["coda_center"] = raw_estimates[oxide].round(RANGE_PRECISION)
       end
 
+      n_kish = kish_effective_n(cell_weights)
+      effective_n = (declustered_cells.positive? ? [ n_kish, declustered_cells.to_f ].min : n_kish).round(2)
+
       confidence = compute_confidence(
         strategy: strategy,
         sample_count: assays.size,
         assays: assays,
-        weights: weights,
+        cell_weights: cell_weights,
         unique_cells: declustered_cells,
         oxide_ranges: oxide_ranges
       )
 
       rock_summary = assays.map(&:rock_type).compact.tally.sort_by { |_, count| -count }.first(4)
                            .map { |rock, count| "#{rock} (#{count})" }.join(", ")
-      weighting_summary = describe_weighting(assays, preferred_types, weights, declustered_cells)
+      weighting_summary = describe_weighting(assays, preferred_types, cell_weights, declustered_cells)
       @reasoning_log << "Computed CoDA log-ratio & quartile oxide baseline from #{assays.size} assay(s) [#{rock_summary}] using #{weighting_summary}; confidence=#{confidence}."
 
-      apply_soil_profile_priors!(raw_estimates, oxide_ranges, category)
+      apply_soil_profile_priors!(raw_estimates, oxide_ranges, category, effective_n: effective_n)
       normalized_oxides = normalize_to_exact_100(raw_estimates)
       CeramicOxides::KEYS.each do |oxide|
         oxide_ranges[oxide]["coda_center"] = normalized_oxides[oxide]
@@ -599,8 +604,6 @@ module Inference
       minor_oxides, trace_elements_ppm, rb_p50_ppm = propagate_minor_and_trace_chemistry(assays, weights)
       oxide_ranges["K2O"]["rb_p50_ppm"] = rb_p50_ppm if rb_p50_ppm&.positive?
 
-      n_kish = kish_effective_n(weights)
-      effective_n = (declustered_cells.positive? ? [ n_kish, declustered_cells.to_f ].min : n_kish).round(2)
       ranked_ids = assays.zip(weights).sort_by { |(_, w)| -w.to_f }.map { |(a, _)| a.id }
 
       Result.new(
@@ -782,7 +785,8 @@ module Inference
         scaled = row.transform_values { |v| (v / row_sum) * 100.0 }
         zero_count = scaled.count { |_, v| v <= 0.0 }
         if zero_count.positive?
-          delta = [ CODA_ZERO_REPLACEMENT, 10.0 / zero_count ].min
+          min_pos = scaled.values.select(&:positive?).min || 1.0
+          delta = [ CODA_ZERO_REPLACEMENT, 10.0 / zero_count, min_pos * 0.65 ].min
           scale_non_zero = [ 1.0 - ((zero_count * delta) / 100.0), 0.1 ].max
           scaled.each do |ox, v|
             scaled[ox] = v <= 0.0 ? delta : (v * scale_non_zero)
@@ -817,23 +821,38 @@ module Inference
                      (area_sq_km.nil? || area_sq_km <= MAX_CATCHMENT_AREA_SQ_KM)
         @user_sample.upstream_catchment
       end
-      cell_counts = Hash.new(0)
-      assay_cells = assays.map do |assay|
-        if assay.latitude.present? && assay.longitude.present?
-          key = [ (assay.latitude.to_f / CELL_DECLUSTER_DEG).floor, (assay.longitude.to_f / CELL_DECLUSTER_DEG).floor ]
-          cell_counts[key] += 1
+
+      raw_weights = assays.map { |assay| assay_weight(assay, preferred_types: preferred_types, catchment: catchment) }
+      cell_members = Hash.new { |h, k| h[k] = [] }
+      geo_cells = {}
+
+      assays.each_with_index do |assay, idx|
+        cell_key = if assay.latitude.present? && assay.longitude.present?
+          lat_f = assay.latitude.to_f
+          cos_lat = Math.cos(lat_f * Math::PI / 180.0).abs.clamp(0.05, 1.0)
+          lng_step = CELL_DECLUSTER_DEG / cos_lat
+          key = [ :geo, (lat_f / CELL_DECLUSTER_DEG).floor, (assay.longitude.to_f / lng_step).floor ]
+          geo_cells[key] = true
           key
+        else
+          [ :unlocated, idx ]
+        end
+        cell_members[cell_key] << idx
+      end
+
+      weights = Array.new(assays.size, 0.0)
+      cell_weights = []
+      cell_members.each_value do |indices|
+        w_max = indices.map { |i| raw_weights[i] }.max.to_f
+        w_sum = indices.sum { |i| raw_weights[i].to_f }
+        cell_weights << w_max
+        indices.each do |i|
+          weights[i] = w_sum.positive? ? (w_max * (raw_weights[i] / w_sum)) : (w_max / indices.size)
         end
       end
 
-      weights = assays.each_with_index.map do |assay, idx|
-        base_w = assay_weight(assay, preferred_types: preferred_types, catchment: catchment)
-        cell_key = assay_cells[idx]
-        decluster_factor = cell_key ? (1.0 / cell_counts[cell_key]) : 1.0
-        base_w * decluster_factor
-      end
-
-      [ weights, cell_counts.size ]
+      unique_cell_count = geo_cells.any? ? geo_cells.size : cell_weights.size
+      [ weights, unique_cell_count, cell_weights ]
     end
 
     def assay_weight(assay, preferred_types:, catchment: nil)
@@ -882,12 +901,12 @@ module Inference
       1.0 / ((effective_km + IDW_SMOOTHING_KM)**IDW_POWER)
     end
 
-    def describe_weighting(assays, preferred_types, weights, unique_cells)
+    def describe_weighting(assays, preferred_types, cell_weights, unique_cells)
       parts = []
       has_distances = assays.any? { |a| a.has_attribute?(:distance_meters) && !a[:distance_meters].nil? }
       verified_count = assays.count { |a| VERIFIED_LAB_SOURCES.include?(a.source.to_s) }
       preferred_count = preferred_types.any? ? assays.count { |a| assay_matches_preferred?(a, preferred_types) } : 0
-      n_eff = kish_effective_n(weights).round(1)
+      n_eff = kish_effective_n(cell_weights).round(1)
 
       parts << "IDW spatial distance" if has_distances
       parts << "cell declustering (#{unique_cells} sites, n_eff=#{n_eff})" if unique_cells.positive? && unique_cells < assays.size
@@ -897,11 +916,13 @@ module Inference
       parts.any? ? "#{parts.join(" + ")} weighting" : "unweighted quartiles"
     end
 
-    def apply_soil_profile_priors!(raw_estimates, oxide_ranges, category)
+    def apply_soil_profile_priors!(raw_estimates, oxide_ranges, category, effective_n: 0.0)
       return unless category == "wild_clay"
 
       profile = @user_sample.soil_profile
       return unless profile
+
+      prior_scale = effective_n.to_f > 3.0 ? (6.0 / (3.0 + effective_n.to_f)).clamp(0.15, 1.0) : 1.0
 
       soil_source_label = case profile.source.to_s
       when "isric_soilgrids" then "ISRIC SoilGrids v2 horizon prior"
@@ -921,8 +942,8 @@ module Inference
         cao_base = [ caco3 * SOIL_CACO3_CAO_RATIO, SOIL_CACO3_MAX_CAO_BASE ].min
         max_loi_base = SOIL_CACO3_MAX_CAO_BASE * (SOIL_CACO3_LOI_RATIO / SOIL_CACO3_CAO_RATIO)
         loi_base = [ caco3 * SOIL_CACO3_LOI_RATIO, max_loi_base ].min
-        delta_cao = (cao_base * SOIL_CACO3_CONSERVATIVE_SCALE).round(RANGE_PRECISION)
-        delta_loi = (loi_base * SOIL_CACO3_CONSERVATIVE_SCALE).round(RANGE_PRECISION)
+        delta_cao = (cao_base * SOIL_CACO3_CONSERVATIVE_SCALE * prior_scale).round(RANGE_PRECISION)
+        delta_loi = (loi_base * SOIL_CACO3_CONSERVATIVE_SCALE * prior_scale).round(RANGE_PRECISION)
 
         raw_estimates["CaO"] = raw_estimates["CaO"].to_f + delta_cao
         raw_estimates["LOI"] = raw_estimates["LOI"].to_f + delta_loi
@@ -937,10 +958,12 @@ module Inference
 
       clay_pct = clay_hz && clay_hz["clay_pct"].present? ? clay_hz["clay_pct"].to_f : profile.max_clay_pct.to_f
       if clay_pct >= SOIL_CLAY_THRESHOLD_PCT
-        raw_estimates["Al2O3"] = raw_estimates["Al2O3"].to_f + SOIL_CLAY_AL2O3_BOOST
-        raw_estimates["LOI"] = raw_estimates["LOI"].to_f + SOIL_CLAY_LOI_BOOST
-        nudge_oxide_range!(oxide_ranges, "Al2O3", SOIL_CLAY_AL2O3_BOOST)
-        nudge_oxide_range!(oxide_ranges, "LOI", SOIL_CLAY_LOI_BOOST)
+        al_boost = (SOIL_CLAY_AL2O3_BOOST * prior_scale).round(RANGE_PRECISION)
+        loi_boost = (SOIL_CLAY_LOI_BOOST * prior_scale).round(RANGE_PRECISION)
+        raw_estimates["Al2O3"] = raw_estimates["Al2O3"].to_f + al_boost
+        raw_estimates["LOI"] = raw_estimates["LOI"].to_f + loi_boost
+        nudge_oxide_range!(oxide_ranges, "Al2O3", al_boost)
+        nudge_oxide_range!(oxide_ranges, "LOI", loi_boost)
 
         hz_desc =
           if clay_hz
@@ -954,33 +977,38 @@ module Inference
 
         @reasoning_log << format(
           "%s (%s): %s measured %.1f%% clay%s — gently reinforced clay aluminosilicate Al2O3 (+%.2f%%) and LOI (+%.2f%%).",
-          soil_source_label, profile.summary_label, hz_desc, clay_pct, pi_desc, SOIL_CLAY_AL2O3_BOOST, SOIL_CLAY_LOI_BOOST
+          soil_source_label, profile.summary_label, hz_desc, clay_pct, pi_desc, al_boost, loi_boost
         )
       end
 
-      apply_taxminalogy_prior!(raw_estimates, oxide_ranges, profile)
+      apply_taxminalogy_prior!(raw_estimates, oxide_ranges, profile, prior_scale: prior_scale)
     end
 
-    def apply_taxminalogy_prior!(raw_estimates, oxide_ranges, profile)
+    def apply_taxminalogy_prior!(raw_estimates, oxide_ranges, profile, prior_scale: 1.0)
       return unless profile.respond_to?(:taxminalogy) && profile.taxminalogy.present?
 
       tax = profile.taxminalogy.to_s.downcase
       if tax.match?(/kaolinit|halloysit/)
-        raw_estimates["Al2O3"] = raw_estimates["Al2O3"].to_f + 1.2
-        raw_estimates["LOI"] = raw_estimates["LOI"].to_f + 0.8
-        nudge_oxide_range!(oxide_ranges, "Al2O3", 1.2)
-        nudge_oxide_range!(oxide_ranges, "LOI", 0.8)
-        @reasoning_log << "USDA Soil Taxonomy mineralogy class '#{profile.taxminalogy}': reinforced 1:1 kaolinitic/halloysitic Al2O3 (+1.20%) and structural H2O+ LOI (+0.80%)."
+        d_al = (1.2 * prior_scale).round(RANGE_PRECISION)
+        d_loi = (0.8 * prior_scale).round(RANGE_PRECISION)
+        raw_estimates["Al2O3"] = raw_estimates["Al2O3"].to_f + d_al
+        raw_estimates["LOI"] = raw_estimates["LOI"].to_f + d_loi
+        nudge_oxide_range!(oxide_ranges, "Al2O3", d_al)
+        nudge_oxide_range!(oxide_ranges, "LOI", d_loi)
+        @reasoning_log << format("USDA Soil Taxonomy mineralogy class '%s': reinforced 1:1 kaolinitic/halloysitic Al2O3 (+%.2f%%) and structural H2O+ LOI (+%.2f%%).", profile.taxminalogy, d_al, d_loi)
       elsif tax.match?(/smectit|montmorillonit|vermiculit/)
-        raw_estimates["SiO2"] = raw_estimates["SiO2"].to_f + 1.0
-        raw_estimates["MgO"] = raw_estimates["MgO"].to_f + 0.4
-        nudge_oxide_range!(oxide_ranges, "SiO2", 1.0)
-        nudge_oxide_range!(oxide_ranges, "MgO", 0.4)
-        @reasoning_log << "USDA Soil Taxonomy mineralogy class '#{profile.taxminalogy}': reinforced 2:1 expandable smectitic SiO2 (+1.00%) and octahedral MgO (+0.40%)."
+        d_si = (1.0 * prior_scale).round(RANGE_PRECISION)
+        d_mg = (0.4 * prior_scale).round(RANGE_PRECISION)
+        raw_estimates["SiO2"] = raw_estimates["SiO2"].to_f + d_si
+        raw_estimates["MgO"] = raw_estimates["MgO"].to_f + d_mg
+        nudge_oxide_range!(oxide_ranges, "SiO2", d_si)
+        nudge_oxide_range!(oxide_ranges, "MgO", d_mg)
+        @reasoning_log << format("USDA Soil Taxonomy mineralogy class '%s': reinforced 2:1 expandable smectitic SiO2 (+%.2f%%) and octahedral MgO (+%.2f%%).", profile.taxminalogy, d_si, d_mg)
       elsif tax.match?(/illit|micace/)
-        raw_estimates["K2O"] = raw_estimates["K2O"].to_f + 0.7
-        nudge_oxide_range!(oxide_ranges, "K2O", 0.7)
-        @reasoning_log << "USDA Soil Taxonomy mineralogy class '#{profile.taxminalogy}': reinforced 2:1 illitic/micaceous interlayer K2O (+0.70%)."
+        d_k = (0.7 * prior_scale).round(RANGE_PRECISION)
+        raw_estimates["K2O"] = raw_estimates["K2O"].to_f + d_k
+        nudge_oxide_range!(oxide_ranges, "K2O", d_k)
+        @reasoning_log << format("USDA Soil Taxonomy mineralogy class '%s': reinforced 2:1 illitic/micaceous interlayer K2O (+%.2f%%).", profile.taxminalogy, d_k)
       end
     end
 
@@ -1086,11 +1114,11 @@ module Inference
       (sum_w * sum_w) / sum_w2
     end
 
-    def compute_confidence(strategy:, sample_count:, assays:, weights:, unique_cells:, oxide_ranges:)
+    def compute_confidence(strategy:, sample_count:, assays:, cell_weights:, unique_cells:, oxide_ranges:)
       base = TIER_BASE_CONFIDENCE.fetch(strategy, 0.15)
       return base.round(3) if strategy == :category_default || sample_count <= 0
 
-      n_kish = kish_effective_n(weights)
+      n_kish = kish_effective_n(cell_weights)
       effective_n = unique_cells.positive? ? [ n_kish, unique_cells.to_f ].min : n_kish
       count_bonus = 0.25 * (1.0 - Math.exp(-effective_n / 10.0))
 

@@ -14,7 +14,8 @@ class MineralOccurrenceLookupJob < ApplicationJob
         Clients::UsgsMrdsClient.search_nearby(
           lat: lat,
           lng: lng,
-          radius_km: radius_km
+          radius_km: radius_km,
+          max_features: 200
         )
       )
     )

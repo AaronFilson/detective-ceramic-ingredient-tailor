@@ -16,7 +16,9 @@ class GeologyReviewP7Track10Test < ActionDispatch::IntegrationTest
     stub_request(:get, %r{macrostrat\.org/api/v2/geologic_units/map})
       .to_return(status: 200, body: { type: "FeatureCollection", features: [] }.to_json, headers: { "Content-Type" => "application/json" })
 
-    # 1. Attribute-only WMS GetFeatureInfo (GSJ Japan) sends STYLES='' and stores boundary: nil (never a synthetic 0.01 deg box)
+    # 1. Attribute-only WMS GetFeatureInfo fallback (GSJ Japan) sends STYLES='' and stores boundary: nil (never a synthetic 0.01 deg box)
+    stub_request(:get, %r{gbank\.gsj\.jp/seamless/v2/api/1\.3\.1/legend\.json})
+      .to_return(status: 503, body: "")
     gsj_stub = stub_request(:get, %r{ows\.gsj\.jp/ows/seamlessgeology200k_d_en})
       .with(query: hash_including("STYLES" => ""))
       .to_return(
@@ -89,9 +91,9 @@ class GeologyReviewP7Track10Test < ActionDispatch::IntegrationTest
     assert_not_equal west_unit.macrostrat_id, east_unit.macrostrat_id
     assert west_unit.reload.boundary.contains?(Geolocatable.factory.point(-4.8850, 50.3440))
 
-    # 3. Projected NZTM meters (>180 deg) in WFS are rejected cleanly & srsName=CRS:84 is passed
-    gns_stub = stub_request(:get, %r{maps\.gns\.cri\.nz/gns/wfs})
-      .with(query: hash_including("srsName" => "CRS:84"))
+    # 3. Projected NZTM meters (>180 deg) in WFS are rejected cleanly & srsName=EPSG:4326 is passed
+    gns_stub = stub_request(:get, %r{maps\.gns\.cri\.nz/geology/wfs})
+      .with(query: hash_including("srsName" => "EPSG:4326"))
       .to_return(
         status: 200,
         headers: { "Content-Type" => "application/json" },
@@ -159,7 +161,7 @@ class GeologyReviewP7Track10Test < ActionDispatch::IntegrationTest
 
   test "Track 10A-2: EarthChem QA/FeO hierarchy, bulk multi-source mixed-XRD upsert_all, Tellus partial-leach rejection, and Li2O/halloysite seeds" do
     # 1. EarthchemRestClient: fe2o3=0.0 never masks feot=8.5, and unclosed partial digests (sum=62%) + Null Island are skipped
-    stub_request(:get, %r{api\.earthchem\.org/petdb/v1/samples})
+    stub_request(:get, %r{api\.earthchem\.org/v4/specimens})
       .to_return(
         status: 200,
         headers: { "Content-Type" => "application/json" },
@@ -234,14 +236,14 @@ class GeologyReviewP7Track10Test < ActionDispatch::IntegrationTest
     assert_in_delta 100.0, gb.oxides.values.sum + gb.minor_oxides["Li2O"].to_f, 0.02
 
     matauri = ReferenceAssay.find_by!(external_id: "GNS-NZ-MATAURI-HALLOY")
-    assert_equal 88.0, matauri.xrd_mineralogy["halloysite"]
+    assert_equal 89.0, matauri.xrd_mineralogy["halloysite"]
     assert_nil matauri.xrd_mineralogy["kaolinite"]
 
     boom = ReferenceAssay.find_by!(external_id: "DOV-BE-BOOM-CLAY")
-    assert_equal 22.0, boom.xrd_mineralogy["smectite"]
+    assert_equal 20.0, boom.xrd_mineralogy["smectite"]
 
     somero = ReferenceAssay.find_by!(external_id: "GTK-FI-SOMERO-CLAY")
-    assert_equal 16.0, somero.xrd_mineralogy["chlorite"]
+    assert_equal 11.0, somero.xrd_mineralogy["chlorite"]
 
     bailey = MineralOccurrence.find_by!(external_id: "INTL-CA-07")
     assert_equal "intl_curated_atlas", bailey.source

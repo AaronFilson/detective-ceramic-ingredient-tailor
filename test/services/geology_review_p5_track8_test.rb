@@ -162,24 +162,16 @@ class GeologyReviewP5Track8Test < ActionDispatch::IntegrationTest
     assert_equal "BGS 625k", uk_unit.external_unit_badge_label
     assert_includes uk_unit.lithology_terms, "granite"
 
-    # 2. Japan GSJ Seamless 200k English WMS GetFeatureInfo
-    gsj_stub = stub_request(:get, %r{ows\.gsj\.jp/ows/seamlessgeology200k_d_en})
+    # 2. Japan GSJ Seamless 200k English REST legend API
+    gsj_stub = stub_request(:get, %r{gbank\.gsj\.jp/seamless/v2/api/1\.3\.1/legend\.json})
       .to_return(
         status: 200,
         headers: { "Content-Type" => "application/json" },
         body: {
-          type: "FeatureCollection",
-          features: [
-            {
-              type: "Feature",
-              properties: {
-                symbol: "N3_f",
-                formationAge_en: "Pliocene",
-                group_en: "Seto Group Non-marine Sediments",
-                lithology_en: "Mudstone, kaolinitic clay and gravel"
-              }
-            }
-          ]
+          symbol: "N3_f",
+          formationAge_en: "Pliocene",
+          group_en: "Seto Group Non-marine Sediments",
+          lithology_en: "Mudstone, kaolinitic clay and gravel"
         }.to_json
       )
 
@@ -190,8 +182,8 @@ class GeologyReviewP5Track8Test < ActionDispatch::IntegrationTest
     assert_equal "GSJ Seamless 200k", jp_unit.external_unit_badge_label
     assert_includes jp_unit.lithology_terms, "mudstone"
 
-    # 3. Australia GA Surface Geology ArcGIS REST / WFS & New Zealand GNS QMAP WFS
-    ga_stub = stub_request(:get, %r{services\.ga\.gov\.au/gis/services/GA_Surface_Geology/MapServer/0/query})
+    # 3. Australia GA Surface Geology ArcGIS REST (Layer 10) & New Zealand GNS QMAP WFS
+    ga_stub = stub_request(:get, %r{services\.ga\.gov\.au/gis/rest/services/GA_Surface_Geology/MapServer/10/query})
       .to_return(
         status: 200,
         headers: { "Content-Type" => "application/json" },
@@ -216,7 +208,7 @@ class GeologyReviewP5Track8Test < ActionDispatch::IntegrationTest
     assert_equal "Castlemaine Group", au_unit.name
     assert_equal "Geoscience Australia", au_unit.external_unit_badge_label
 
-    gns_stub = stub_request(:get, %r{maps\.gns\.cri\.nz/gns/wfs})
+    gns_stub = stub_request(:get, %r{maps\.gns\.cri\.nz/geology/wfs})
       .to_return(
         status: 200,
         headers: { "Content-Type" => "application/json" },
@@ -242,7 +234,7 @@ class GeologyReviewP5Track8Test < ActionDispatch::IntegrationTest
     assert_equal "GNS QMAP 250k", nz_unit.external_unit_badge_label
 
     # 4. EarthChem REST bbox sync
-    ec_stub = stub_request(:get, %r{(?:api|portal)\.earthchem\.org/(?:petdb/v1|ecapi)/samples})
+    ec_stub = stub_request(:get, %r{(?:api|portal)\.earthchem\.org/(?:v4/specimens|petdb/v1/samples|ecapi/samples)})
       .to_return(
         status: 200,
         headers: { "Content-Type" => "application/json" },
@@ -300,7 +292,8 @@ class GeologyReviewP5Track8Test < ActionDispatch::IntegrationTest
       GA-AU-BENDIGO-CLAY GNS-NZ-MATAURI-HALLOY CGS-ZA-NOORDHOEK-KAO GSJ-JP-ARITA-IZUMIYAMA
     ]).count
     assert_includes sources, "nrcan_canada"
-    assert_includes sources, "foregs_gemas"
+    assert_includes sources, "bgs_uk"
+    assert_includes sources, "bgr_germany"
     assert_includes sources, "ga_ozchem"
     assert_includes sources, "gns_petlab"
     assert_includes sources, "cgs_south_africa"

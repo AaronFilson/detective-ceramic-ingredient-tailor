@@ -144,7 +144,7 @@ class RegionalAtlasSyncJobTest < ActiveJob::TestCase
       .to_return(status: 200, body: { elements: [] }.to_json, headers: { "Content-Type" => "application/json" })
     stub_request(:get, %r{data\.geus\.dk/egdi/wfs})
       .to_return(status: 200, body: { features: [] }.to_json, headers: { "Content-Type" => "application/json" })
-    stub_request(:get, %r{(?:api|portal)\.earthchem\.org/(?:petdb/v1|ecapi)/samples})
+    stub_request(:get, %r{(?:api|portal)\.earthchem\.org/(?:v4/specimens|(?:petdb/v1|ecapi)/samples)})
       .to_return(status: 200, body: { features: [] }.to_json, headers: { "Content-Type" => "application/json" })
 
     result = RegionalAtlasSyncJob.perform_now(

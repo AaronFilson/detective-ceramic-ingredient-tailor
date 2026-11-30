@@ -125,7 +125,11 @@ module Clients
       <<~SQL.squish
         SELECT mu.mukey, mu.muname, c.compname, c.comppct_r,
                ch.hzname, ch.hzdept_r, ch.hzdepb_r, ch.claytotal_r, ch.pi_r, ch.caco3_r,
-               c.taxminalogy, ch.sandtotal_r, ch.silttotal_r, ch.cec7_r, ch.ph1to1h2o_r, ch.om_r, ch.lep_r,
+               (SELECT TOP 1 ctf.taxminalogy
+                FROM cotaxfmmin AS ctf
+                WHERE ctf.cokey = c.cokey
+                ORDER BY ctf.minorder ASC) AS taxminalogy,
+               ch.sandtotal_r, ch.silttotal_r, ch.cec7_r, ch.ph1to1h2o_r, ch.om_r, ch.lep_r,
                (SELECT TOP 1 copm.pmkind
                 FROM copmgrp
                 INNER JOIN copm ON copm.copmgrpkey = copmgrp.copmgrpkey

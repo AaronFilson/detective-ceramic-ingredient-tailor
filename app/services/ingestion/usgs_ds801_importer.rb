@@ -51,7 +51,7 @@ module Ingestion
     # Canonical quantitative Rietveld XRD mineral keys and accepted header aliases.
     XRD_MINERAL_PATTERNS = {
       "quartz" => /\A(?:quartz|qtz)(?:_(?:wt_?pct|wt|pct|percent|xrd))*\z/,
-      "k_feldspar" => /\A(?:total_k_feldspar|k_feldspar|kfeldspar|potassium_feldspar|orthoclase|microcline)(?:_(?:wt_?pct|wt|pct|percent|xrd))*\z/,
+      "k_feldspar" => /\A(?:total_potassium_feldspar|total_k_feldspar|k_feldspar|kfeldspar|potassium_feldspar|orthoclase|microcline)(?:_(?:wt_?pct|wt|pct|percent|xrd))*\z/,
       "plagioclase" => /\A(?:total_plagioclase|plagioclase|plag|albite|anorthite)(?:_(?:wt_?pct|wt|pct|percent|xrd))*\z/,
       "total_clays" => /\A(?:total_clays|total_clay|total_phyllosilicates)(?:_(?:wt_?pct|wt|pct|percent|xrd))*\z/,
       "kaolinite" => /\A(?:kaolinite|kaolin)(?:_(?:wt_?pct|wt|pct|percent|xrd))*\z/,
@@ -64,7 +64,7 @@ module Ingestion
       "hematite" => /\A(?:hematite|goethite|iron_oxides)(?:_(?:wt_?pct|wt|pct|percent|xrd))*\z/,
       "gypsum" => /\Agypsum(?:_(?:wt_?pct|wt|pct|percent|xrd))*\z/,
       "pyrite" => /\Apyrite(?:_(?:wt_?pct|wt|pct|percent|xrd))*\z/,
-      "amorphous" => /\A(?:amorphous|amorphous_material)(?:_(?:wt_?pct|wt|pct|percent|xrd))*\z/
+      "amorphous" => /\A(?:amorphous|amorphous_content|amorphous_material)(?:_(?:wt_?pct|wt|pct|percent|xrd))*\z/
     }.freeze
 
     CLAY_MINERAL_KEYS = %w[kaolinite illite smectite chlorite].freeze
@@ -241,6 +241,10 @@ module Ingestion
         errors << { row: row_num, reason: "Missing or invalid latitude/longitude" }
         return nil
       end
+      if lat.abs < 1e-4 && lng.abs < 1e-4
+        errors << { row: row_num, reason: "Invalid Null Island (0, 0) coordinates" }
+        return nil
+      end
 
       xrd_mineralogy = extract_xrd_mineralogy(normalized_row)
       raw_oxides = extract_major_oxides(normalized_row)
@@ -254,10 +258,11 @@ module Ingestion
 
       estimated_sio2 = false
       estimated_al2o3 = false
+      horizon_token = extract_horizon_token(normalized_row)
       raw_oxides["LOI"] ||= estimate_loi(normalized_row, xrd_mineralogy, raw_oxides["Al2O3"])
 
       if !has_direct_si
-        est_si = estimate_sio2_from_xrd_and_balance(raw_oxides, xrd_mineralogy)
+        est_si = estimate_sio2_from_xrd_and_balance(raw_oxides, xrd_mineralogy, horizon_token: horizon_token)
         if est_si.nil? || !est_si.positive?
           errors << { row: row_num, reason: "Missing Si/SiO2 and silicate XRD mineralogy for mass-balance estimation" }
           return nil
@@ -286,7 +291,6 @@ module Ingestion
 
       trace_elements_ppm = extract_trace_elements(normalized_row)
       minor_oxides = extract_minor_oxides(normalized_row, trace_elements_ppm)
-      horizon_token = extract_horizon_token(normalized_row)
       sample_media = "soil_#{horizon_token}_horizon"
       rock_type = extract_explicit_rock_type(normalized_row) || infer_soil_rock_type(xrd_mineralogy, normalized_row)
       external_id = extract_external_id(normalized_row, horizon_token, lat, lng, rock_type, normalized_oxides)
@@ -375,7 +379,11 @@ module Ingestion
 
         XRD_MINERAL_PATTERNS.each do |mineral, pattern|
           if key.match?(pattern)
-            xrd[mineral] ||= val.round(2)
+            if mineral == "hematite" && xrd.key?("hematite")
+              xrd["hematite"] = (xrd["hematite"] + val).round(2)
+            else
+              xrd[mineral] ||= val.round(2)
+            end
             break
           end
         end
@@ -447,6 +455,14 @@ module Ingestion
       )
       loi += [ c_org * 1.724, 12.0 ].min if c_org&.positive?
 
+      if xrd_mineralogy["calcite"].to_f <= 0.0 && xrd_mineralogy["dolomite"].to_f <= 0.0
+        c_inorg = parse_float(
+          normalized_row["c_inorg_pct"] || normalized_row["c_inorg"] || normalized_row["inorg_c_pct"],
+          allow_negative: false
+        )
+        loi += [ c_inorg * 3.664, 42.0 ].min if c_inorg&.positive?
+      end
+
       if loi <= 0.0 && al2o3_val.to_f.positive?
         loi = (al2o3_val.to_f * 0.25).clamp(1.0, 12.0)
       end
@@ -454,16 +470,22 @@ module Ingestion
       loi.round(4)
     end
 
-    def estimate_sio2_from_xrd_and_balance(raw_oxides, xrd_mineralogy)
+    def estimate_sio2_from_xrd_and_balance(raw_oxides, xrd_mineralogy, horizon_token: "c")
       silicate_present = SILICATE_XRD_KEYS.any? { |k| xrd_mineralogy[k].to_f.positive? }
-      return nil unless silicate_present
+      other_sum = raw_oxides.except("SiO2").values.sum(&:to_f)
+      mass_balance_sio2 = 100.0 - other_sum
+
+      # DS-801 Top5 (0-5 cm) rows carry 4-acid ICP major elements (Al, Fe, Ca, Mg, Na, K, Ti, P, Mn)
+      # without QXRD; allow oxide + LOI mass-balance reconstruction only on Top5 horizons.
+      if !silicate_present
+        return nil unless horizon_token == "top5"
+
+        return (other_sum.between?(3.0, 88.0) && mass_balance_sio2.positive?) ? mass_balance_sio2.round(4) : nil
+      end
 
       effective_minerals = effective_xrd_breakdown(xrd_mineralogy)
       xrd_sio2 = effective_minerals.sum { |mineral, pct| pct * XRD_SIO2_FRACTIONS.fetch(mineral, 0.0) }
       xrd_total = effective_minerals.values.sum
-
-      other_sum = raw_oxides.except("SiO2").values.sum(&:to_f)
-      mass_balance_sio2 = 100.0 - other_sum
 
       estimated =
         if xrd_sio2.positive? && mass_balance_sio2.positive?

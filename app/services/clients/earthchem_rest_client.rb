@@ -11,7 +11,7 @@ module Clients
     class Error < StandardError; end
 
     BASE_URL = "https://api.earthchem.org"
-    ENDPOINT_PATH = "/petdb/v1/samples"
+    ENDPOINT_PATH = "/v4/specimens"
     SOURCE_NAME = "earthchem"
     DEFAULT_LIMIT = 80
     DEFAULT_OPEN_TIMEOUT = 4

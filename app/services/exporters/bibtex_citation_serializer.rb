@@ -9,7 +9,7 @@ module Exporters
       <<~BIB.strip,
         @article{peters2018macrostrat,
           author  = {Peters, Shanan E. and Husson, Jon M. and Czaplewski, John},
-          title   = {Macrostrat: A Platform for Geological Data Integration and Deep-Time Earth Crust Research},
+          title   = {{Macrostrat}: A Platform for Geological Data Integration and Deep-Time {Earth} Crust Research},
           journal = {Geochemistry, Geophysics, Geosystems},
           year    = {2018},
           volume  = {19},
@@ -103,7 +103,7 @@ module Exporters
       <<~BIB.strip,
         @article{winkler1954bedeutung,
           author  = {Winkler, Helmut G. F.},
-          title   = {Bedeutung der Korngr{\\"o}ssenverteilung und des Mineralbestandes von Tonen f{\\"u}r die Herstellung grobkeramischer Erzeugnisse},
+          title   = {{B}edeutung der {K}orngr{\\"o}ssenverteilung und des {M}ineralbestandes von {T}onen f{\\"u}r die {H}erstellung grobkeramischer {E}rzeugnisse},
           journal = {Berichte der Deutschen Keramischen Gesellschaft},
           year    = {1954},
           volume  = {31},
@@ -205,7 +205,7 @@ module Exporters
       BIB
       <<~BIB.strip,
         @book{mysen1988silicate,
-          author    = {Mysen, Bjorn O.},
+          author    = {Mysen, Bj{\\o}rn O.},
           title     = {Structure and Properties of Silicate Melts},
           publisher = {Elsevier},
           address   = {Amsterdam},
@@ -234,12 +234,88 @@ module Exporters
           pages   = {62--70}
         }
       BIB
-      <<~BIB.strip
+      <<~BIB.strip,
         @book{rollinson1993geochemical,
           author    = {Rollinson, Hugh R.},
           title     = {Using Geochemical Data: Evaluation, Presentation, Interpretation},
           publisher = {Longman Scientific \\& Technical},
           year      = {1993}
+        }
+      BIB
+      <<~BIB.strip,
+        @book{cross1902cipw,
+          author    = {Cross, Whitman and Iddings, Joseph P. and Pirsson, Louis V. and Washington, Henry S.},
+          title     = {Quantitative Classification of Igneous Rocks},
+          publisher = {University of Chicago Press},
+          year      = {1902}
+        }
+      BIB
+      <<~BIB.strip,
+        @article{middlemost1989iron,
+          author  = {Middlemost, Eric A. K.},
+          title   = {Iron Oxidation Ratios, Norms and the Classification of Volcanic Rocks},
+          journal = {Chemical Geology},
+          year    = {1989},
+          volume  = {77},
+          number  = {1},
+          pages   = {19--26},
+          doi     = {10.1016/0009-2541(89)90011-9}
+        }
+      BIB
+      <<~BIB.strip,
+        @book{kish1965survey,
+          author    = {Kish, Leslie},
+          title     = {Survey Sampling},
+          publisher = {John Wiley \\& Sons},
+          address   = {New York},
+          year      = {1965}
+        }
+      BIB
+      <<~BIB.strip,
+        @article{dell1983borosilicate,
+          author  = {Dell, W. J. and Bray, P. J. and Xiao, S. Z.},
+          title   = {$\\mathrm{^{11}B}$ {NMR} Studies and Structural Modeling of $\\mathrm{Na_2O}$--$\\mathrm{B_2O_3}$--$\\mathrm{SiO_2}$ Glasses of High Soda Content},
+          journal = {Journal of Non-Crystalline Solids},
+          year    = {1983},
+          volume  = {58},
+          number  = {1},
+          pages   = {1--16},
+          doi     = {10.1016/0022-3093(83)90097-2}
+        }
+      BIB
+      <<~BIB.strip,
+        @article{lechler1987loi,
+          author  = {Lechler, Paul J. and Desilets, Mario O.},
+          title   = {A Review of the Use of Loss on Ignition as a Measurement of Total Volatiles in Whole-Rock Analysis},
+          journal = {Chemical Geology},
+          year    = {1987},
+          volume  = {63},
+          number  = {3--4},
+          pages   = {341--344},
+          doi     = {10.1016/0009-2541(87)90171-9}
+        }
+      BIB
+      <<~BIB.strip,
+        @article{english1927coe,
+          author  = {English, S. and Turner, W. E. S.},
+          title   = {Relationship Between Chemical Composition and the Thermal Expansion of Glasses},
+          journal = {Journal of the American Ceramic Society},
+          year    = {1927},
+          volume  = {10},
+          number  = {8},
+          pages   = {551--560},
+          doi     = {10.1111/j.1151-2916.1927.tb16425.x}
+        }
+      BIB
+      <<~BIB.strip
+        @article{ito2017clay,
+          author  = {Ito, Akihiko and Wagai, Rota},
+          title   = {Global Distribution of Clay-Size Minerals on Land Surface for Biogeochemical and Climatological Studies},
+          journal = {Scientific Data},
+          year    = {2017},
+          volume  = {4},
+          pages   = {170103},
+          doi     = {10.1038/sdata.2017.103}
         }
       BIB
     ].freeze
@@ -279,6 +355,19 @@ module Exporters
 
     private
 
+    BIB_ESCAPE_MAP = {
+      "\\" => "\\textbackslash{}",
+      "&"  => "\\&",
+      "%"  => "\\%",
+      "$"  => "\\$",
+      "#"  => "\\#",
+      "_"  => "\\_",
+      "{"  => "\\{",
+      "}"  => "\\}",
+      "~"  => "\\textasciitilde{}",
+      "^"  => "\\textasciicircum{}"
+    }.freeze
+
     def build_world_benchmark_entry
       return nil unless defined?(Chemistry::WorldCeramicBenchmarks)
 
@@ -290,10 +379,10 @@ module Exporters
       yr = bm.citation.to_s[/\b(19\d{2}|20\d{2})\b/, 1] || "2026"
       <<~BIB.strip
         @techreport{world_benchmark_#{bm.key},
-          title        = {#{escape_bib(bm.citation)}: #{escape_bib(bm.name)} (#{escape_bib(bm.region)}, #{escape_bib(bm.country)})},
+          title        = {{#{escape_bib(bm.citation)}: #{escape_bib(bm.name)} (#{escape_bib(bm.region)}, #{escape_bib(bm.country)})}},
           institution  = {#{escape_bib(bm.survey_agency)}},
           year         = {#{yr}},
-          howpublished = {\\url{#{sanitize_bib_raw(bm.survey_url)}}}
+          howpublished = {\\url{#{sanitize_bib_url(bm.survey_url)}}}
         }
       BIB
     end
@@ -307,10 +396,10 @@ module Exporters
       yr = crm.citation.to_s[/\b(19\d{2}|20\d{2})\b/, 1] || "2016"
       <<~BIB.strip
         @techreport{crm_#{crm.key},
-          title       = {#{escape_bib(crm.citation)}: #{escape_bib(crm.code)} (#{escape_bib(crm.name)})},
-          institution = {#{escape_bib(crm.agency)}},
-          year        = {#{yr}},
-          howpublished = {\\url{#{sanitize_bib_raw(crm.doi_or_url)}}}
+          title        = {{#{escape_bib(crm.citation)}: #{escape_bib(crm.code)} (#{escape_bib(crm.name)})}},
+          institution  = {#{escape_bib(crm.agency)}},
+          year         = {#{yr}},
+          howpublished = {\\url{#{sanitize_bib_url(crm.doi_or_url)}}}
         }
       BIB
     end
@@ -323,7 +412,7 @@ module Exporters
       end
       <<~BIB.strip
         @misc{dci_tailor_sample_#{@sample.id},
-          title        = {#{escape_bib(@sample.title)} ({DCI Tailor} Geochemical \\& Ceramic Assay Record \\##{@sample.id})},
+          title        = {{#{escape_bib(@sample.title)} (DCI Tailor Geochemical \\& Ceramic Assay Record \\##{@sample.id})}},
           author       = {{Detective Ceramic Ingredient Tailor}},
           year         = {#{(@assay_result.updated_at || Time.current).utc.year}},
           note         = {Category: #{escape_bib(@sample.material_category)}; WGS84: #{coords}; Source: #{escape_bib(@assay_result.source_type)}}
@@ -343,10 +432,10 @@ module Exporters
         bib_key = "geologic_unit_#{meta['provider_code'].to_s.gsub(/[^A-Za-z0-9]/, '_')}_#{unit.macrostrat_id}"
         <<~BIB.strip
           @misc{#{bib_key},
-            title        = {#{escape_bib(provider_label)} Geologic Map Unit: #{escape_bib(unit.name || unit.strat_name || 'Mapped Unit')}#{age_suffix}},
+            title        = {{#{escape_bib(provider_label)} Geologic Map Unit: #{escape_bib(unit.name || unit.strat_name || 'Mapped Unit')}#{age_suffix}}},
             author       = {{#{escape_bib(ref_source)}}},
             year         = {2026},
-            howpublished = {\\url{#{sanitize_bib_raw(unit.macrostrat_sift_url)}}},
+            howpublished = {\\url{#{sanitize_bib_url(unit.macrostrat_sift_url)}}},
             note         = {Scale: #{escape_bib(unit.map_scale || 'unspecified')}}
           }
         BIB
@@ -354,10 +443,10 @@ module Exporters
         ref_note = unit.primary_reference_summary.present? ? "; Primary survey: #{escape_bib(unit.primary_reference_summary)}" : ""
         <<~BIB.strip
           @misc{macrostrat_unit_#{unit.macrostrat_id},
-            title        = {Macrostrat Geologic Map Unit \\##{unit.macrostrat_id}: #{escape_bib(unit.name || unit.strat_name || 'Mapped Unit')}#{age_suffix}},
+            title        = {{Macrostrat Geologic Map Unit \\##{unit.macrostrat_id}: #{escape_bib(unit.name || unit.strat_name || 'Mapped Unit')}#{age_suffix}}},
             author       = {{Macrostrat}},
             year         = {2026},
-            howpublished = {\\url{#{unit.macrostrat_sift_url}}},
+            howpublished = {\\url{#{sanitize_bib_url(unit.macrostrat_sift_url)}}},
             note         = {Scale: #{escape_bib(unit.map_scale || 'unspecified')}#{ref_note}}
           }
         BIB
@@ -382,7 +471,7 @@ module Exporters
         <<~BIB.strip
           @misc{usda_nrcs_ssurgo_#{soil.mukey.to_s.gsub(/[^A-Za-z0-9]/, '_')},
             author       = {{Soil Survey Staff, Natural Resources Conservation Service, USDA}},
-            title        = {Soil Survey Geographic ({SSURGO}) Database --- Map Unit #{escape_bib(soil.mukey)}: #{escape_bib(soil.summary_label)}},
+            title        = {{Soil Survey Geographic (SSURGO) Database --- Map Unit #{escape_bib(soil.mukey)}: #{escape_bib(soil.summary_label)}}},
             year         = {2026},
             howpublished = {\\url{https://sdmdataaccess.sc.egov.usda.gov}}
           }
@@ -405,7 +494,7 @@ module Exporters
 
           <<~BIB.strip
             @misc{#{key},
-              title        = {#{escape_bib(ref.citation_text || ref.display_title)}},
+              title        = {{#{escape_bib(ref.citation_text || ref.display_title)}}},
               author       = {{#{escape_bib(ref.source.to_s.upcase)}}},
               year         = {#{yr}},
               doi          = {#{sanitize_bib_raw(ref.doi)}},
@@ -420,10 +509,10 @@ module Exporters
 
           <<~BIB.strip
             @misc{#{key},
-              title        = {SESAR / IGSN Specimen #{escape_bib(ref.igsn)}: #{escape_bib(ref.display_title)}},
+              title        = {{SESAR / IGSN Specimen #{escape_bib(ref.igsn)}: #{escape_bib(ref.display_title)}}},
               author       = {{#{escape_bib(ref.source.to_s.upcase)}}},
               year         = {#{yr}},
-              howpublished = {\\url{#{sanitize_bib_raw(ref.igsn_url)}}}
+              howpublished = {\\url{#{sanitize_bib_url(ref.igsn_url)}}}
             }
           BIB
         end
@@ -434,17 +523,12 @@ module Exporters
       text.to_s.strip.gsub(/[{}]/, "")
     end
 
+    def sanitize_bib_url(text)
+      text.to_s.strip.gsub(/[{}]/, "").gsub("#", "\\#").gsub("%", "\\%")
+    end
+
     def escape_bib(text)
-      text.to_s
-        .gsub("\\", "\\textbackslash{}")
-        .gsub("&", "\\&")
-        .gsub("%", "\\%")
-        .gsub("$", "\\$")
-        .gsub("#", "\\#")
-        .gsub("_", "\\_")
-        .gsub("^", "\\textasciicircum{}")
-        .gsub("{", "\\{")
-        .gsub("}", "\\}")
+      text.to_s.gsub(/[\\&%$#_{}~^]/, BIB_ESCAPE_MAP)
     end
   end
 end

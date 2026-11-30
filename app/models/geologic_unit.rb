@@ -7,6 +7,9 @@ class GeologicUnit < ApplicationRecord
     provider_code provider_label
   ].freeze
   QUATERNARY_MAX_MA = 2.58
+  SCALE_PRIORITY = { "large" => 0, "medium" => 1, "small" => 2, "tiny" => 3 }.freeze
+  SURFICIAL_SEDIMENT_PATTERN = /\b(?:alluvi|glacial|till|drift|loess|surficial|unconsolidated|lacustrine|fluvial|colluvi|marsh|peat|estuarin|clay|silt|sand|gravel|mud)\w*\b/i
+  CRYSTALLINE_BEDROCK_PATTERN = /\b(?:granit|granodiorit|basalt|andesit|rhyolit|dacit|obsidian|pumic|scoria|tuff|ignimbrit|gabbro|diorit|diabas|dolerit|anorthosit|gneiss|schist|limestone|dolomit|marble|sandstone|quartzite|slate|pegmatit|syenit|peridotit|serpentinit|dunit)\w*\b/i
   MAP_SCALE_LABELS = {
     "large" => "1:24k–1:62.5k (Large-scale)",
     "medium" => "1:100k–1:250k (Medium-scale)",
@@ -18,6 +21,30 @@ class GeologicUnit < ApplicationRecord
 
   validates :macrostrat_id, presence: true, uniqueness: true
 
+  def self.best_covering_for(lat, lng, material_category: nil)
+    return nil if lat.blank? || lng.blank?
+
+    candidates = where(
+      "boundary IS NOT NULL AND ST_Covers(ST_MakeValid(boundary), ST_SetSRID(ST_MakePoint(?, ?), 4326))",
+      lng.to_f,
+      lat.to_f
+    ).to_a
+    return nil if candidates.empty?
+
+    cat = material_category.to_s
+    candidates.min_by do |u|
+      cat_rank = if cat == "crushed_rock"
+        u.pre_quaternary_bedrock? ? 0 : (u.quaternary_surficial? ? 2 : 1)
+      elsif cat == "wild_clay"
+        u.quaternary_surficial? ? 0 : 1
+      else
+        1
+      end
+      scale_rank = SCALE_PRIORITY.fetch(u.map_scale.to_s.downcase, 2)
+      [ cat_rank, scale_rank, u.id.to_i ]
+    end
+  end
+
   # Extracts an array of unique, downcased lithology terms from the flexible
   # Macrostrat lithology JSONB payload (handles nested arrays, hashes,
   # parenthetical modifiers like "continental glacial (sand, gravel) till",
@@ -27,18 +54,20 @@ class GeologicUnit < ApplicationRecord
   end
 
   def quaternary_surficial?
+    terms = lithology_terms
+    return true if terms.any? { |t| t.match?(SURFICIAL_SEDIMENT_PATTERN) }
+    return false if terms.any? { |t| t.match?(CRYSTALLINE_BEDROCK_PATTERN) }
     return true if t_age_ma.present? && t_age_ma.to_f <= QUATERNARY_MAX_MA && (b_age_ma.nil? || b_age_ma.to_f <= 5.33)
-    return true if age.to_s.match?(/\b(?:quaternary|holocene|pleistocene)\b/i)
 
-    lithology_terms.any? { |t| t.match?(/\b(?:alluvi|glacial|till|drift|loess|surficial|unconsolidated|lacustrine)\w*\b/i) }
+    age.to_s.match?(/\b(?:quaternary|holocene|pleistocene)\b/i)
   end
 
   def pre_quaternary_bedrock?
     return true if b_age_ma.present? && b_age_ma.to_f > QUATERNARY_MAX_MA && (t_age_ma.nil? || t_age_ma.to_f > QUATERNARY_MAX_MA)
 
-    lithology_terms.any? do |t|
-      t.match?(/\b(?:granit|granodiorit|basalt|andesit|rhyolit|dacit|gabbro|diorit|gneiss|schist|limestone|dolomit|marble|sandstone|quartzite|slate|pegmatit|syenit|peridotit|serpentinit|dunit)\w*\b/i)
-    end
+    terms = lithology_terms
+    terms.any? { |t| t.match?(CRYSTALLINE_BEDROCK_PATTERN) } &&
+      !terms.any? { |t| t.match?(/\b(?:alluvi|glacial|till|drift|loess|surficial|unconsolidated)\w*\b/i) }
   end
 
   def macrostrat_sift_url

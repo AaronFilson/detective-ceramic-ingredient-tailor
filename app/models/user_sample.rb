@@ -87,8 +87,12 @@ class UserSample < ApplicationRecord
   def carbonate_constraints(oxides_hash = nil)
     obs = latest_field_observation
     hcl = obs.respond_to?(:hcl_powder_fizz) ? obs.hcl_powder_fizz.to_s : ""
+    cleavage = obs.respond_to?(:cleavage_habit) ? obs.cleavage_habit.to_s : ""
+    uv = obs.respond_to?(:uv_fluorescence) ? obs.uv_fluorescence.to_s : ""
     vinegar = obs&.vinegar_fizz.to_s
     soil_hz_caco3 = soil_pedology_applicable? ? soil_profile&.clay_rich_horizon&.dig("caco3_pct") : nil
+
+    return { carbonate_free: false, calcite_free: false, dolomite_free: false } if cleavage == "rhombohedral_carbonate" || uv == "orange_red_calcite"
 
     case hcl
     when "none"
@@ -100,8 +104,15 @@ class UserSample < ApplicationRecord
     else
       if vinegar == "none"
         ox = (oxides_hash.is_a?(Hash) ? oxides_hash : latest_assay_result&.oxides || {}).transform_keys(&:to_s)
+        n_cao = ox["CaO"].to_f / 56.08
+        n_al = ox["Al2O3"].to_f / 101.96
+        n_p = ox["P2O5"].to_f / 141.94
+        # Stoichiometric excess CaO beyond anorthite + fluorapatite paired with carbonate CO2 LOI
+        excess_calcitic = n_cao > (n_al + ((10.0 / 3.0) * n_p) + 0.03) && ox["LOI"].to_f >= 3.5
         dolomite_plausible = ox["MgO"].to_f >= 3.0 && ox["CaO"].to_f >= 3.0 && ox["LOI"].to_f >= 5.0
-        if dolomite_plausible
+        if excess_calcitic && !dolomite_plausible
+          { carbonate_free: false, calcite_free: false, dolomite_free: false }
+        elsif dolomite_plausible
           { carbonate_free: false, calcite_free: true, dolomite_free: false }
         else
           { carbonate_free: true, calcite_free: true, dolomite_free: true }

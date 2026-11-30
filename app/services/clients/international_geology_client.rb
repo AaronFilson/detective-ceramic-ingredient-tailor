@@ -240,31 +240,48 @@ module Clients
     end
 
     def lookup_gsj_japan(lat, lng)
-      delta = 0.01
-      bbox_str = format("%.5f,%.5f,%.5f,%.5f", lng - delta, lat - delta, lng + delta, lat + delta)
+      # Primary: GSJ (AIST) Seamless Digital Geological Map v2 official REST point API
       payload = get_json(
-        "https://ows.gsj.jp",
-        "/ows/seamlessgeology200k_d_en",
-        {
-          SERVICE: "WMS",
-          VERSION: "1.3.0",
-          REQUEST: "GetFeatureInfo",
-          LAYERS: "area",
-          QUERY_LAYERS: "area",
-          STYLES: "",
-          CRS: "CRS:84",
-          BBOX: bbox_str,
-          WIDTH: 101,
-          HEIGHT: 101,
-          I: 50,
-          J: 50,
-          INFO_FORMAT: "application/json"
-        }
+        "https://gbank.gsj.jp",
+        "/seamless/v2/api/1.3.1/legend.json",
+        { point: format("%.5f,%.5f", lat, lng) }
       )
-      feat, boundary = select_covering_feature_with_boundary(payload, lat, lng)
-      return nil unless feat
 
-      props = feat["properties"].is_a?(Hash) ? feat["properties"] : feat
+      feat = nil
+      boundary = nil
+      props = nil
+
+      if payload.is_a?(Hash) && (payload.key?("symbol") || payload.key?("group_en") || payload.key?("lithology_en"))
+        feat = payload
+        props = payload
+      else
+        delta = 0.01
+        bbox_str = format("%.5f,%.5f,%.5f,%.5f", lat - delta, lng - delta, lat + delta, lng + delta)
+        wms_payload = get_json(
+          "https://ows.gsj.jp",
+          "/ows/seamlessgeology200k_d_en",
+          {
+            SERVICE: "WMS",
+            VERSION: "1.3.0",
+            REQUEST: "GetFeatureInfo",
+            LAYERS: "area",
+            QUERY_LAYERS: "area",
+            STYLES: "",
+            CRS: "EPSG:4326",
+            BBOX: bbox_str,
+            WIDTH: 101,
+            HEIGHT: 101,
+            I: 50,
+            J: 50,
+            INFO_FORMAT: "application/geo+json"
+          }
+        )
+        feat, boundary = select_covering_feature_with_boundary(wms_payload, lat, lng)
+        return nil unless feat
+
+        props = feat["properties"].is_a?(Hash) ? feat["properties"] : feat
+      end
+
       lith = present(props["lithology_en"] || props["lithology"] || props["rock_en"])
       group = present(props["group_en"] || props["formation_en"] || props["name_en"] || props["title"])
       age = present(props["formationAge_en"] || props["age_en"] || props["era_en"])
@@ -296,7 +313,7 @@ module Clients
       bbox_str = format("%.5f,%.5f,%.5f,%.5f,CRS:84", lng - delta, lat - delta, lng + delta, lat + delta)
       payload = get_json(
         "https://services.ga.gov.au",
-        "/gis/services/GA_Surface_Geology/MapServer/0/query",
+        "/gis/rest/services/GA_Surface_Geology/MapServer/10/query",
         {
           geometry: format("%.5f,%.5f", lng, lat),
           geometryType: "esriGeometryPoint",
@@ -353,18 +370,18 @@ module Clients
 
     def lookup_gns_nz(lat, lng)
       delta = 0.006
-      bbox_str = format("%.5f,%.5f,%.5f,%.5f,CRS:84", lng - delta, lat - delta, lng + delta, lat + delta)
+      bbox_str = format("%.5f,%.5f,%.5f,%.5f,EPSG:4326", lng - delta, lat - delta, lng + delta, lat + delta)
       payload = get_json(
         "https://maps.gns.cri.nz",
-        "/gns/wfs",
+        "/geology/wfs",
         {
           service: "WFS",
-          version: "2.0.0",
+          version: "1.0.0",
           request: "GetFeature",
-          typeNames: "gns:NZL_GNS_250K_geological_units",
-          srsName: "CRS:84",
+          typeName: "gns:NZL_GNS_250K_geological_units",
+          srsName: "EPSG:4326",
           bbox: bbox_str,
-          count: 5,
+          maxFeatures: 5,
           outputFormat: "application/json"
         }
       )
@@ -490,7 +507,7 @@ module Clients
       bbox_str = format("%.5f,%.5f,%.5f,%.5f,CRS:84", lng - delta, lat - delta, lng + delta, lat + delta)
       payload = get_json(
         "https://gtkdata.gtk.fi",
-        "/arcgis/services/GTKTietotuotteet/SuomenKallioperakartta200k/MapServer/0/query",
+        "/arcgis/rest/services/GTKTietotuotteet/SuomenKallioperakartta200k/MapServer/4/query",
         {
           geometry: format("%.5f,%.5f", lng, lat),
           geometryType: "esriGeometryPoint",
@@ -610,7 +627,7 @@ module Clients
             HEIGHT: 101,
             I: 50,
             J: 50,
-            INFO_FORMAT: "application/json"
+            INFO_FORMAT: "application/geo+json"
           }
         )
         feat, boundary = select_covering_feature_with_boundary(payload, lat, lng)
@@ -669,7 +686,8 @@ module Clients
           srsName: "CRS:84",
           bbox: bbox_str,
           count: 5,
-          outputFormat: "application/json"
+          outputFormat: "application/json",
+          whoami: "dci-tailor@glazecalcapp.com"
         }
       )
       feat, boundary = select_covering_feature_with_boundary(payload, lat, lng)

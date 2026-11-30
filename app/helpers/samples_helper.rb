@@ -66,6 +66,7 @@ module SamplesHelper
     [ "v",  "iron-rich plinthite" ],
     [ "f",  "permafrost / frozen ground" ],
     [ "h",  "illuvial humus accumulation" ],
+    [ "o",  "oxic residual sesquioxide accumulation" ],
     [ "s",  "illuvial sesquioxide (Fe/Al) accumulation" ],
     [ "y",  "gypsic CaSO₄ accumulation (sulfate risk)" ],
     [ "z",  "salic soluble salts" ],
@@ -172,54 +173,50 @@ module SamplesHelper
     raw = hzname.to_s.strip
     return nil if raw.empty? || raw.match?(/\A\d+\s*[-–]\s*\d+/)
 
-    match = raw.match(/\A(\d+)?(.+)\z/)
-    return nil unless match
-
-    discontinuity = match[1]
-    body = match[2].to_s
-    is_combination = body.include?("/")
-    segments = body.split("/").filter_map do |seg|
-      m = seg.match(/\A([OAEBCWLR]+)(.*)\z/)
+    is_combination = raw.include?("/")
+    segments = raw.split("/").filter_map do |seg|
+      m = seg.strip.match(/\A\^?(\d+)?([OAEBCWLR]+)(.*)\z/)
       next unless m
 
-      [ m[1], m[2].to_s ]
+      [ m[1], m[2], m[3].to_s ]
     end
     return nil if segments.empty?
 
-    master_codes = segments.flat_map { |masters, _| masters.chars }.uniq
+    discontinuities = segments.filter_map { |disc, masters, _| "#{disc.to_i.ordinalize} parent material (#{disc}#{masters})" if disc.present? && disc.to_i >= 2 }.uniq
+    master_codes = segments.flat_map { |_, masters, _| masters.chars }.uniq
     master_labels = master_codes.filter_map { |c| MASTER_HORIZON_LABELS[c] }
     return nil if master_labels.empty?
 
     master_desc = if is_combination && segments.size > 1
-      "Combination #{segments.map(&:first).join('/')} (#{master_labels.join(' & ')})"
+      "Combination #{segments.map { |d, m, _| "#{d}#{m}" }.join('/')} (#{master_labels.join(' & ')})"
     elsif master_codes.size > 1
       "Transitional #{master_codes.join} (#{master_labels.join(' → ')})"
     else
       master_labels.first
     end
 
-    suffix_letters = segments.map(&:last).join.gsub(/[^a-z]/, "")
     sub_descs = []
-    remaining = suffix_letters.dup
-    if master_codes.include?("O")
-      ORGANIC_HORIZON_SUFFIXES.each do |token, meaning|
+    segments.each do |_, masters, raw_suffix|
+      remaining = raw_suffix.gsub(/[^a-z]/, "")
+      if masters.include?("O")
+        ORGANIC_HORIZON_SUFFIXES.each do |token, meaning|
+          if remaining.include?(token)
+            sub_descs << meaning
+            remaining.gsub!(token, "")
+          end
+        end
+      end
+      SUBORDINATE_HORIZON_SUFFIXES.each do |token, meaning|
         if remaining.include?(token)
           sub_descs << meaning
           remaining.gsub!(token, "")
         end
       end
     end
-    SUBORDINATE_HORIZON_SUFFIXES.each do |token, meaning|
-      if remaining.include?(token)
-        sub_descs << meaning
-        remaining.gsub!(token, "")
-      end
-    end
+    sub_descs.uniq!
 
     parts = []
-    if discontinuity.present? && discontinuity.to_i >= 2
-      parts << "#{discontinuity.to_i.ordinalize} parent material (#{discontinuity}#{segments.first.first})"
-    end
+    parts.concat(discontinuities)
     parts << master_desc
     parts.concat(sub_descs)
     parts.join(" · ")
@@ -232,6 +229,12 @@ module SamplesHelper
     when "usgs_ngdb" then "USGS NGDB"
     when "usgs_ds801" then "USGS DS-801 QXRD"
     when "foregs_gemas" then "FOREGS / GEMAS Europe"
+    when "bgs_uk" then "BGS United Kingdom"
+    when "bgr_germany" then "BGR Germany"
+    when "brgm_france" then "BRGM France"
+    when "dov_belgium" then "DOV Belgium"
+    when "gba_austria" then "GeoSphere Austria"
+    when "swisstopo_ch" then "swisstopo Switzerland"
     when "gsi_tellus" then "Tellus Ireland / NI"
     when "sgu_sweden" then "SGU Sweden"
     when "gtk_finland" then "GTK Finland"
@@ -355,13 +358,16 @@ module SamplesHelper
   def soil_clay_activity_hint(soil_profile)
     return nil unless soil_profile&.cec.present?
 
-    cec_val = soil_profile.cec.to_f
     best_hz = soil_profile.clay_rich_horizon
+    cec_val = soil_profile.cec.to_f
     clay_pct = (best_hz&.dig("clay_pct") || soil_profile.max_clay_pct).to_f
-    oc_g_kg = if best_hz&.dig("soc_g_kg").present? && best_hz&.dig("cec_cmol_kg").to_f == cec_val
+    hz_matches_profile_cec = best_hz&.dig("cec_cmol_kg").present? && (best_hz["cec_cmol_kg"].to_f - cec_val).abs < 0.05
+    oc_g_kg = if hz_matches_profile_cec && best_hz&.dig("soc_g_kg").present?
       best_hz["soc_g_kg"].to_f
     elsif soil_profile.organic_carbon.present?
       soil_profile.organic_carbon.to_f
+    elsif best_hz&.dig("soc_g_kg").present?
+      best_hz["soc_g_kg"].to_f
     else
       0.0
     end

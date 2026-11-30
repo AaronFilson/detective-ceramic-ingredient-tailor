@@ -62,7 +62,7 @@ module Chemistry
           "Sr" => 389.0, "V" => 317.0, "Cr" => 280.0, "Zr" => 172.0,
           "Ba" => 130.0, "Ni" => 119.0, "Cu" => 127.0, "Zn" => 103.0, "Rb" => 9.8
         }.freeze,
-        petrological_note: "Archetypal ocean-island tholeiitic basalt (<52 wt% SiO₂) plotting squarely in Subalkaline Basalt (B) with fluid Cone 10 melt viscosity (~1.5 log₁₀ Pa·s)."
+        petrological_note: "Archetypal ocean-island tholeiitic basalt (<52 wt% SiO₂) plotting squarely in Subalkaline Basalt (B) with fluid Cone 10 melt viscosity (~1.3 log₁₀ Pa·s)."
       ).freeze,
 
       CRM.new(
@@ -171,7 +171,7 @@ module Chemistry
         longitude: -108.3500,
         material_category: "wild_clay",
         citation: "USGS Certificate of Analysis SGR-1b (Eocene Lacustrine Marlstone)",
-        doi_or_url: "https://crustal.usgs.gov/geochemical_reference_standards/",
+        doi_or_url: "https://www.usgs.gov/publications/sgr-1b-geochemical-reference-material-information-sheet",
         oxides: {
           "SiO2" => 28.24, "Al2O3" => 6.52, "Fe2O3" => 3.03, "CaO" => 8.38,
           "MgO" => 4.44, "Na2O" => 2.99, "K2O" => 1.66, "TiO2" => 0.26,
@@ -204,7 +204,7 @@ module Chemistry
         minor_oxides: { "BaO" => 0.02 }.freeze,
         trace_elements_ppm: { "Rb" => 549.0, "Ba" => 179.0 }.freeze,
         mineral_separate: true,
-        petrological_note: "Monomineralic pegmatite potash-spar crystal separate (CIA = 51.1 vs stoichiometric feldspar 50.0; UMF 0.99 R₂O : 1.04 Al₂O₃ : 6.36 SiO₂; whole-rock volcanic TAS N/A)."
+        petrological_note: "Monomineralic pegmatite potash-spar crystal separate (CIA = 51.0 vs stoichiometric feldspar 50.0; UMF 0.99 R₂O : 1.04 Al₂O₃ : 6.63 SiO₂, Si:Al 6.36:1; whole-rock volcanic TAS N/A)."
       ).freeze,
 
       CRM.new(
@@ -267,8 +267,10 @@ module Chemistry
       return nil unless crm
 
       qa = Chemistry::AnalyticalQaService.call(raw_oxides: crm.oxides, minor_oxides: crm.minor_oxides)
-      majors = CeramicOxides.normalize(crm.oxides, precision: 2)
       minors = crm.minor_oxides
+      non_vol_minors = minors.slice(*Chemistry::UmfCalculator::MINOR_FIRED_OXIDES).values.sum(&:to_f)
+      target_sum = non_vol_minors >= 0.5 ? (100.0 - non_vol_minors).clamp(10.0, 100.0) : 100.0
+      majors = CeramicOxides.normalize(crm.oxides, precision: 4, target_sum: target_sum)
 
       weathering = Chemistry::WeatheringIndicesService.call(majors, material_category: crm.material_category)
       normative = Chemistry::NormativeMineralogyService.call(majors, material_category: crm.material_category, minor_oxides: minors)

@@ -35,8 +35,8 @@ module Chemistry
         region: "Cornwall, England",
         survey_agency: "British Geological Survey (BGS)",
         material_category: "crushed_rock",
-        latitude: 50.3440,
-        longitude: -4.8850,
+        latitude: 50.3540,
+        longitude: -4.8580,
         oxides: {
           "SiO2" => 72.60, "Al2O3" => 15.60, "Fe2O3" => 0.22, "CaO" => 1.42, "MgO" => 0.14,
           "Na2O" => 3.55, "K2O" => 4.25, "TiO2" => 0.08, "P2O5" => 0.38, "MnO" => 0.03, "LOI" => 1.72
@@ -44,7 +44,7 @@ module Chemistry
         minor_oxides: { "Li2O" => 0.08, "F" => 0.85 },
         ceramic_tradition: "Staffordshire Bone China & English Celadon / Stoneware Flux",
         geologic_setting: "Partly kaolinized Variscan topaz-fluorite-muscovite leucogranite (St Austell Pluton)",
-        studio_firing_note: "Natural low-iron Na-K-Ca feldspathic rock (~6.5 : 1 Si:Al) that melts smoothly at Cone 8–10; vent kilns between 750–950 °C when firing fluorite-bearing purple stone.",
+        studio_firing_note: "Natural low-iron Na-K-Ca feldspathic rock (~7.9 : 1 molar SiO₂:Al₂O₃) that melts smoothly at Cone 8–10; vent kilns between 750–950 °C when firing fluorite-bearing purple stone.",
         citation: "Bristow (1993) & BGS Mineral Dossier: Kaolin and China Stone in Southwest England",
         survey_url: "https://www.bgs.ac.uk/mineralsuk/"
       ),
@@ -212,14 +212,14 @@ module Chemistry
         minor_oxides: {},
         ceramic_tradition: "South African Studio Porcelain & White Stoneware",
         geologic_setting: "In-situ saprolitic kaolinization of coarse Neoproterozoic S-type Cape Peninsula Granite",
-        studio_firing_note: "Residual granite kaolin ideal for levigation exercises: raw saprolite yields ~45% clean <40 µm porcelain kaolin + ~55% coarse quartz/feldspar sand.",
+        studio_firing_note: "Washed <40 µm kaolin fraction from Cape Granite saprolite (raw saprolite yields ~45% clean porcelain kaolin + ~55% coarse quartz/feldspar sand upon levigation).",
         citation: "Heckroodt / Council for Geoscience Kaolin Resources of South Africa",
         survey_url: "https://www.geoscience.org.za/"
       ),
       Benchmark.new(
         key: "evje_glamsland_feldspar_no",
         reference_external_id: "NGU-NO-EVJE-KSPAR",
-        name: "Evje–Iveland / Glamsland Potash Feldspar",
+        name: "Evje–Iveland (Landsverk) Potash Feldspar",
         country: "Norway (Nordics)",
         region: "Agder, Southern Norway",
         survey_agency: "Geological Survey of Norway (NGU)",
@@ -235,7 +235,7 @@ module Chemistry
         ceramic_tradition: "Scandinavian High-Fire Porcelain, Shino & Stiff-Melt Celadon Flux",
         geologic_setting: "Sveconorwegian zoned granitic pegmatite with perthitic microcline cleavage blocks",
         studio_firing_note: "High K2O : Na2O ratio (~4.7 : 1) produces high-viscosity non-running Cone 10–12 melts with low crazing compared to soda spars.",
-        citation: "NGU Industrial Minerals: Evje-Iveland & Glamsland Pegmatites (CC-BY 4.0)",
+        citation: "NGU Industrial Minerals: Evje-Iveland Pegmatite Field, Landsverk (CC-BY 4.0)",
         survey_url: "https://www.ngu.no/en"
       ),
       Benchmark.new(
@@ -267,8 +267,8 @@ module Chemistry
         region: "Limburg (Meuse Valley)",
         survey_agency: "TNO / PDOK Basisregistratie Ondergrond (BRO)",
         material_category: "wild_clay",
-        latitude: 51.3410,
-        longitude: 6.1480,
+        latitude: 51.3345,
+        longitude: 6.1620,
         oxides: {
           "SiO2" => 64.80, "Al2O3" => 18.20, "Fe2O3" => 5.15, "CaO" => 0.85, "MgO" => 1.35,
           "Na2O" => 0.55, "K2O" => 2.65, "TiO2" => 0.92, "P2O5" => 0.08, "MnO" => 0.05, "LOI" => 5.38
