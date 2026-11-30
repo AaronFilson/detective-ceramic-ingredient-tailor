@@ -23,4 +23,14 @@ namespace :geochem do
     puts "[geochem:import_international_csv] source=#{source} imported=#{result.imported} " \
          "(created=#{result.created}, updated=#{result.updated}, skipped=#{result.skipped})"
   end
+
+  desc "Import a BC Geological Survey MINFILE or EuroGeoSurveys EGDI mineral occurrence CSV"
+  task :import_minfile_csv, [ :path, :source ] => :environment do |_t, args|
+    abort "Usage: bin/rails 'geochem:import_minfile_csv[path/to/minfile.csv,bc_minfile]'" if args[:path].blank?
+
+    source = args[:source].presence || "bc_minfile"
+    result = Ingestion::MineralOccurrenceSeeder.call(args[:path], default_source: source)
+    puts "[geochem:import_minfile_csv] source=#{source} imported=#{result.imported} " \
+         "(created=#{result.created}, updated=#{result.updated}, skipped=#{result.skipped})"
+  end
 end

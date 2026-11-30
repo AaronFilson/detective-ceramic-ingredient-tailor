@@ -87,16 +87,28 @@ module EducationalLinksHelper
   def learn_international_portals
     [
       {
-        region: "Canada",
-        agencies: "NRCan GEOSCAN · Ontario OGS · Québec SIGÉOM · BC GSB",
-        url: "https://geoscan.nrcan.gc.ca/",
-        highlights: "Cypress Hills Whitemud stoneware/ball clays (SK/AB), Blue Mountain nepheline syenite & Verona/Bancroft pegmatites (ON), Buckingham feldspar (QC), Sumas fireclay (BC)."
+        region: "Canada & BC MINFILE",
+        agencies: "NRCan GEOSCAN · BC MINFILE WFS · Ontario OGS · Québec SIGÉOM",
+        url: "https://minfile.gov.bc.ca/",
+        highlights: "Live DataBC MINFILE WFS (16,000+ occurrences), Cypress Hills Whitemud clays (SK/AB), Blue Mountain nepheline syenite & Verona pegmatites (ON), Buckingham feldspar (QC), Sumas & Lang Bay clays (BC)."
       },
       {
-        region: "United Kingdom & Ireland",
-        agencies: "British Geological Survey (BGS GeoIndex / OGC API) · GSNI & GSI Tellus",
-        url: "https://mapapps2.bgs.ac.uk/geoindex/home.html",
-        highlights: "625k Bedrock & Superficial OGC polygons, BritPits quarries, St Austell Cornwall Stone & kaolin, Bovey/Wareham ball clays, Staffordshire Etruria Marl, and Tellus stream/soil XRF."
+        region: "UK & Ireland Tellus",
+        agencies: "British Geological Survey (BGS 625k OGC API) · GSI & GSNI Tellus XRF",
+        url: "https://www.gsi.ie/en-ie/programmes-and-projects/tellus",
+        highlights: "High-density Tellus soil/stream XRF CSVs (1 site / 4 km²), Cornwall Stone & kaolin, Bovey/Wareham ball clays, Staffordshire Etruria Marl, Belleek pegmatite, and Lough Neagh ball clays."
+      },
+      {
+        region: "Nordics (SE, FI, NO, DK)",
+        agencies: "Sweden SGU OGC API · Finland GTK Hakku · Norway NGU · Denmark GEUS · NODD",
+        url: "https://www.sgu.se/en/",
+        highlights: "CC-BY 4.0 OGC APIs & Nordic Ore Deposit Database: Höganäs stoneware clays & Ytterby pegmatites (SE), Evje-Iveland feldspars & Egersund anorthosite (NO), Somero clay & Kemiö feldspar (FI), Bornholm kaolin (DK)."
+      },
+      {
+        region: "Netherlands & Flanders (NL, BE)",
+        agencies: "PDOK / BRO & TNO DINOloket · Flanders DOV · EuroGeoSurveys EGDI",
+        url: "https://www.dinoloket.nl/en",
+        highlights: "1:50k BRO Quaternary fluvial clay models: Tegelen & Brunssum stoneware clays, calcareous Gouda/Delft Rhine-Meuse clays (near EKWC), and Belgian Oligocene Boom clay."
       },
       {
         region: "DACH (Germany, Austria & Switzerland)",
@@ -105,10 +117,10 @@ module EducationalLinksHelper
         highlights: "Westerwald salt-glaze stoneware clays, Meißen/Seilitz primary kaolin, Bavarian Oberpfalz Tirschenreuth pegmatites, Eifel trass, Burgenland Stoob clays, and Swiss Molasse marls."
       },
       {
-        region: "Australia",
-        agencies: "Geoscience Australia (OZCHEM / NGSA / OZMIN) · State Surveys (GSV, GSNSW, SARIG, GSWA)",
-        url: "https://portal.ga.gov.au/",
-        highlights: "60,000+ OZCHEM whole-rock XRF analyses, Victorian Goldfields Bendigo clays, Gulgong & Williamstown kaolins, and Greenbushes LCT spodumene-feldspar pegmatites."
+        region: "Australia & CSIRO SLGA",
+        agencies: "Geoscience Australia (OZCHEM / NGSA) · CSIRO Soil & Landscape Grid (SLGA)",
+        url: "https://www.esoil.io/TERNLandscapes/Public/Pages/SLGA/",
+        highlights: "60,000+ OZCHEM XRF analyses plus CSIRO 90 m spectroscopic Kaolinite/Illite/Smectite predictions, Bendigo Goldfields clays, Gulgong & Williamstown kaolins, and Greenbushes LCT pegmatites."
       },
       {
         region: "New Zealand",
@@ -117,16 +129,16 @@ module EducationalLinksHelper
         highlights: "220,000+ Petlab rock/mineral records, Northland Matauri Bay ultra-pure halloysite, Taupō rhyolitic pumice natural glazes, and Nelson feldspathic clays."
       },
       {
-        region: "Japan",
-        agencies: "Geological Survey of Japan (AIST) Seamless 1:200k English WMS & Geochemical Map",
-        url: "https://gbank.gsj.jp/seamless/v2/viewer/?lang=en",
-        highlights: "Seto/Mino Kibushi & Gairome clays, Shigaraki/Iga Kobiwako arkosic wood-fire clays, Mashiko tuffaceous clays, Bizen paddy clays, and Arita Izumiyama porcelain stone."
+        region: "Japan & South Korea",
+        agencies: "GSJ (AIST) Seamless 1:200k English WMS · KIGAM GeoBigData Korea",
+        url: "https://data.kigam.re.kr/",
+        highlights: "Japan Seto/Mino Kibushi & Gairome, Shigaraki, Mashiko & Arita Izumiyama stone; Korea Hadong-Sancheong halloysite, Icheon/Yeoju Buncheong clays, Gangjin celadon & Mungyeong tea-bowl stone."
       },
       {
-        region: "South Africa & Global",
-        agencies: "Council for Geoscience (CGS) · EarthChem / PetDB · ISRIC SoilGrids · MERIT-Hydro · OSM Overpass",
+        region: "South Africa & Global Priors",
+        agencies: "Council for Geoscience (CGS) · Ito & Wagai (2017) Clay Priors · MERIT-Hydro · OSM",
         url: "https://portal.earthchem.org/",
-        highlights: "Cape Granite primary kaolins, Makhanda white clays, global 250 m SoilGrids pedology, global MERIT-Hydro upstream watersheds, and worldwide OpenStreetMap clay pits/quarries."
+        highlights: "Cape Granite primary kaolins, global Ito & Wagai (2017) + SoilGrids subsoil kaolinite/illite/smectite priors, global MERIT-Hydro upstream watersheds, and multilingual OpenStreetMap quarries."
       }
     ]
   end

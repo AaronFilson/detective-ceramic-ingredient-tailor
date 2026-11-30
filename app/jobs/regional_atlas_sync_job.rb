@@ -56,6 +56,7 @@ class RegionalAtlasSyncJob < ApplicationJob
 
     us_region = us_coordinates?(effective_lat, effective_lng)
     usgs_count = us_region ? sync_usgs_sciencebase(bbox_string) : 0
+    regional_inv_count = sync_regional_mineral_inventory(effective_lat, effective_lng, effective_radius_km)
     osm_count = us_region ? 0 : sync_osm_overpass(effective_lat, effective_lng, effective_radius_km)
     earthchem_count = us_region ? 0 : sync_earthchem(bbox)
 
@@ -65,6 +66,7 @@ class RegionalAtlasSyncJob < ApplicationJob
     summary = build_summary(
       mrds_count: mrds_count,
       usgs_count: usgs_count,
+      regional_inv_count: regional_inv_count,
       osm_count: osm_count,
       earthchem_count: earthchem_count,
       georoc_stats: georoc_stats,
@@ -89,6 +91,7 @@ class RegionalAtlasSyncJob < ApplicationJob
       status: "synced",
       mrds_count: mrds_count,
       usgs_count: usgs_count,
+      regional_inventory_count: regional_inv_count,
       osm_count: osm_count,
       earthchem_count: earthchem_count,
       georoc_count: georoc_stats[:imported].positive? ? georoc_stats[:imported] : georoc_stats[:fetched],
@@ -133,6 +136,23 @@ class RegionalAtlasSyncJob < ApplicationJob
     ).size
   rescue StandardError => e
     Rails.logger.warn("[RegionalAtlasSyncJob] OSM Overpass fetch skipped: #{e.message}")
+    0
+  end
+
+  def sync_regional_mineral_inventory(lat, lng, radius_km)
+    return 0 unless defined?(Clients::RegionalMineralInventoryClient)
+    return 0 unless Clients::RegionalMineralInventoryClient.supported_coordinates?(lat, lng)
+
+    Array(
+      Clients::RegionalMineralInventoryClient.search_nearby(
+        lat: lat,
+        lng: lng,
+        radius_km: [ radius_km, Clients::RegionalMineralInventoryClient::MAX_RADIUS_KM ].min,
+        force_refresh: true
+      )
+    ).size
+  rescue StandardError => e
+    Rails.logger.warn("[RegionalAtlasSyncJob] Regional mineral inventory fetch skipped: #{e.message}")
     0
   end
 
@@ -189,9 +209,10 @@ class RegionalAtlasSyncJob < ApplicationJob
     0
   end
 
-  def build_summary(mrds_count:, usgs_count:, osm_count:, earthchem_count:, georoc_stats:, radius_label:, us_region:, georoc_enabled:)
+  def build_summary(mrds_count:, usgs_count:, regional_inv_count:, osm_count:, earthchem_count:, georoc_stats:, radius_label:, us_region:, georoc_enabled:)
     parts = [ "#{mrds_count} MRDS #{pluralize_noun(mrds_count, 'deposit')}" ]
     parts << "#{usgs_count} USGS #{pluralize_noun(usgs_count, 'assay')}" if us_region
+    parts << "#{regional_inv_count} survey #{pluralize_noun(regional_inv_count, 'deposit')}" if regional_inv_count.positive?
     if !us_region
       parts << "#{osm_count} OSM #{pluralize_noun(osm_count, 'quarry')}" if osm_count.positive?
       parts << "#{earthchem_count} EarthChem #{pluralize_noun(earthchem_count, 'assay')}" if earthchem_count.positive?

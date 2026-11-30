@@ -7,12 +7,13 @@ module Ingestion
     DEFAULT_PATH = Rails.root.join("db/seeds/pnw_mineral_occurrences.csv")
     DEFAULT_SOURCE = "pnw_curated_atlas"
 
-    def self.call(path = DEFAULT_PATH)
-      new(path).call
+    def self.call(path = DEFAULT_PATH, default_source: DEFAULT_SOURCE)
+      new(path, default_source: default_source).call
     end
 
-    def initialize(path = DEFAULT_PATH)
+    def initialize(path = DEFAULT_PATH, default_source: DEFAULT_SOURCE)
       @path = path
+      @default_source = default_source
     end
 
     def call
@@ -69,11 +70,13 @@ module Ingestion
         acc[key.to_s.strip.downcase] = value
       end
 
-      source = present_string(normalized["source"]) || DEFAULT_SOURCE
-      external_id = present_string(normalized["external_id"])
-      name = present_string(normalized["name"])
-      lat = parse_float(normalized["latitude"] || normalized["lat"])
-      lng = parse_float(normalized["longitude"] || normalized["lng"] || normalized["lon"])
+      source = present_string(normalized["source"]) || @default_source
+      external_id = present_string(
+        normalized["external_id"] || normalized["minfile_number"] || normalized["minfil_no"] || normalized["identifier"]
+      )
+      name = present_string(normalized["name"] || normalized["property_name"] || normalized["deposit_name"])
+      lat = parse_float(normalized["latitude"] || normalized["lat"] || normalized["lat_wgs84"])
+      lng = parse_float(normalized["longitude"] || normalized["lng"] || normalized["lon"] || normalized["long_wgs84"])
 
       return nil if name.nil? || external_id.nil?
       return nil if lat.nil? || lng.nil? || !lat.between?(-90.0, 90.0) || !lng.between?(-180.0, 180.0)
@@ -84,16 +87,17 @@ module Ingestion
         name: name,
         latitude: lat,
         longitude: lng,
-        deposit_type: present_string(normalized["deposit_type"]),
-        commodities: split_list(normalized["commodities"]),
-        minerals: split_list(normalized["minerals"]),
+        deposit_type: present_string(normalized["deposit_type"] || normalized["deposit_class"]),
+        commodities: split_list(normalized["commodities"] || normalized["commodity_names"] || normalized["commod_desc"]),
+        minerals: split_list(normalized["minerals"] || normalized["significant_minerals"]),
         raw_metadata: {
           "ceramic_role" => present_string(normalized["ceramic_role"]),
+          "dev_stat" => present_string(normalized["status_desc"] || normalized["dev_stat"]),
           "country" => present_string(normalized["country"]),
-          "state" => present_string(normalized["state"]),
-          "region" => present_string(normalized["region"]),
+          "state" => present_string(normalized["state"] || normalized["province"]),
+          "region" => present_string(normalized["region"] || normalized["mining_division"]),
           "notes" => present_string(normalized["notes"]),
-          "url" => present_string(normalized["url"])
+          "url" => present_string(normalized["url"] || normalized["minfile_url"])
         }.compact
       }
     end

@@ -75,6 +75,22 @@ class StudioSetting < ApplicationRecord
       zoom: 6
     },
     {
+      key: "nordics",
+      label: "Nordics (Sweden, Finland, Norway & Denmark)",
+      subtitle: "Höganäs & Bornholm Clays, Evje & Kemiö Pegmatites",
+      lat: 58.5410,
+      lng: 12.5610,
+      zoom: 5
+    },
+    {
+      key: "benelux",
+      label: "Netherlands & Flanders (Belgium)",
+      subtitle: "Tegelen & Brunssum Rhine-Meuse Clays, EKWC & Boom",
+      lat: 51.3410,
+      lng: 5.5000,
+      zoom: 7
+    },
+    {
       key: "australia",
       label: "Australia",
       subtitle: "Victorian Goldfields, NSW & SA Kaolin Belts",
@@ -104,6 +120,14 @@ class StudioSetting < ApplicationRecord
       subtitle: "Seto/Mino, Shigaraki, Mashiko & Arita Districts",
       lat: 35.0116,
       lng: 135.7681,
+      zoom: 7
+    },
+    {
+      key: "south_korea",
+      label: "South Korea",
+      subtitle: "Icheon/Yeoju Buncheong, Mungyeong & Hadong Halloysite",
+      lat: 36.3500,
+      lng: 127.8500,
       zoom: 7
     }
   ].freeze

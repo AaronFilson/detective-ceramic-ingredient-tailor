@@ -204,6 +204,86 @@ module Chemistry
         studio_firing_note: "Residual granite kaolin ideal for levigation exercises: raw saprolite yields ~45% clean <40 µm porcelain kaolin + ~55% coarse quartz/feldspar sand.",
         citation: "Heckroodt / Council for Geoscience Kaolin Resources of South Africa",
         survey_url: "https://www.geoscience.org.za/"
+      ),
+      Benchmark.new(
+        key: "evje_glamsland_feldspar_no",
+        name: "Evje–Iveland / Glamsland Potash Feldspar",
+        country: "Norway (Nordics)",
+        region: "Agder, Southern Norway",
+        survey_agency: "Geological Survey of Norway (NGU)",
+        material_category: "crushed_rock",
+        latitude: 58.5410,
+        longitude: 7.8120,
+        oxides: {
+          "SiO2" => 65.30, "Al2O3" => 18.75, "Fe2O3" => 0.12, "CaO" => 0.32, "MgO" => 0.04,
+          "Na2O" => 2.65, "K2O" => 12.45, "TiO2" => 0.02, "P2O5" => 0.02, "MnO" => 0.01, "LOI" => 0.30
+        },
+        minor_oxides: {},
+        ceramic_tradition: "Scandinavian High-Fire Porcelain, Shino & Stiff-Melt Celadon Flux",
+        geologic_setting: "Sveconorwegian zoned granitic pegmatite with perthitic microcline cleavage blocks",
+        studio_firing_note: "High K2O : Na2O ratio (~4.7 : 1) produces high-viscosity non-running Cone 10–12 melts with low crazing compared to soda spars.",
+        citation: "NGU Industrial Minerals: Evje-Iveland & Glamsland Pegmatites (CC-BY 4.0)",
+        survey_url: "https://www.ngu.no/en"
+      ),
+      Benchmark.new(
+        key: "hoganas_stoneware_se",
+        name: "Höganäs Rhaetian Refractory Stoneware Clay",
+        country: "Sweden (Nordics)",
+        region: "Northwest Skåne",
+        survey_agency: "Geological Survey of Sweden (SGU)",
+        material_category: "wild_clay",
+        latitude: 56.2010,
+        longitude: 12.5610,
+        oxides: {
+          "SiO2" => 57.80, "Al2O3" => 27.60, "Fe2O3" => 1.85, "CaO" => 0.34, "MgO" => 0.58,
+          "Na2O" => 0.24, "K2O" => 1.65, "TiO2" => 1.22, "P2O5" => 0.04, "MnO" => 0.02, "LOI" => 8.65
+        },
+        minor_oxides: {},
+        ceramic_tradition: "Swedish Höganäs Salt-Glazed & Architectural Stoneware",
+        geologic_setting: "Upper Triassic–Lower Jurassic Rhaetian kaolinitic underclay (Höganäs Formation)",
+        studio_firing_note: "Refractory alumina backbone resists warping in large sculptural and architectural forms up to Cone 11–12.",
+        citation: "SGU Öppna Data: Skåne Mesozoiska Eldfasta Leror (CC-BY 4.0)",
+        survey_url: "https://www.sgu.se/en/"
+      ),
+      Benchmark.new(
+        key: "tegelen_rhine_clay_nl",
+        name: "Tegelen / Brunssum Rhine–Meuse Stoneware Clay",
+        country: "Netherlands (Benelux)",
+        region: "Limburg (Meuse Valley)",
+        survey_agency: "TNO / PDOK Basisregistratie Ondergrond (BRO)",
+        material_category: "wild_clay",
+        latitude: 51.3410,
+        longitude: 6.1480,
+        oxides: {
+          "SiO2" => 64.80, "Al2O3" => 18.20, "Fe2O3" => 5.15, "CaO" => 0.85, "MgO" => 1.35,
+          "Na2O" => 0.55, "K2O" => 2.65, "TiO2" => 0.92, "P2O5" => 0.08, "MnO" => 0.05, "LOI" => 5.38
+        },
+        minor_oxides: {},
+        ceramic_tradition: "Dutch Limburg Stoneware, EKWC Sculptural Bodies & Traditional Slipware",
+        geologic_setting: "Early Pleistocene Waalre Formation Rhine–Meuse fluvial floodplain clay",
+        studio_firing_note: "Low CaCO3 (unlike calcareous coastal Delftware river clays) allows vitrification to warm iron-toasted brown stoneware at Cone 6–9 without sudden lime melting.",
+        citation: "TNO Geological Survey of the Netherlands / DINOloket Clay Inventory",
+        survey_url: "https://www.dinoloket.nl/en"
+      ),
+      Benchmark.new(
+        key: "hadong_halloysite_kr",
+        name: "Hadong–Sancheong Anorthosite Halloysite",
+        country: "South Korea",
+        region: "Hadong & Sancheong, Gyeongnam",
+        survey_agency: "KIGAM GeoBigData Open Platform",
+        material_category: "wild_clay",
+        latitude: 35.1950,
+        longitude: 127.8420,
+        oxides: {
+          "SiO2" => 46.90, "Al2O3" => 37.80, "Fe2O3" => 0.68, "CaO" => 0.52, "MgO" => 0.18,
+          "Na2O" => 0.28, "K2O" => 0.42, "TiO2" => 0.12, "P2O5" => 0.03, "MnO" => 0.01, "LOI" => 13.05
+        },
+        minor_oxides: {},
+        ceramic_tradition: "Joseon Dynasty White Porcelain (Baekja) & Korean Moon Jars (Dalhangari)",
+        geologic_setting: "Deep subtropical-temperate saprolitic weathering of Paleoproterozoic calcic plagioclase anorthosite",
+        studio_firing_note: "Rare anorthosite-derived primary halloysite (virtually quartz-free); blend 50:50 with Mungyeong or Icheon feldspathic porcelain stone for authentic warm-white Joseon Baekja.",
+        citation: "KIGAM Mineralogical & Geochemical Study of Hadong-Sancheong Kaolin",
+        survey_url: "https://data.kigam.re.kr/"
       )
     ].freeze
 

@@ -12,6 +12,11 @@ class SoilProfileLookupJob < ApplicationJob
     profile ||= Clients::IsricSoilgridsClient.lookup(lat: sample.latitude, lng: sample.longitude)
     return nil if profile.nil?
 
+    if defined?(Clients::CsiroSlgaClient) &&
+        Clients::CsiroSlgaClient.australian_coordinates?(sample.latitude, sample.longitude)
+      Clients::CsiroSlgaClient.lookup(lat: sample.latitude, lng: sample.longitude)
+    end
+
     profile_changed = sample.soil_profile_id != profile.id
     sample.update!(soil_profile: profile) if profile_changed
 

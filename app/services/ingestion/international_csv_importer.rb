@@ -15,6 +15,13 @@ module Ingestion
 
     ALLOWED_ROW_SOURCES = %w[
       foregs_gemas
+      gsi_tellus
+      sgu_sweden
+      gtk_finland
+      ngu_norway
+      geus_denmark
+      tno_pdok_nl
+      kigam_korea
       ga_ozchem
       gns_petlab
       gsj_japan
@@ -25,6 +32,29 @@ module Ingestion
       bgr_germany
       cgs_south_africa
     ].freeze
+
+    # Tellus Ireland / Northern Ireland XRF & ICP header aliases normalized to BaseCsvImporter keys
+    TELLUS_HEADER_ALIASES = {
+      "xrfs_sio2_pct" => "sio2_xrf_pct",
+      "xrfs_al2o3_pct" => "al2o3_xrf_pct",
+      "xrfs_fe2o3_pct" => "fe2o3_xrf_pct",
+      "xrfs_cao_pct" => "cao_xrf_pct",
+      "xrfs_mgo_pct" => "mgo_xrf_pct",
+      "xrfs_na2o_pct" => "na2o_xrf_pct",
+      "xrfs_k2o_pct" => "k2o_xrf_pct",
+      "xrfs_tio2_pct" => "tio2_xrf_pct",
+      "xrfs_p2o5_pct" => "p2o5_xrf_pct",
+      "xrfs_mno_pct" => "mno_xrf_pct",
+      "loi_450_pct" => "loi_pct",
+      "loi_1000_pct" => "loi_pct",
+      "icp_al_pct" => "al_icp_pct",
+      "icp_fe_pct" => "fe_icp_pct",
+      "icp_ca_pct" => "ca_icp_pct",
+      "icp_mg_pct" => "mg_icp_pct",
+      "icp_na_pct" => "na_icp_pct",
+      "icp_k_pct" => "k_icp_pct",
+      "icp_ti_pct" => "ti_icp_pct"
+    }.freeze
 
     XRD_COLUMN_PATTERNS = {
       "quartz" => /\A(?:quartz|qtz)(?:_(?:wt_?pct|wt|pct|xrd))*\z/,
@@ -49,7 +79,7 @@ module Ingestion
     end
 
     def external_id_keys
-      %w[external_id sample_id igsn eno p_number petlab_id sample_no sample_number lab_id field_id id]
+      %w[external_id sample_id site_id igsn eno p_number petlab_id sample_no sample_number lab_id field_id id]
     end
 
     def rock_type_keys
@@ -65,7 +95,7 @@ module Ingestion
     end
 
     def longitude_keys
-      LONGITUDE_KEYS + %w[long_gda94 lon_gda94 longitude_gda94 longitude_wgs84 wgs84_lon]
+      LONGITUDE_KEYS + %w[long_gda94 lon_gda94 longitude_gda94 longitude_wgs84 long_wgs84 lng_wgs84 wgs84_lon wgs84_long]
     end
 
     private
@@ -78,6 +108,16 @@ module Ingestion
         "," => first_line.count(",")
       }
       counts.max_by { |_, c| c }.first
+    end
+
+    def normalize_row_headers(row)
+      base = super
+      TELLUS_HEADER_ALIASES.each do |src_key, dst_key|
+        if base.key?(src_key) && (!base.key?(dst_key) || base[dst_key].to_s.strip.empty?)
+          base[dst_key] = base[src_key]
+        end
+      end
+      base
     end
 
     def parse_row_attributes(row, row_num, errors)

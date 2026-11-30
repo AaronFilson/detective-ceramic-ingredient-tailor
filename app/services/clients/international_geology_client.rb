@@ -26,6 +26,16 @@ module Clients
         lat_range: (49.8..61.0),
         lng_range: (-10.8..2.0)
       },
+      benelux_pdok: {
+        label: "TNO / PDOK BRO & Flanders DOV",
+        lat_range: (49.5..53.7),
+        lng_range: (2.5..7.3)
+      },
+      nordics_fennoscandia: {
+        label: "Nordic Geological Surveys (SGU / GTK / NGU / GEUS)",
+        lat_range: (54.5..71.5),
+        lng_range: (4.5..31.6)
+      },
       gsj_japan: {
         label: "Geological Survey of Japan (GSJ Seamless 200k)",
         lat_range: (24.0..46.0),
@@ -43,11 +53,20 @@ module Clients
       }
     }.freeze
 
+    def self.south_korea_coordinates?(lat, lng)
+      la = lat.to_f
+      ln = lng.to_f
+      (la.between?(33.1, 34.0) && ln.between?(126.0, 127.0)) ||
+        (la.between?(34.0, 38.7) && ln.between?(125.5, 129.6) && !(la < 34.8 && ln > 129.1))
+    end
+
     def self.region_for(lat, lng)
       return nil unless lat.is_a?(Numeric) && lng.is_a?(Numeric)
 
       la = lat.to_f
       ln = lng.to_f
+      return :kigam_korea if south_korea_coordinates?(la, ln)
+
       REGIONS.each do |code, cfg|
         return code if cfg[:lat_range].cover?(la) && cfg[:lng_range].cover?(ln)
       end
@@ -83,6 +102,12 @@ module Clients
       candidate = case region
       when :bgs_uk
         lookup_bgs_uk(lat_f, lng_f, material_category)
+      when :benelux_pdok
+        lookup_benelux(lat_f, lng_f, material_category)
+      when :nordics_fennoscandia
+        lookup_nordics(lat_f, lng_f, material_category)
+      when :kigam_korea
+        lookup_kigam_korea(lat_f, lng_f)
       when :gsj_japan
         lookup_gsj_japan(lat_f, lng_f)
       when :ga_australia
@@ -310,6 +335,312 @@ module Clients
           "provider_label" => "GNS QMAP 250k",
           "ref_source" => "GNS Science QMAP 1:250,000 Geological Map of New Zealand (CC-BY 4.0)",
           "url" => present(props["uri"]) || "https://data.gns.cri.nz/geology/"
+        }.compact
+      }
+    end
+
+    def lookup_nordics(lat, lng, material_category)
+      # 1. Finland GTK WFS (CC-BY 4.0) — east of Gulf of Bothnia / Åland
+      if (lat.between?(59.7, 65.6) && lng.between?(19.6, 31.6)) ||
+          (lat.between?(65.6, 70.1) && lng.between?(23.9, 31.6))
+        gtk = lookup_gtk_finland(lat, lng)
+        return gtk if gtk
+      end
+
+      # 2. Sweden SGU OGC API - Features (CC-BY 4.0)
+      if (lat.between?(55.3, 65.6) && lng.between?(11.0, 19.6)) ||
+          (lat.between?(65.6, 69.1) && lng.between?(14.5, 24.2))
+        sgu = lookup_sgu_sweden(lat, lng, material_category)
+        return sgu if sgu
+      end
+
+      # 3. Norway NGU WFS (NLOD / CC-BY 4.0)
+      if lat.between?(57.9, 71.5) && lng.between?(4.5, 31.2)
+        ngu = lookup_ngu_norway(lat, lng)
+        return ngu if ngu
+      end
+
+      # 4. Denmark GEUS & Pan-Nordic EGDI 1M WFS fallback (Bornholm, Jutland, Fennoscandia)
+      lookup_egdi_surface_geology(lat, lng, provider_label: "GEUS / EGDI Nordics")
+    end
+
+    def lookup_sgu_sweden(lat, lng, material_category)
+      service_and_collection = if material_category.to_s == "wild_clay"
+        [ [ "jordarter25k-100k", "grundlager" ], [ "berggrund", "berggrundsytor" ] ]
+      else
+        [ [ "berggrund", "berggrundsytor" ], [ "jordarter25k-100k", "grundlager" ] ]
+      end
+
+      delta = 0.005
+      bbox_str = format("%.5f,%.5f,%.5f,%.5f", lng - delta, lat - delta, lng + delta, lat + delta)
+
+      service_and_collection.each do |service, collection|
+        payload = get_json(
+          "https://api.sgu.se",
+          "/oppnadata/#{service}/ogc/features/v1/collections/#{collection}/items",
+          { bbox: bbox_str, limit: 5, f: "application/geo+json" }
+        )
+        feat = select_covering_feature(payload, lat, lng)
+        next unless feat
+
+        props = (feat["properties"].is_a?(Hash) ? feat["properties"] : {}).transform_keys { |k| k.to_s.downcase }
+        name = present(props["bergart_tx"] || props["jordart_tx"] || props["litologi"] || props["namn"] || props["name"])
+        next unless name
+
+        lith = present(props["litologi"] || props["bergart_tx"] || props["jordart_tx"] || props["beskrivning"])
+        age = present(props["alder_tx"] || props["geologisk_alder"] || (service.start_with?("jordarter") ? "Quaternary" : nil))
+        unit_id = present(props["objektidentitet"] || props["id"] || feat["id"]) || name
+
+        return {
+          macrostrat_id: namespaced_unit_id("sgu_sweden", "#{service}:#{unit_id}"),
+          name: name,
+          strat_name: present(props["tektonisk_enhet_tx"] || props["lithostrat"] || name),
+          age: age,
+          map_scale: service.include?("25k") ? "large" : "medium",
+          boundary: decode_geometry(feat["geometry"]) || point_cell_polygon(lat, lng),
+          lithology: {
+            "raw" => lith || name,
+            "descrip" => present(props["beskrivning"]),
+            "provider_code" => "sgu_sweden",
+            "provider_label" => "SGU Sweden",
+            "ref_source" => "Geological Survey of Sweden (SGU) Öppna Data OGC API (CC-BY 4.0)",
+            "url" => "https://apps.sgu.se/kartvisare/"
+          }.compact
+        }
+      end
+      nil
+    end
+
+    def lookup_gtk_finland(lat, lng)
+      delta = 0.008
+      bbox_str = format("%.5f,%.5f,%.5f,%.5f,CRS:84", lng - delta, lat - delta, lng + delta, lat + delta)
+      payload = get_json(
+        "https://gtkdata.gtk.fi",
+        "/arcgis/services/GTKTietotuotteet/SuomenKallioperakartta200k/MapServer/WFSServer",
+        {
+          service: "WFS",
+          version: "2.0.0",
+          request: "GetFeature",
+          typeNames: "SuomenKallioperakartta200k:Kallioperakartta200k",
+          bbox: bbox_str,
+          count: 5,
+          outputFormat: "GEOJSON"
+        }
+      )
+      feat = select_covering_feature(payload, lat, lng)
+      return nil unless feat
+
+      props = (feat["properties"].is_a?(Hash) ? feat["properties"] : {}).transform_keys { |k| k.to_s.downcase }
+      name = present(props["rock_name_en"] || props["kivilaji"] || props["lithology_en"] || props["strat_unit"] || props["name"])
+      return nil unless name
+
+      lith = present(props["lithology_en"] || props["rock_name_en"] || props["kivilaji"])
+      age = present(props["age_en"] || props["ika"] || props["era"])
+      unit_id = present(props["objectid"] || feat["id"]) || name
+
+      {
+        macrostrat_id: namespaced_unit_id("gtk_finland", unit_id),
+        name: name,
+        strat_name: present(props["suite_name"] || props["strat_unit"] || name),
+        age: age,
+        map_scale: "medium",
+        boundary: decode_geometry(feat["geometry"]) || point_cell_polygon(lat, lng),
+        lithology: {
+          "raw" => lith || name,
+          "provider_code" => "gtk_finland",
+          "provider_label" => "GTK Finland 200k",
+          "ref_source" => "Geological Survey of Finland (GTK) Hakku Bedrock 1:200,000 (CC-BY 4.0)",
+          "url" => "https://hakku.gtk.fi/en"
+        }.compact
+      }
+    end
+
+    def lookup_ngu_norway(lat, lng)
+      delta = 0.008
+      bbox_str = format("%.5f,%.5f,%.5f,%.5f,EPSG:4326", lat - delta, lng - delta, lat + delta, lng + delta)
+      payload = get_json(
+        "https://geo.ngu.no",
+        "/mapserver/BerggrunnN250WFS",
+        {
+          SERVICE: "WFS",
+          VERSION: "2.0.0",
+          REQUEST: "GetFeature",
+          TYPENAMES: "Berggrunn_nasjonal_hovedbergarter",
+          SRSNAME: "EPSG:4326",
+          BBOX: bbox_str,
+          COUNT: 5,
+          OUTPUTFORMAT: "application/json"
+        }
+      )
+      feat = select_covering_feature(payload, lat, lng)
+      return nil unless feat
+
+      props = (feat["properties"].is_a?(Hash) ? feat["properties"] : {}).transform_keys { |k| k.to_s.downcase }
+      name = present(props["hovedbergart_tekst"] || props["bergartsinndeling_tekst"] || props["rock_type"] || props["name"])
+      return nil unless name
+
+      lith = present(props["bergart_tekst"] || props["hovedbergart_tekst"] || props["lithology"])
+      age = present(props[" dannelsesalder_tekst"] || props["dannelsesalder_tekst"] || props["age"])
+      unit_id = present(props["lokalid"] || props["objid"] || feat["id"]) || name
+
+      {
+        macrostrat_id: namespaced_unit_id("ngu_norway", unit_id),
+        name: name,
+        strat_name: present(props["tektoniskhovedenhet_tekst"] || name),
+        age: age,
+        map_scale: "medium",
+        boundary: decode_geometry(feat["geometry"]) || point_cell_polygon(lat, lng),
+        lithology: {
+          "raw" => lith || name,
+          "provider_code" => "ngu_norway",
+          "provider_label" => "NGU Norway N250",
+          "ref_source" => "Geological Survey of Norway (NGU) N250 Bedrock (NLOD / CC-BY 4.0)",
+          "url" => "https://geo.ngu.no/kart/berggrunn_mobil/"
+        }.compact
+      }
+    end
+
+    def lookup_benelux(lat, lng, material_category)
+      if lat.between?(50.7, 53.7) && lng.between?(3.3, 7.3)
+        delta = 0.005
+        bbox_str = format("%.5f,%.5f,%.5f,%.5f", lng - delta, lat - delta, lng + delta, lat + delta)
+        payload = get_json(
+          "https://service.pdok.nl",
+          "/bzk/bro-bodemkaart/wms/v1_0",
+          {
+            SERVICE: "WMS",
+            VERSION: "1.3.0",
+            REQUEST: "GetFeatureInfo",
+            LAYERS: "soilarea",
+            QUERY_LAYERS: "soilarea",
+            CRS: "CRS:84",
+            BBOX: bbox_str,
+            WIDTH: 101,
+            HEIGHT: 101,
+            I: 50,
+            J: 50,
+            INFO_FORMAT: "application/json"
+          }
+        )
+        feat = select_covering_feature(payload, lat, lng)
+        if feat
+          props = (feat["properties"].is_a?(Hash) ? feat["properties"] : {}).transform_keys { |k| k.to_s.downcase }
+          name = present(props["first_soilname"] || props["soilname"] || props["omschrijving"] || props["normal_soilprofile_name"])
+          if name
+            code = present(props["maparea_id"] || props["soilcode"] || feat["id"]) || name
+            return {
+              macrostrat_id: namespaced_unit_id("pdok_bro_nl", code),
+              name: name,
+              strat_name: present(props["soilslope"] || "Rhine-Meuse-Scheldt Quaternary Delta"),
+              age: "Quaternary (Holocene–Pleistocene)",
+              map_scale: "large",
+              boundary: decode_geometry(feat["geometry"]) || point_cell_polygon(lat, lng),
+              lithology: {
+                "raw" => present(props["lithology"] || "alluvial clay, loam and sand (#{name})"),
+                "provider_code" => "pdok_bro_nl",
+                "provider_label" => "PDOK BRO 50k",
+                "ref_source" => "TNO / PDOK Basisregistratie Ondergrond (BRO) 1:50,000 (CC0 / CC-BY)",
+                "url" => "https://www.dinoloket.nl/en/subsurface-models"
+              }.compact
+            }
+          end
+        end
+      end
+
+      lookup_egdi_surface_geology(lat, lng, provider_label: "DOV / EGDI Benelux", material_category: material_category)
+    end
+
+    def lookup_egdi_surface_geology(lat, lng, provider_label:, material_category: nil)
+      delta = 0.008
+      bbox_str = format("%.5f,%.5f,%.5f,%.5f,CRS:84", lng - delta, lat - delta, lng + delta, lat + delta)
+      payload = get_json(
+        "https://data.geus.dk",
+        "/egdi/wfs",
+        {
+          service: "WFS",
+          version: "2.0.0",
+          request: "GetFeature",
+          typeNames: "gsmlp:MappedFeatureView",
+          bbox: bbox_str,
+          count: 5,
+          outputFormat: "application/json"
+        }
+      )
+      feat = select_covering_feature(payload, lat, lng)
+      return nil unless feat
+
+      props = (feat["properties"].is_a?(Hash) ? feat["properties"] : {}).transform_keys { |k| k.to_s.downcase }
+      name = present(props["name"] || props["specification_name"] || props["lithology"])
+      return nil unless name
+
+      lith = present(props["lithology"] || props["representative_lithology_uri"]&.to_s&.split("/")&.last&.tr("_", " "))
+      age = present(props["geologic_history"] || props["older_named_age"] || props["age"])
+      unit_id = present(props["identifier"] || props["gml_id"] || feat["id"]) || name
+
+      {
+        macrostrat_id: namespaced_unit_id("egdi_europe", "#{unit_id}:#{material_category}"),
+        name: name,
+        strat_name: name,
+        age: age,
+        map_scale: "medium",
+        boundary: decode_geometry(feat["geometry"]) || point_cell_polygon(lat, lng),
+        lithology: {
+          "raw" => lith || name,
+          "descrip" => present(props["description"]),
+          "provider_code" => "egdi_europe",
+          "provider_label" => provider_label,
+          "ref_source" => "EuroGeoSurveys European Geological Data Infrastructure (EGDI / OneGeology)",
+          "url" => "https://www.europe-geology.eu/"
+        }.compact
+      }
+    end
+
+    def lookup_kigam_korea(lat, lng)
+      delta = 0.008
+      bbox_str = format("%.5f,%.5f,%.5f,%.5f", lng - delta, lat - delta, lng + delta, lat + delta)
+      payload = get_json(
+        "https://data.kigam.re.kr",
+        "/ogc/wms",
+        {
+          SERVICE: "WMS",
+          VERSION: "1.3.0",
+          REQUEST: "GetFeatureInfo",
+          LAYERS: "geology_250k",
+          QUERY_LAYERS: "geology_250k",
+          CRS: "CRS:84",
+          BBOX: bbox_str,
+          WIDTH: 101,
+          HEIGHT: 101,
+          I: 50,
+          J: 50,
+          INFO_FORMAT: "application/json"
+        }
+      )
+      feat = select_covering_feature(payload, lat, lng)
+      return nil unless feat
+
+      props = (feat["properties"].is_a?(Hash) ? feat["properties"] : {}).transform_keys { |k| k.to_s.downcase }
+      name = present(props["litho_en"] || props["unit_name_en"] || props["rock_en"] || props["name"] || props["lithoname"])
+      return nil unless name
+
+      lith = present(props["lithology_en"] || props["rock_en"] || props["litho_en"] || name)
+      age = present(props["age_en"] || props["era_en"] || props["geologic_age"])
+      unit_id = present(props["code"] || props["gid"] || feat["id"]) || name
+
+      {
+        macrostrat_id: namespaced_unit_id("kigam_korea", unit_id),
+        name: name,
+        strat_name: present(props["group_en"] || props["formation_en"] || name),
+        age: age,
+        map_scale: "medium",
+        boundary: decode_geometry(feat["geometry"]) || point_cell_polygon(lat, lng),
+        lithology: {
+          "raw" => lith,
+          "descrip" => present(props["description_en"] || props["descrip"]),
+          "provider_code" => "kigam_korea",
+          "provider_label" => "KIGAM Korea 250k",
+          "ref_source" => "Korea Institute of Geoscience and Mineral Resources (KIGAM) GeoBigData Open Platform",
+          "url" => "https://data.kigam.re.kr/"
         }.compact
       }
     end

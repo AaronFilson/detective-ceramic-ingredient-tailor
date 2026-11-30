@@ -71,6 +71,22 @@ class SamplesController < ApplicationController
       lng: 173.9020,
       zoom: 10,
       category: "wild_clay"
+    },
+    {
+      label: "Höganäs / Bornholm",
+      subtitle: "Nordic Stoneware Clays",
+      lat: 56.2010,
+      lng: 12.5610,
+      zoom: 8,
+      category: "wild_clay"
+    },
+    {
+      label: "Hadong / Icheon KR",
+      subtitle: "Korean Halloysite & Celadon",
+      lat: 35.1950,
+      lng: 127.8420,
+      zoom: 8,
+      category: "wild_clay"
     }
   ].freeze
 
@@ -429,7 +445,7 @@ class SamplesController < ApplicationController
   def enqueue_mineral_occurrence_lookup_if_needed(sample)
     return unless defined?(MineralOccurrenceLookupJob)
     return if sample.latitude.nil? || sample.longitude.nil?
-    return if MineralOccurrence.where(source: %w[usgs_mrds osm_overpass]).within_radius(sample.latitude, sample.longitude, 50_000).exists?
+    return if MineralOccurrence.where(source: %w[usgs_mrds osm_overpass bc_minfile egdi_minerals4eu]).within_radius(sample.latitude, sample.longitude, 50_000).exists?
 
     MineralOccurrenceLookupJob.perform_later(sample.latitude, sample.longitude)
   rescue StandardError => e
