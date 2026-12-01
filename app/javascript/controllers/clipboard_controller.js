@@ -55,9 +55,10 @@ export default class extends Controller {
       ? new URL(rawText, window.location.origin).toString()
       : rawText
 
+    const successMsg = event.params.successMessage || "Copied to clipboard."
     try {
       await this.writeClipboard(valueToCopy)
-      this.flashSuccess(button, defaultLabel, "Copied!", "API URL copied to clipboard.")
+      this.flashSuccess(button, defaultLabel, "Copied!", successMsg)
     } catch (_error) {
       this.flashError(button, defaultLabel, "Clipboard copy unavailable in this browser.")
     }

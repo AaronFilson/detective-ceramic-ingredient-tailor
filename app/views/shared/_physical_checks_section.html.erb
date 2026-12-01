@@ -1,0 +1,122 @@
+<%
+  report = local_assigns.fetch(:checks_report)
+  checks = Array(report.checks)
+%>
+
+<section
+  aria-labelledby="physical-checks-heading"
+  class="rounded-2xl bg-[#FCFBF8] border border-[#D6C7B2] shadow-sm overflow-hidden"
+  data-controller="diy-checklist"
+  data-diy-checklist-total-value="<%= checks.size %>"
+  data-physical-checks-section
+>
+  <div class="px-5 py-3.5 bg-[#FAF7F2] border-b border-[#E8DFD0] flex flex-wrap items-center justify-between gap-2">
+    <div class="flex items-center gap-2.5">
+      <span class="font-mono text-xs font-bold px-2 py-0.5 rounded bg-[#B84A27]/12 text-[#963B1D] border border-[#B84A27]/20">
+        DIY CHECKS
+      </span>
+      <h2 id="physical-checks-heading" class="text-sm sm:text-base font-bold text-stone-900 tracking-tight">
+        Physical Properties to Check Yourself
+      </h2>
+    </div>
+    <span
+      data-diy-checklist-target="progressLabel"
+      class="font-mono text-xs font-semibold text-[#1E4E79]"
+    >
+      0 / <%= checks.size %> checked
+    </span>
+  </div>
+
+  <div class="p-5 space-y-4">
+    <div class="rounded-xl border border-[#E8DFD0] bg-[#FAF7F2] px-4 py-3 text-xs text-stone-700 space-y-1">
+      <p class="font-medium text-stone-900"><%= report.summary %></p>
+      <p class="text-stone-600"><%= report.why_diy_first %></p>
+    </div>
+
+    <div class="space-y-3">
+      <% checks.each_with_index do |check, idx| %>
+        <article class="rounded-xl border border-[#D6C7B2] bg-white p-4 space-y-2.5" data-diy-check-card="<%= check.id %>">
+          <div class="flex items-start justify-between gap-3">
+            <label class="flex items-start gap-2.5 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                data-diy-checklist-target="checkbox"
+                data-action="change->diy-checklist#updateProgress"
+                class="mt-0.5 rounded border-stone-400 text-[#B84A27] focus:ring-[#B84A27]"
+              >
+              <span>
+                <span class="block text-sm font-bold text-stone-900"><%= "#{idx + 1}. #{check.title}" %></span>
+                <span class="block text-[11px] text-stone-500">Tools: <%= check.tools %></span>
+              </span>
+            </label>
+            <span class="shrink-0 font-mono text-[10px] font-semibold px-2 py-0.5 rounded-md bg-[#FAF7F2] border border-[#E8DFD0] text-stone-600">
+              <%= check.difficulty %>
+            </span>
+          </div>
+
+          <ol class="list-decimal pl-5 space-y-1 text-xs text-stone-700 leading-relaxed">
+            <% check.steps.each do |step| %>
+              <li><%= step %></li>
+            <% end %>
+          </ol>
+
+          <p class="text-xs text-stone-700 bg-[#FAF7F2] rounded-lg px-3 py-2 border border-[#E8DFD0]">
+            <strong class="text-stone-900">What it tells you:</strong> <%= check.what_it_tells_you %>
+          </p>
+
+          <% if check.stop_flag.present? %>
+            <p class="text-xs text-red-900 bg-red-50 rounded-lg px-3 py-2 border border-red-200">
+              <strong>Red flag:</strong> <%= check.stop_flag %>
+            </p>
+          <% end %>
+
+          <% if check.calculator == :archimedes_sg %>
+            <div class="rounded-xl border border-[#1E4E79]/25 bg-[#1E4E79]/[0.04] p-3 space-y-2" data-sg-calculator>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-bold text-stone-900">Archimedes Specific Gravity Calculator (Dense Single-Mineral Specimens)</span>
+                <span data-diy-checklist-target="sgReadout" class="font-mono text-xs font-semibold text-[#1E4E79]">
+                  Enter W_dry &amp; W_displaced (tared water cup)
+                </span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label for="sg_dry_g" class="block text-[10px] font-semibold uppercase tracking-wider text-stone-600 mb-1">
+                    Dry Specimen Weight W_dry (g)
+                  </label>
+                  <input
+                    id="sg_dry_g"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    placeholder="e.g., 42.5"
+                    data-diy-checklist-target="sgDry"
+                    data-action="input->diy-checklist#calculateSg"
+                    class="w-full rounded-lg border border-[#D6C7B2] bg-white px-2.5 py-1.5 font-mono text-xs tabular-nums text-stone-900"
+                  >
+                </div>
+                <div>
+                  <label for="sg_displaced_g" class="block text-[10px] font-semibold uppercase tracking-wider text-stone-600 mb-1">
+                    Tared Water-Cup Displaced Reading W_displaced (g)
+                  </label>
+                  <input
+                    id="sg_displaced_g"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    placeholder="e.g., 16.4"
+                    data-diy-checklist-target="sgWater"
+                    data-action="input->diy-checklist#calculateSg"
+                    class="w-full rounded-lg border border-[#D6C7B2] bg-white px-2.5 py-1.5 font-mono text-xs tabular-nums text-stone-900"
+                  >
+                </div>
+              </div>
+              <p class="text-[11px] text-stone-600">
+                Porous/vesicular rocks trap air and skew SG; mixed rocks only give a bulk average and cannot rule out small toxic inclusions.
+              </p>
+            </div>
+          <% end %>
+        </article>
+      <% end %>
+    </div>
+  </div>
+</section>

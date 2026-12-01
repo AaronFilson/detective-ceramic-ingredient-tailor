@@ -1,0 +1,35 @@
+<header class="shrink-0 bg-[#1F1B18] text-[#FAF7F2] border-b border-stone-800 px-4 sm:px-6 py-3 z-20">
+  <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
+    <%= link_to root_path, class: "flex items-center gap-2.5 group focus:outline-none" do %>
+      <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#B84A27] text-[#FAF7F2] shadow-inner font-mono text-xs font-bold tracking-tight group-hover:bg-[#C85A32] transition-colors">
+        SiO₂
+      </span>
+      <div class="leading-tight">
+        <div class="font-semibold tracking-tight text-sm sm:text-base text-[#FAF7F2]">
+          DCI Tailor
+        </div>
+        <div class="text-[11px] text-stone-400 hidden sm:block">
+          Wild Clay &amp; Stone Field Evaluation
+        </div>
+      </div>
+    <% end %>
+
+    <nav aria-label="Primary navigation" class="flex items-center gap-2 flex-wrap">
+      <%= link_to "Start",
+        root_path,
+        class: "px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium border transition-colors #{current_page?(root_path) ? 'bg-[#FAF7F2] text-stone-900 border-[#FAF7F2]' : 'bg-stone-800 hover:bg-stone-700 text-stone-200 border-stone-700'}" %>
+
+      <%= link_to "I Dug Up…",
+        dug_up_path,
+        class: "px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium border transition-colors #{controller_name == 'dug_up' ? 'bg-[#B84A27] text-white border-[#B84A27]' : 'bg-stone-800 hover:bg-stone-700 text-stone-200 border-stone-700'}" %>
+
+      <%= link_to "Find in My Area",
+        find_path,
+        class: "px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium border transition-colors #{controller_name == 'find' ? 'bg-[#1E4E79] text-white border-[#1E4E79]' : 'bg-stone-800 hover:bg-stone-700 text-stone-200 border-stone-700'}" %>
+
+      <%= link_to "Find a Lab",
+        labs_path,
+        class: "px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border transition-colors #{controller_name == 'labs' ? 'bg-emerald-700 text-white border-emerald-600' : 'bg-stone-800 hover:bg-stone-700 text-amber-200 border-stone-700'}" %>
+    </nav>
+  </div>
+</header>

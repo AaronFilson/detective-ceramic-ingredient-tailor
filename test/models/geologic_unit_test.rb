@@ -68,10 +68,4 @@ class GeologicUnitTest < ActiveSupport::TestCase
     unit_c = GeologicUnit.new(macrostrat_id: 9012, lithology: {})
     assert_equal [], unit_c.lithology_terms
   end
-
-  test "associates with user_samples" do
-    unit = GeologicUnit.create!(macrostrat_id: 9020, name: "Lawton Clay")
-    sample = UserSample.create!(title: "Bluff clay", geologic_unit: unit)
-    assert_includes unit.user_samples, sample
-  end
 end

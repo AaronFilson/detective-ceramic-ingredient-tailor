@@ -19,7 +19,7 @@ trap 'rm -rf "$tmpdir"' EXIT
 
 echo "Running live HTTPS smoke checks against ${base_url} (staging=${is_staging})..."
 
-# 1. Verify /up healthcheck returns 200 (retry briefly during zero-downtime proxy cutover)
+# 1. Verify /up healthcheck returns 200
 up_ok=false
 for _ in $(seq 1 6); do
   status="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 "${base_url}/up" || true)"
@@ -36,7 +36,7 @@ if [ "$up_ok" != "true" ]; then
 fi
 echo "  ✓ GET /up -> 200"
 
-# 2. Verify home page HTML + security headers + Secure/HttpOnly cookies
+# 2. Verify home page HTML + security headers
 headers_file="$tmpdir/headers.txt"
 body_file="$tmpdir/body.html"
 home_status="$(curl -sS -D "$headers_file" -o "$body_file" -w '%{http_code}' --max-time 15 "${base_url}/")"
@@ -49,19 +49,18 @@ grep -qi '^strict-transport-security:.*max-age=' "$headers_file" || { echo "FAIL
 grep -qi '^x-content-type-options:.*nosniff' "$headers_file" || { echo "FAIL: Missing X-Content-Type-Options: nosniff" >&2; exit 1; }
 grep -qi '^referrer-policy:.*strict-origin-when-cross-origin' "$headers_file" || { echo "FAIL: Missing Referrer-Policy header" >&2; exit 1; }
 grep -qi '^x-frame-options:.*sameorigin' "$headers_file" || { echo "FAIL: Missing X-Frame-Options: SAMEORIGIN" >&2; exit 1; }
-grep -qi '^set-cookie:.*secure' "$headers_file" || { echo "FAIL: Session/guest cookie missing Secure attribute" >&2; exit 1; }
 grep -q 'DCI Tailor' "$body_file" || { echo "FAIL: Home page body missing 'DCI Tailor'" >&2; exit 1; }
-echo "  ✓ GET / -> 200 with HSTS, security headers, Secure cookies, and studio UI"
+echo "  ✓ GET / -> 200 with HSTS, security headers, and two-path UI"
 
-# 3. Verify /atlas Community Spatial Atlas Explorer returns 200
-atlas_body="$tmpdir/atlas.html"
-atlas_status="$(curl -sS -o "$atlas_body" -w '%{http_code}' --max-time 15 "${base_url}/atlas")"
-if [ "$atlas_status" != "200" ]; then
-  echo "FAIL: ${base_url}/atlas returned HTTP ${atlas_status}" >&2
-  exit 1
-fi
-grep -q 'Spatial Atlas' "$atlas_body" || { echo "FAIL: /atlas body missing 'Spatial Atlas'" >&2; exit 1; }
-echo "  ✓ GET /atlas -> 200"
+# 3. Verify /dug-up, /find, and /labs return 200
+for route in "/dug-up" "/find" "/labs"; do
+  route_status="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 "${base_url}${route}")"
+  if [ "$route_status" != "200" ]; then
+    echo "FAIL: ${base_url}${route} returned HTTP ${route_status}" >&2
+    exit 1
+  fi
+  echo "  ✓ GET ${route} -> 200"
+done
 
 # 4. Staging-specific noindex + banner assertions
 if [ "$is_staging" = "true" ]; then

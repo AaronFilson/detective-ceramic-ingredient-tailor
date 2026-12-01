@@ -1,0 +1,156 @@
+<%
+  lat_val = local_assigns[:lat]
+  lng_val = local_assigns[:lng]
+  label_val = local_assigns[:location_label].presence || (lat_val.present? && lng_val.present? ? format("%.4f, %.4f", lat_val.to_f, lng_val.to_f) : "")
+  key_val = local_assigns[:location_key]
+  locations = local_assigns[:location_entries] || []
+  compact = local_assigns.fetch(:compact, false)
+  required_location = local_assigns.fetch(:required, false)
+  id_prefix = local_assigns.fetch(:id_prefix, "loc")
+%>
+
+<div
+  class="space-y-2.5"
+  data-controller="location-picker"
+  data-location-picker-locations-value="<%= locations.to_json %>"
+  data-location-picker-search-url-value="<%= search_locations_path %>"
+>
+  <%= hidden_field_tag :location_key, key_val, data: { location_picker_target: "keyInput" } %>
+  <%= hidden_field_tag :location_label, label_val, data: { location_picker_target: "labelInput" } %>
+
+  <div class="flex flex-col sm:flex-row gap-2">
+    <div class="relative flex-1">
+      <label for="<%= id_prefix %>_location_query" class="sr-only">Search city, region, or paste coordinates</label>
+      <input
+        id="<%= id_prefix %>_location_query"
+        type="text"
+        name="location_query"
+        value="<%= label_val %>"
+        autocomplete="off"
+        placeholder="Search a city/region (e.g., Portland, Asheville, Stoke-on-Trent) or paste lat, lng…"
+        <%= "required" if required_location && lat_val.blank? %>
+        data-location-picker-target="queryInput"
+        data-action="input->location-picker#filterLocations focus->location-picker#openList keydown.esc->location-picker#closeList"
+        class="w-full rounded-xl border border-[#D6C7B2] bg-white px-3.5 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-[#1E4E79]/40 focus:border-[#1E4E79]"
+      >
+
+      <div
+        data-location-picker-target="dropdown"
+        class="hidden absolute left-0 right-0 mt-1 z-30 rounded-xl border border-[#D6C7B2] bg-[#FCFBF8] shadow-xl max-h-64 overflow-y-auto divide-y divide-[#E8DFD0]"
+        role="listbox"
+        aria-label="Matching locations"
+      >
+        <div data-location-picker-target="resultsList"></div>
+        <div class="px-3 py-2 bg-[#FAF7F2] flex items-center justify-between gap-2 text-[11px]">
+          <span class="text-stone-500">Town not listed?</span>
+          <button
+            type="button"
+            data-action="click->location-picker#searchRemote"
+            class="font-semibold text-[#1E4E79] hover:underline cursor-pointer"
+          >
+            Search worldwide places (OpenStreetMap)
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 shrink-0">
+      <button
+        type="button"
+        data-action="click->location-picker#useGps"
+        class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-[#1E4E79]/30 bg-[#1E4E79]/10 hover:bg-[#1E4E79] text-[#1E4E79] hover:text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+      >
+        <span aria-hidden="true">◎</span>
+        <span>Use My GPS</span>
+      </button>
+
+      <button
+        type="button"
+        data-action="click->location-picker#clearLocation"
+        data-location-picker-target="clearButton"
+        class="<%= label_val.present? || lat_val.present? ? '' : 'hidden' %> px-2.5 py-2.5 rounded-xl border border-[#D6C7B2] bg-white hover:bg-stone-100 text-stone-600 text-xs font-medium cursor-pointer"
+      >
+        Clear
+      </button>
+    </div>
+  </div>
+
+  <p data-location-picker-target="statusMessage" class="hidden text-[11px] font-medium text-[#1E4E79]"></p>
+
+  <% if compact %>
+    <details class="text-xs text-stone-600" <%= "open" if lat_val.present? && key_val.blank? %>>
+      <summary class="cursor-pointer select-none hover:text-stone-900 font-medium">
+        Or enter exact latitude / longitude manually
+      </summary>
+      <div class="mt-2 grid grid-cols-2 gap-2.5">
+        <div>
+          <label for="<%= id_prefix %>_lat" class="block text-[10px] font-semibold uppercase tracking-wider text-stone-500 mb-1">Latitude</label>
+          <input
+            id="<%= id_prefix %>_lat"
+            type="number"
+            name="lat"
+            value="<%= lat_val %>"
+            step="0.00001"
+            min="-90"
+            max="90"
+            placeholder="e.g., 45.5152"
+            data-location-picker-target="latInput"
+            data-action="input->location-picker#manualCoordChanged"
+            class="w-full rounded-lg border border-[#D6C7B2] bg-white px-2.5 py-1.5 font-mono text-xs tabular-nums text-stone-900"
+          >
+        </div>
+        <div>
+          <label for="<%= id_prefix %>_lng" class="block text-[10px] font-semibold uppercase tracking-wider text-stone-500 mb-1">Longitude</label>
+          <input
+            id="<%= id_prefix %>_lng"
+            type="number"
+            name="lng"
+            value="<%= lng_val %>"
+            step="0.00001"
+            min="-180"
+            max="180"
+            placeholder="e.g., -122.6784"
+            data-location-picker-target="lngInput"
+            data-action="input->location-picker#manualCoordChanged"
+            class="w-full rounded-lg border border-[#D6C7B2] bg-white px-2.5 py-1.5 font-mono text-xs tabular-nums text-stone-900"
+          >
+        </div>
+      </div>
+    </details>
+  <% else %>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+      <div>
+        <label for="<%= id_prefix %>_lat" class="block text-[10px] font-semibold uppercase tracking-wider text-stone-500 mb-1">Latitude (°N)</label>
+        <input
+          id="<%= id_prefix %>_lat"
+          type="number"
+          name="lat"
+          value="<%= lat_val %>"
+          step="0.00001"
+          min="-90"
+          max="90"
+          placeholder="Optional, e.g., 45.5152"
+          data-location-picker-target="latInput"
+          data-action="input->location-picker#manualCoordChanged"
+          class="w-full rounded-lg border border-[#D6C7B2] bg-white px-3 py-1.5 font-mono text-xs tabular-nums text-stone-900"
+        >
+      </div>
+      <div>
+        <label for="<%= id_prefix %>_lng" class="block text-[10px] font-semibold uppercase tracking-wider text-stone-500 mb-1">Longitude (°E)</label>
+        <input
+          id="<%= id_prefix %>_lng"
+          type="number"
+          name="lng"
+          value="<%= lng_val %>"
+          step="0.00001"
+          min="-180"
+          max="180"
+          placeholder="Optional, e.g., -122.6784"
+          data-location-picker-target="lngInput"
+          data-action="input->location-picker#manualCoordChanged"
+          class="w-full rounded-lg border border-[#D6C7B2] bg-white px-3 py-1.5 font-mono text-xs tabular-nums text-stone-900"
+        >
+      </div>
+    </div>
+  <% end %>
+</div>

@@ -1,0 +1,177 @@
+# frozen_string_literal: true
+
+module Guidance
+  # Practical studio health, property/environmental, and kiln safety advisories.
+  # Regional geological/mineral cautions are strictly framed as area background
+  # ("documented in your broader region — does NOT mean it is in your sample").
+  class HazardAdvisor
+    Alert = Struct.new(
+      :severity,
+      :category,
+      :title,
+      :detail,
+      :action,
+      keyword_init: true
+    )
+
+    ASBESTIFORM_PATTERN = /\b(asbestos|tremolite|actinolite|anthophyllite|chrysotile|crocidolite|amosite|serpentin|erionite)\w*\b/i
+    SULFIDE_PATTERN = /\b(pyrite|chalcopyrite|galena|sphalerite|arsenopyrite|pyrrhotite|sulfide|sulphide|gypsum)\w*\b/i
+    FLUORINE_PATTERN = /\b(fluorite|lepidolite|topaz|cryolite|fluorine)\w*\b/i
+    BARIUM_PATTERN = /\b(barite|baryte|witherite|barium)\w*\b/i
+    RADIOACTIVE_PATTERN = /\b(monazite|uraninite|pitchblende|carnotite|thorite|uranium|thorium)\w*\b/i
+
+    def self.call(material:, use:, path: :dug_up, geologic_unit: nil, nearby_occurrences: [])
+      new(
+        material: material,
+        use: use,
+        path: path,
+        geologic_unit: geologic_unit,
+        nearby_occurrences: nearby_occurrences
+      ).call
+    end
+
+    def initialize(material:, use:, path: :dug_up, geologic_unit: nil, nearby_occurrences: [])
+      @material = MaterialCatalog.normalize_dug_up_material(material)
+      @use = MaterialCatalog.normalize_dug_up_use(use)
+      @path = path.to_sym
+      @geologic_unit = geologic_unit
+      @nearby_occurrences = Array(nearby_occurrences)
+    end
+
+    def call
+      alerts = []
+
+      if @path == :dug_up && %w[clay soil sand_silt other].include?(@material)
+        alerts << Alert.new(
+          severity: :danger,
+          category: "Garden & Urban Soil Contamination",
+          title: "Backyard & Urban Soils Frequently Carry Lead, Arsenic, or Industrial Fallout",
+          detail: "Residential gardens, old orchard land, road ditches, and urban yards often contain legacy lead paint, arsenic pesticides, smelter fallout, treated-wood ash, or pet/septic runoff. Color and firing behavior do NOT reveal heavy metals.",
+          action: "Never use backyard clay or soil on food-contact surfaces without laboratory composition testing (and environmental soil screening if near old buildings/roads)."
+        )
+      end
+
+      if @material == "wood_ash"
+        alerts << Alert.new(
+          severity: :danger,
+          category: "Chemical & Heavy-Metal Hazard",
+          title: "Wood Ash Is Caustic (pH 11–13) — And Treated Wood Ash Is Toxic",
+          detail: "Wet unwashed wood ash forms caustic potassium/sodium hydroxide lye that burns skin and eyes, and airborne dry ash is irritating and alkaline. Ash from painted, pressure-treated (CCA/ACQ), or pallet lumber concentrates arsenic, copper, chromium, and lead.",
+          action: "Only use ash from clean, untreated natural firewood. Screen outdoors wearing a P100 dust mask and tight goggles, and wear chemical-resistant gloves whenever wetting or washing."
+        )
+      else
+        alerts << Alert.new(
+          severity: :danger,
+          category: "Respirable Crystalline Silica (Silicosis)",
+          title: "Always Process Wild Clay & Crushed Rock Wet — Wear P100 PPE",
+          detail: "Dry grinding, dry sieving, and sweeping clay or quartz-bearing rock creates invisible respirable crystalline silica dust that causes permanent lung scarring (silicosis).",
+          action: "Work wet (slaking, wet sieving, wet ball-milling), clean up with wet sponges, and wear a properly fitted NIOSH P100 respirator for any dry handling."
+        )
+      end
+
+      if %w[rock other sand_silt].include?(@material)
+        alerts << Alert.new(
+          severity: :danger,
+          category: "Asbestiform & Fibrous Mineral Hazard",
+          title: "Never Crush Fibrous, Silky, or Needle-Like Rocks",
+          detail: "Tremolite, actinolite, chrysotile (serpentinite), and fibrous zeolite (erionite) release carcinogenic fibers when hammered, sawed, or milled.",
+          action: "Inspect unbroken stones with a 10× loupe first. Discard outdoors if fibrous, silky, or splintery — do not hammer or mill."
+        )
+      end
+
+      if %w[rock other].include?(@material) || %w[glaze slip].include?(@use)
+        alerts << Alert.new(
+          severity: :warning,
+          category: "Toxic Spars, Sulfide & Fluoride Kiln Fumes",
+          title: "Screen Out Heavy Spars (SG ≥ 4.0), Galena, Sulfides, and Fluorite",
+          detail: "Heavy white/pale spars (barite/witherite Ba, cerussite/anglesite Pb) and heavy metallic lead-grey cubes (galena PbS) are toxic in glazes; sulfides (pyrite/chalcopyrite) emit corrosive SO₂ gas; fluorite/lepidolite release hydrofluoric (HF) gas that etches kiln bricks and elements.",
+          action: "Run the Archimedes Specific Gravity check (reject SG ≥ 4.0), streak test, and outdoor acid odor check before firing anything (and remember pyrite does not fizz or smell in cold HCl)."
+        )
+      end
+
+      if %w[clay soil sand_silt other].include?(@material)
+        alerts << Alert.new(
+          severity: :warning,
+          category: "Kiln Exhaust & Organics / Pyrite",
+          title: "Slow Bisque & Exterior Exhaust for Organics, Carbon & Microscopic Sulfides",
+          detail: "Wild clays and subsoils frequently contain rootlets, humic carbon, and fine disseminated pyrite that cause black coring, bloating, or irritating organic/sulfur fumes if fired too fast.",
+          action: "Fire with proper exterior kiln ventilation and hold/slow through oxidation (roughly 700–950 °C / Cone 018–08) before vitrifying."
+        )
+      end
+
+      alerts << Alert.new(
+        severity: :warning,
+        category: "Kiln Meltdown & Shelf Protection",
+        title: "Unknown Wild Materials Can Liquefy Abruptly & Ruin Kiln Shelves",
+        detail: "Natural clays and rocks often contain unpredictable calcium, iron, or alkali fluxes that foam or turn runny at much lower temperatures than expected.",
+        action: "Always fire unknown test bars and melt cups inside a thick, deep bisque catcher bowl coated with alumina hydrate / EPK kiln wash."
+      )
+
+      alerts << Alert.new(
+        severity: :warning,
+        category: "Food Safety",
+        title: "Not Food-Safe Without Verified Lab Chemistry, Durability & Leach Testing",
+        detail: "DIY firing tests cannot detect trace arsenic, cadmium, lead, or barium, nor confirm whether a wild glaze resists acid leaching or whether a porous clay body (<2% boiling absorption target) is watertight.",
+        action: "Reserve untested wild materials for sculptural work or outside-only surfaces until you have lab chemistry, low absorption (<2% stoneware), and fired acid-leach verification."
+      )
+
+      alerts.concat(regional_context_alerts)
+      alerts
+    end
+
+    private
+
+    def regional_context_alerts
+      terms = []
+      if @geologic_unit.present?
+        terms << @geologic_unit.name.to_s
+        terms << @geologic_unit.strat_name.to_s
+        terms.concat(Array(@geologic_unit.lithology_terms))
+      end
+      @nearby_occurrences.each do |occ|
+        terms << occ.name.to_s
+        terms << occ.deposit_type.to_s
+        terms.concat(Array(occ.commodities).map(&:to_s))
+        terms.concat(Array(occ.minerals).map(&:to_s))
+      end
+
+      haystack = terms.join(" ")
+      return [] if haystack.strip.empty?
+
+      regional = []
+      caveat = "Note: This is documented in your broader region — it does NOT mean it is in your specific sample, and its absence here does not guarantee your sample is hazard-free."
+
+      if haystack.match?(ASBESTIFORM_PATTERN)
+        regional << Alert.new(
+          severity: :danger,
+          category: "Regional Geologic Background",
+          title: "Regional Records Mention Serpentine / Amphibole / Naturally Occurring Asbestos (NOA)",
+          detail: "Nearby geologic units or mineral records reference serpentine, tremolite, or amphibole-group minerals. In ultramafic regions, Naturally Occurring Asbestos (NOA) can occur in residual soils and clays as well as rocks. #{caveat}",
+          action: "Use extra caution with dry soil/clay dust and inspect any rock fragments with a 10× loupe before disturbing or collecting."
+        )
+      end
+
+      if haystack.match?(SULFIDE_PATTERN)
+        regional << Alert.new(
+          severity: :info,
+          category: "Regional Geologic Background",
+          title: "Regional Records Mention Sulfide or Sulfate Minerals",
+          detail: "Nearby records list pyrite, sulfides, or gypsum. #{caveat}",
+          action: "Watch for brassy crystals, greenish-black streaks, rotten-egg odors under acid, or delayed kiln sulfur fumes."
+        )
+      end
+
+      if haystack.match?(BARIUM_PATTERN) || haystack.match?(FLUORINE_PATTERN) || haystack.match?(RADIOACTIVE_PATTERN)
+        regional << Alert.new(
+          severity: :info,
+          category: "Regional Geologic Background",
+          title: "Regional Records Mention Accessory Barite, Fluorite, or REE/NORM Minerals",
+          detail: "Nearby mineral localities include accessory barite/witherite, fluorite/lepidolite, or monazite/uranium-thorium occurrences. #{caveat}",
+          action: "Check Specific Gravity (reject SG ≥ 4.0) and order trace/minor elements (separate acid-digestion ICP-MS) if sending samples to a lab."
+        )
+      end
+
+      regional
+    end
+  end
+end

@@ -3,8 +3,6 @@
 class SoilProfile < ApplicationRecord
   include Geolocatable
 
-  has_many :user_samples, dependent: :nullify
-
   validates :mukey, presence: true, uniqueness: true
 
   # Returns the mineral horizon with the highest measured clay percentage (typically B/Bt claypan),

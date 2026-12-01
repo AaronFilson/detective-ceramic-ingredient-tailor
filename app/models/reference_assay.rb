@@ -15,10 +15,6 @@ class ReferenceAssay < ApplicationRecord
     hidden: 2
   }, default: :approved
 
-  belongs_to :promoted_by_user, class_name: "User", optional: true
-  belongs_to :flagged_by_user, class_name: "User", optional: true
-  belongs_to :moderated_by_user, class_name: "User", optional: true
-
   validates :source, presence: true
   validates :external_id, uniqueness: { scope: :source }, allow_nil: true
   validates :coordinate_privacy, inclusion: { in: COORDINATE_PRIVACY_MODES }
@@ -95,6 +91,10 @@ class ReferenceAssay < ApplicationRecord
 
   def fuzzed_coordinates?
     coordinate_privacy == "fuzzed_2km"
+  end
+
+  def sio2_reconstructed?
+    raw_metadata.is_a?(Hash) && ActiveModel::Type::Boolean.new.cast(raw_metadata["sio2_estimated"])
   end
 
   def display_title

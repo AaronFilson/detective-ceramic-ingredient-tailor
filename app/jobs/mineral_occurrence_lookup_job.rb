@@ -33,7 +33,7 @@ class MineralOccurrenceLookupJob < ApplicationJob
       )
     end
 
-    if !Clients::UsgsNldiClient.us_coordinates?(lat.to_f, lng.to_f) && defined?(Clients::OverpassQuarryClient)
+    if !Locations::Directory.us_coordinates?(lat.to_f, lng.to_f) && defined?(Clients::OverpassQuarryClient)
       results.concat(
         Array(
           Clients::OverpassQuarryClient.search_nearby(
