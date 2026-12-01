@@ -1,0 +1,216 @@
+<% content_for :title, "Find a Lab to Get Chemistry — DCI Tailor" %>
+
+<div class="max-w-6xl mx-auto px-4 sm:px-6 py-7 space-y-6">
+  <%# Header + Search / Sort Bar %>
+  <section class="rounded-2xl bg-[#FCFBF8] border border-[#D6C7B2] p-5 shadow-sm space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <span class="font-mono text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-800 text-white">
+          Analytical Chemistry Labs
+        </span>
+        <h1 class="mt-1.5 text-xl sm:text-2xl font-extrabold text-stone-950 tracking-tight">
+          Find a Lab to Measure Real Chemistry
+        </h1>
+        <p class="mt-0.5 text-xs sm:text-sm text-stone-600">
+          When DIY workability and safety checks look promising, laboratory analysis is the only reliable way to measure major oxides, LOI, and trace heavy metals.
+        </p>
+      </div>
+      <%= link_to "← Back to Start", root_path, class: "text-xs font-semibold text-stone-600 hover:text-stone-900" %>
+    </div>
+
+    <%= form_with url: labs_path, method: :get, local: true, class: "space-y-3 pt-3 border-t border-[#E8DFD0]" do %>
+      <%= hidden_field_tag :material, @material if @material.present? %>
+      <%= hidden_field_tag :use, @use if @use.present? %>
+
+      <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+        <div class="sm:col-span-5">
+          <label for="labs_q" class="block text-[11px] font-semibold uppercase tracking-wider text-stone-500 mb-1">Filter Labs</label>
+          <%= text_field_tag :q, @query,
+            id: "labs_q",
+            placeholder: "Search lab name, city, XRF, XRD, leach…",
+            class: "w-full rounded-xl border border-[#D6C7B2] bg-white px-3.5 py-2 text-sm text-stone-900" %>
+        </div>
+        <div class="sm:col-span-3">
+          <label for="labs_region" class="block text-[11px] font-semibold uppercase tracking-wider text-stone-500 mb-1">Region</label>
+          <%= select_tag :region,
+            options_for_select(Guidance::LabDirectory::AREA_GROUPS, @region_filter),
+            id: "labs_region",
+            class: "w-full rounded-xl border border-[#D6C7B2] bg-white px-3 py-2 text-sm text-stone-900" %>
+        </div>
+        <div class="sm:col-span-4 flex items-end gap-2">
+          <button
+            type="submit"
+            class="flex-1 px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-sm font-semibold transition-colors cursor-pointer"
+          >
+            Update Lab List
+          </button>
+          <% if @query.present? || @region_filter != "all" %>
+            <%= link_to "Reset", labs_path(material: @material, use: @use, lat: @lat, lng: @lng, location_label: @location_label, location_key: @location_key),
+              class: "px-3 py-2 rounded-xl bg-stone-200 hover:bg-stone-300 text-xs font-semibold text-stone-800" %>
+          <% end %>
+        </div>
+      </div>
+
+      <div class="space-y-1.5">
+        <label class="block text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+          Sort by Distance from Your Location <span class="font-normal normal-case">(optional)</span>
+        </label>
+        <%= render "shared/location_picker",
+          lat: @lat,
+          lng: @lng,
+          location_label: @location_label,
+          location_key: @location_key,
+          location_entries: @location_entries,
+          compact: true,
+          id_prefix: "labs" %>
+      </div>
+    <% end %>
+  </section>
+
+  <%# What to Order + Sample Prep + Local Search %>
+  <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+    <article
+      class="lg:col-span-7 rounded-2xl bg-[#FCFBF8] border border-[#D6C7B2] p-5 shadow-sm space-y-3"
+      data-controller="clipboard"
+      data-lab-order-guide
+    >
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-sm sm:text-base font-bold text-stone-900">What to Ask the Lab For</h2>
+        <% if @material.present? || @use.present? %>
+          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#B84A27]/10 text-[#963B1D] border border-[#B84A27]/20">
+            Tailored for <%= Guidance::MaterialCatalog.dug_up_material_info(@material)[:short_label] %>
+          </span>
+        <% end %>
+      </div>
+
+      <div class="rounded-xl border border-[#1E4E79]/25 bg-[#1E4E79]/[0.04] p-3.5 text-xs space-y-1.5">
+        <div class="font-bold text-stone-950"><%= @order_guide[:package_name] %></div>
+        <p class="text-stone-700 leading-relaxed"><%= @order_guide[:why_fusion] %></p>
+        <p class="text-stone-700 leading-relaxed"><strong>Safety check:</strong> <%= @order_guide[:heavy_metal_note] %></p>
+        <% if @order_guide[:xrd_tip].present? %>
+          <p class="text-stone-700 leading-relaxed"><%= @order_guide[:xrd_tip] %></p>
+        <% end %>
+      </div>
+
+      <div class="space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-stone-600">Copyable Lab Inquiry Email</span>
+          <button
+            type="button"
+            data-action="click->clipboard#copyText"
+            data-clipboard-text-param="<%= @order_guide[:email_template] %>"
+            data-clipboard-default-label-param="Copy Inquiry Email"
+            data-clipboard-success-message-param="Lab inquiry email copied to clipboard."
+            class="px-3 py-1 rounded-lg bg-[#1E4E79] hover:bg-[#163B5C] text-white text-xs font-semibold transition-colors cursor-pointer"
+          >
+            Copy Inquiry Email
+          </button>
+        </div>
+        <p data-clipboard-target="feedback" class="hidden text-xs font-medium"></p>
+        <pre class="rounded-xl border border-[#E8DFD0] bg-[#FAF7F2] p-3 text-[11px] font-mono text-stone-800 whitespace-pre-wrap leading-relaxed"><%= @order_guide[:email_template] %></pre>
+      </div>
+    </article>
+
+    <article class="lg:col-span-5 rounded-2xl bg-[#FCFBF8] border border-[#D6C7B2] p-5 shadow-sm space-y-4">
+      <div class="space-y-2">
+        <h2 class="text-sm sm:text-base font-bold text-stone-900">Before You Mail a Sample</h2>
+        <ol class="list-decimal pl-4 space-y-1.5 text-xs text-stone-700 leading-relaxed">
+          <% @prep_steps.each do |step| %>
+            <li><%= step %></li>
+          <% end %>
+        </ol>
+      </div>
+
+      <div class="pt-3 border-t border-[#E8DFD0] space-y-2">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-stone-600">
+          Search Nearby University &amp; Soil Labs on Google Maps
+        </h3>
+        <% near_suffix = @location_label.present? ? " near #{@location_label}" : "" %>
+        <div class="flex flex-wrap gap-2">
+          <a
+            href="<%= google_maps_search_url("university geology geoanalytical XRF laboratory#{near_suffix}") %>"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="px-3 py-1.5 rounded-lg bg-[#FAF7F2] hover:bg-stone-200 border border-[#D6C7B2] text-xs font-semibold text-stone-800"
+          >
+            University Geology / XRF Labs ↗
+          </a>
+          <a
+            href="<%= google_maps_search_url("environmental soil heavy metal testing laboratory#{near_suffix}") %>"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="px-3 py-1.5 rounded-lg bg-[#FAF7F2] hover:bg-stone-200 border border-[#D6C7B2] text-xs font-semibold text-stone-800"
+          >
+            Environmental Soil Lead/Arsenic Labs ↗
+          </a>
+        </div>
+      </div>
+    </article>
+  </section>
+
+  <%# Curated Lab Directory %>
+  <section class="space-y-3" data-lab-directory>
+    <div class="flex items-center justify-between">
+      <h2 class="text-sm sm:text-base font-bold text-stone-900">
+        Geoanalytical &amp; Ceramic Testing Laboratories (<%= @labs.size %>)
+      </h2>
+      <% if @lat.present? && @lng.present? %>
+        <span class="font-mono text-xs text-stone-600">Sorted by distance from <%= @location_label %></span>
+      <% end %>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <% @labs.each do |lab| %>
+        <article class="rounded-2xl bg-[#FCFBF8] border border-[#D6C7B2] p-4 shadow-sm flex flex-col justify-between space-y-3" data-lab-card="<%= lab[:key] %>">
+          <div class="space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <span class="inline-block px-2 py-0.5 rounded text-[10px] font-semibold bg-[#1E4E79]/10 text-[#1E4E79] border border-[#1E4E79]/20">
+                  <%= lab[:lab_type] %>
+                </span>
+                <h3 class="mt-1 text-sm sm:text-base font-bold text-stone-950"><%= lab[:name] %></h3>
+                <div class="text-xs text-stone-600"><%= [ lab[:city], lab[:region], lab[:country] ].compact.join(", ") %></div>
+              </div>
+              <% if lab[:distance_km].present? %>
+                <span class="shrink-0 font-mono text-xs font-semibold px-2 py-0.5 rounded bg-[#FAF7F2] border border-[#E8DFD0] text-stone-700">
+                  <%= number_with_precision(lab[:distance_km], precision: 0) %> km
+                </span>
+              <% end %>
+            </div>
+
+            <div class="rounded-lg bg-[#FAF7F2] border border-[#E8DFD0] px-3 py-2 text-xs text-stone-800">
+              <strong>Typical package:</strong> <%= lab[:typical_package] %>
+            </div>
+
+            <div class="flex flex-wrap gap-1.5">
+              <% lab[:services].each do |svc| %>
+                <span class="px-2 py-0.5 rounded text-[10px] font-medium bg-white border border-[#D6C7B2] text-stone-700"><%= svc %></span>
+              <% end %>
+            </div>
+
+            <p class="text-xs text-stone-600 leading-relaxed"><%= lab[:notes] %></p>
+          </div>
+
+          <div class="pt-2 border-t border-[#E8DFD0] flex items-center justify-between gap-2">
+            <a
+              href="<%= google_maps_satellite_url(lab[:lat], lab[:lng], zoom: 14) %>"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-xs font-medium text-stone-600 hover:text-stone-900"
+            >
+              View Location ↗
+            </a>
+            <a
+              href="<%= lab[:url] %>"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="px-3 py-1.5 rounded-lg bg-[#1E4E79] hover:bg-[#163B5C] text-white text-xs font-semibold transition-colors"
+            >
+              Lab Website ↗
+            </a>
+          </div>
+        </article>
+      <% end %>
+    </div>
+  </section>
+</div>

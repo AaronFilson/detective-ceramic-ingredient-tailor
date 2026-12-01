@@ -36,6 +36,8 @@ module CeramicOxides
     F
   ].freeze
 
+  MINOR_FIRED_OXIDES = (MINOR_KEYS - %w[SO3 F]).freeze
+
   # Pathfinder, heavy-metal, and hazard trace elements tracked in ppm.
   TRACE_ELEMENT_KEYS = %w[
     Li Be B S F Cr Co Ni Cu Zn As Rb Sr Zr Nb Sn Cs Ba Ce Pr Ta Pb Cd U Th V
@@ -154,5 +156,40 @@ module CeramicOxides
 
     scale = target_sum.to_f / total
     values.transform_values { |v| (v * scale).round(precision) }
+  end
+
+  # Evaluates pre-normalization whole-rock oxide + LOI closure against standard
+  # geochemical lab QA/QC criteria (98.00-101.50 accepted, 97.50-101.80 marginal).
+  def raw_analytical_sum(raw_oxides, minor_oxides: nil, negative_apparent_loi: nil)
+    raw = (raw_oxides.is_a?(Hash) ? raw_oxides : {}).transform_keys(&:to_s)
+    minors = (minor_oxides.is_a?(Hash) ? minor_oxides : {}).transform_keys(&:to_s)
+
+    fired_major = (KEYS - [ "LOI" ]).sum do |ox|
+      val = raw[ox].to_f
+      val.positive? ? val : 0.0
+    end
+    non_volatile_minors = minors.slice(*MINOR_FIRED_OXIDES).values.sum do |v|
+      val = v.to_f
+      val.positive? ? val : 0.0
+    end
+    signed_loi = if negative_apparent_loi.nil?
+      v = raw["LOI"].to_f
+      v.positive? ? v : 0.0
+    else
+      negative_apparent_loi.to_f
+    end
+    raw_sum = (fired_major + non_volatile_minors + signed_loi).round(2)
+
+    status = if signed_loi.negative?
+      :out_of_bounds
+    elsif raw_sum.between?(98.0, 101.5)
+      :accepted
+    elsif raw_sum.between?(97.5, 101.8)
+      :marginal
+    else
+      :out_of_bounds
+    end
+
+    { raw_sum_pct: raw_sum, status: status }
   end
 end

@@ -1,0 +1,147 @@
+<% content_for :title, "DCI Tailor — Wild Clay & Stone Ceramic Guide" %>
+
+<div class="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-8">
+  <%# Honest Framing Hero %>
+  <section class="rounded-2xl bg-[#FCFBF8] border border-[#D6C7B2] p-6 sm:p-8 shadow-sm space-y-3">
+    <div class="font-mono text-[11px] font-bold uppercase tracking-widest text-[#963B1D]">
+      Geology-Grounded Ceramic Field Guide
+    </div>
+    <h1 class="text-2xl sm:text-3xl font-extrabold text-stone-950 tracking-tight">
+      Start with what you found — or what you want to look for.
+    </h1>
+    <p class="text-sm sm:text-base text-stone-700 leading-relaxed max-w-4xl">
+      Natural clays, soils, and rocks vary dramatically in chemistry even across a single yard or hillside.
+      A geological map cannot tell you the chemical makeup of a sample you dug up. Instead, choose your starting point below to get
+      <strong>practical DIY physical tests</strong>, <strong>health &amp; kiln hazards to avoid</strong>, <strong>honest area context</strong>, and a direct path to a <strong>real analytical lab</strong> when you need exact oxide chemistry.
+    </p>
+  </section>
+
+  <%# Two Starting Points %>
+  <section aria-label="Choose your starting point" class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+    <%# Starting Point 1: I dug up [x] in my garden, is this good for [y]? %>
+    <article class="rounded-2xl bg-[#FCFBF8] border-2 border-[#B84A27]/35 shadow-sm flex flex-col justify-between overflow-hidden" data-start-card="dug-up">
+      <div class="px-6 py-4 bg-[#B84A27]/[0.07] border-b border-[#E8DFD0] flex items-center justify-between gap-2">
+        <div>
+          <span class="font-mono text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#B84A27] text-white">
+            Path 1 · You Have a Material
+          </span>
+          <h2 class="mt-1.5 text-lg font-bold text-stone-950">
+            Evaluate Something You Dug Up
+          </h2>
+        </div>
+      </div>
+
+      <%= form_with url: dug_up_path, method: :get, local: true, class: "p-6 flex-1 flex flex-col justify-between space-y-5" do %>
+        <div class="space-y-4">
+          <div class="rounded-xl border border-[#E8DFD0] bg-[#FAF7F2] p-4 space-y-3 text-sm sm:text-base text-stone-800 leading-relaxed">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-semibold">I dug up</span>
+              <%= select_tag :material,
+                options_for_select(@dug_up_materials.map { |m| [ m[:label], m[:key] ] }, "clay"),
+                aria: { label: "What did you dig up?" },
+                class: "rounded-xl border border-[#D6C7B2] bg-white px-3 py-2 text-sm font-semibold text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#B84A27]" %>
+              <span class="font-semibold">in my garden — is this good for</span>
+              <%= select_tag :use,
+                options_for_select(@dug_up_uses.map { |u| [ u[:label], u[:key] ] }, "pottery"),
+                aria: { label: "What do you want to use it for?" },
+                class: "rounded-xl border border-[#D6C7B2] bg-white px-3 py-2 text-sm font-semibold text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#B84A27]" %>
+              <span class="font-semibold">?</span>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-stone-600">
+              Location <span class="font-normal normal-case text-stone-500">(optional — adds regional hazard notes &amp; sorts nearby labs)</span>
+            </label>
+            <%= render "shared/location_picker",
+              location_entries: @location_entries,
+              compact: true,
+              id_prefix: "home_dug" %>
+          </div>
+
+          <ul class="text-xs text-stone-600 space-y-1 list-disc pl-4">
+            <li>Checks garden contamination, silica, fibrous minerals &amp; kiln-meltdown risks first.</li>
+            <li>Gives step-by-step DIY physical tests (jar test, slaking, plasticity, vinegar, shrinkage, catcher-bowl fire).</li>
+            <li>Hands off directly to <strong>Find Me a Lab</strong> if you want real chemical oxide numbers.</li>
+          </ul>
+        </div>
+
+        <button
+          type="submit"
+          class="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#B84A27] hover:bg-[#963B1D] text-white text-sm font-bold shadow-sm transition-colors cursor-pointer"
+        >
+          <span>See DIY Checks &amp; Hazards</span>
+          <span aria-hidden="true">→</span>
+        </button>
+      <% end %>
+    </article>
+
+    <%# Starting Point 2: I want to find [z], what is in my area? %>
+    <article class="rounded-2xl bg-[#FCFBF8] border-2 border-[#1E4E79]/35 shadow-sm flex flex-col justify-between overflow-hidden" data-start-card="find">
+      <div class="px-6 py-4 bg-[#1E4E79]/[0.07] border-b border-[#E8DFD0] flex items-center justify-between gap-2">
+        <div>
+          <span class="font-mono text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#1E4E79] text-white">
+            Path 2 · You Want to Look Locally
+          </span>
+          <h2 class="mt-1.5 text-lg font-bold text-stone-950">
+            See What Is Known in Your Area
+          </h2>
+        </div>
+      </div>
+
+      <%= form_with url: find_path, method: :get, local: true, class: "p-6 flex-1 flex flex-col justify-between space-y-5" do %>
+        <div class="space-y-4">
+          <div class="rounded-xl border border-[#E8DFD0] bg-[#FAF7F2] p-4 space-y-3 text-sm sm:text-base text-stone-800 leading-relaxed">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-semibold">I want to find</span>
+              <%= select_tag :target,
+                options_for_select(@find_targets.map { |t| [ t[:label], t[:key] ] }, "clay_for_pottery"),
+                aria: { label: "What material do you want to find?" },
+                class: "rounded-xl border border-[#D6C7B2] bg-white px-3 py-2 text-sm font-semibold text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#1E4E79]" %>
+              <span class="font-semibold">— what is in my area?</span>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-stone-600">
+              Your Location <span class="font-normal normal-case text-stone-500">(GPS, searchable city list, or lat/lng)</span>
+            </label>
+            <%= render "shared/location_picker",
+              location_entries: @location_entries,
+              compact: true,
+              id_prefix: "home_find" %>
+          </div>
+
+          <ul class="text-xs text-stone-600 space-y-1 list-disc pl-4">
+            <li>Shows <strong>Google Maps Satellite</strong> so you can see rooftops, fences &amp; private property (most mapped sites are off-limits).</li>
+            <li>Lists published historical survey samples &amp; documented mineral records with their real spread/variability.</li>
+            <li>Includes physical properties to check and hazards to avoid if you collect legally.</li>
+          </ul>
+        </div>
+
+        <button
+          type="submit"
+          class="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#1E4E79] hover:bg-[#163B5C] text-white text-sm font-bold shadow-sm transition-colors cursor-pointer"
+        >
+          <span>Explore Area &amp; Access Reality</span>
+          <span aria-hidden="true">→</span>
+        </button>
+      <% end %>
+    </article>
+  </section>
+
+  <%# Direct Lab Finder Callout %>
+  <section class="rounded-2xl bg-[#FAF7F2] border border-[#D6C7B2] px-6 py-5 flex flex-wrap items-center justify-between gap-4">
+    <div class="space-y-0.5">
+      <h2 class="text-sm sm:text-base font-bold text-stone-900">
+        Already ran DIY firing tests and ready for exact chemical numbers?
+      </h2>
+      <p class="text-xs text-stone-600">
+        Find a geoanalytical or ceramic testing laboratory, learn which XRF/ICP + LOI package to request, and copy a ready-to-send inquiry email.
+      </p>
+    </div>
+    <%= link_to "Find Me a Lab →",
+      labs_path,
+      class: "shrink-0 inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs sm:text-sm font-semibold shadow-sm transition-colors" %>
+  </section>
+</div>

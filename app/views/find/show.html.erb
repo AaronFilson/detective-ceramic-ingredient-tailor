@@ -1,0 +1,494 @@
+<% content_for :title, "Find #{@target_info[:short_label]} in Your Area — DCI Tailor" %>
+
+<div class="max-w-6xl mx-auto px-4 sm:px-6 py-7 space-y-6">
+  <%# Target + Location Bar %>
+  <section class="rounded-2xl bg-[#FCFBF8] border border-[#D6C7B2] p-5 shadow-sm space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <span class="font-mono text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#1E4E79] text-white">
+          Path 2 · Area Background &amp; Access Reality
+        </span>
+        <h1 class="mt-1.5 text-xl sm:text-2xl font-extrabold text-stone-950 tracking-tight">
+          I want to find <span class="text-[#1E4E79]"><%= @target_info[:label] %></span> — what is in my area?
+        </h1>
+        <p class="mt-0.5 text-xs text-stone-600"><%= @target_info[:summary] %></p>
+      </div>
+      <%= link_to "← Back to Start", root_path, class: "text-xs font-semibold text-stone-600 hover:text-stone-900" %>
+    </div>
+
+    <%= form_with url: find_path, method: :get, local: true, class: "space-y-3 pt-3 border-t border-[#E8DFD0]" do %>
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+        <div class="md:col-span-4">
+          <label for="find_target" class="block text-[11px] font-semibold uppercase tracking-wider text-stone-500 mb-1">Looking For</label>
+          <%= select_tag :target,
+            options_for_select(Guidance::MaterialCatalog::FIND_TARGETS.map { |t| [ t[:label], t[:key] ] }, @target),
+            id: "find_target",
+            class: "w-full rounded-xl border border-[#D6C7B2] bg-white px-3 py-2.5 text-sm font-medium text-stone-900" %>
+        </div>
+
+        <div class="md:col-span-8">
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-stone-500 mb-1">
+            Location (GPS, searchable city list, or lat/lng)
+          </label>
+          <%= render "shared/location_picker",
+            lat: @lat,
+            lng: @lng,
+            location_label: @location_label,
+            location_key: @location_key,
+            location_entries: @location_entries,
+            compact: true,
+            id_prefix: "find_page" %>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <button
+          type="submit"
+          class="px-4 py-2 rounded-xl bg-[#1E4E79] hover:bg-[#163B5C] text-white text-xs sm:text-sm font-semibold shadow-sm transition-colors cursor-pointer"
+        >
+          Look Up Area
+        </button>
+        <% if @lat.present? && @lng.present? %>
+          <span class="font-mono text-xs text-stone-600">
+            Inspecting: <strong><%= @location_label %></strong> (<%= format("%.4f, %.4f", @lat, @lng) %>)
+          </span>
+        <% end %>
+      </div>
+    <% end %>
+  </section>
+
+  <% if @lat.present? && @lng.present? && @overview.present? %>
+    <% initial_embed_url = google_maps_satellite_embed_url(@lat, @lng, zoom: 14) %>
+    <% initial_ext_url = google_maps_satellite_url(@lat, @lng, zoom: 15) %>
+
+    <div data-controller="google-maps-preview" class="space-y-6">
+      <%# 1. Private Property & Access Reality + Google Maps Satellite Preview %>
+      <section
+        class="rounded-2xl bg-[#FCFBF8] border-2 border-amber-500/45 shadow-sm overflow-hidden"
+        data-private-property-section
+      >
+      <div class="px-5 py-3.5 bg-amber-50 border-b border-amber-200 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <span class="font-mono text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-700 text-white">
+            PRIVATE PROPERTY REALITY CHECK
+          </span>
+          <h2 class="text-sm sm:text-base font-bold text-amber-950">
+            Most Mapped Formations &amp; Historical Samples Are on Private Land and Off-Limits
+          </h2>
+        </div>
+        <a
+          href="<%= initial_ext_url %>"
+          target="_blank"
+          rel="noopener noreferrer"
+          data-google-maps-preview-target="externalLink"
+          class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white hover:bg-amber-100 border border-amber-300 text-xs font-semibold text-amber-950 transition-colors"
+        >
+          <span>Open in Google Maps (Satellite)</span>
+          <span aria-hidden="true">↗</span>
+        </a>
+      </div>
+
+      <div class="p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div class="lg:col-span-5 space-y-3 text-xs sm:text-sm text-stone-700 leading-relaxed">
+          <p class="font-semibold text-stone-900">
+            Seeing a geological unit or historical sample on a map does NOT mean the ground is open to collect.
+          </p>
+          <p>
+            Look at the Google Maps satellite view: nearly all lowlands, riverbanks, roadcuts, farmland, and residential areas are
+            <strong>private property</strong>, fenced pasture, active mining claims, or protected parks where digging or taking rocks is illegal without explicit permission.
+          </p>
+          <ul class="list-disc pl-4 space-y-1.5 text-xs text-stone-700">
+            <li><strong>Private land:</strong> Always ask the landowner first; verify parcel lines in your county GIS / assessor map.</li>
+            <li><strong>Roadcuts &amp; ditches:</strong> Often state/county right-of-way or utility easements — digging can be unsafe or prohibited.</li>
+            <li><strong>Public lands &amp; parks:</strong> National/state/city parks usually ban collecting; some BLM/Forest Service areas allow small non-commercial surface collection — check local rules first.</li>
+            <li><strong>Easier legal alternatives:</strong> Ask local quarries for crusher fines, construction/excavation contractors (with permission), or pottery supply co-ops.</li>
+          </ul>
+          <div class="rounded-xl border border-[#E8DFD0] bg-[#FAF7F2] px-3 py-2 text-xs text-stone-700">
+            <strong>Satellite previewing:</strong>
+            <span data-google-maps-preview-target="activeLabel" class="font-semibold text-stone-900">
+              <%= @location_label %> (<%= format("%.4f, %.4f", @lat, @lng) %>)
+            </span>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 space-y-2">
+          <div class="rounded-xl overflow-hidden border border-[#D6C7B2] bg-[#E8E1D5] aspect-[16/10]">
+            <iframe
+              title="Google Maps Satellite View"
+              src="<%= initial_embed_url %>"
+              loading="lazy"
+              referrerpolicy="no-referrer-when-downgrade"
+              data-google-maps-preview-target="iframe"
+              class="w-full h-full border-0"
+            ></iframe>
+          </div>
+          <p class="text-[11px] text-stone-500">
+            Satellite view shows homes, fences, paved roads, and active sites. Click <strong>Preview Satellite</strong> on any known sample or mineral record below to inspect its exact surroundings.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <%# 2. Area Geology & Soil Background %>
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-5" data-area-geology-section>
+      <article class="rounded-2xl bg-[#FCFBF8] border border-[#D6C7B2] p-5 shadow-sm space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm sm:text-base font-bold text-stone-900">Mapped Bedrock / Surficial Geology</h2>
+          <% if @overview.geologic_unit.present? %>
+            <a
+              href="<%= @overview.geologic_unit.macrostrat_sift_url %>"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="font-mono text-[11px] font-semibold text-[#1E4E79] hover:underline"
+            >
+              <%= @overview.geologic_unit.external_unit_badge_label %> ↗
+            </a>
+          <% end %>
+        </div>
+
+        <% if (unit = @overview.geologic_unit).present? %>
+          <div class="space-y-2 text-xs text-stone-700">
+            <div class="text-sm font-bold text-stone-950"><%= unit.name.presence || "Unnamed Mapped Unit" %></div>
+            <div class="flex flex-wrap gap-1.5">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider <%= unit.quaternary_surficial? ? 'bg-amber-100 text-amber-950 border border-amber-300' : 'bg-stone-100 text-stone-800 border border-stone-300' %>">
+                <%= unit.quaternary_surficial? ? "Surficial Cover (Quaternary)" : "Bedrock Unit" %>
+              </span>
+              <% if unit.age.present? %>
+                <span class="px-2 py-0.5 rounded-full bg-[#1E4E79]/10 text-[#1E4E79] font-semibold"><%= unit.age %></span>
+              <% end %>
+              <% if unit.map_scale_label.present? %>
+                <span class="px-2 py-0.5 rounded-full bg-stone-100 text-stone-700 font-mono"><%= unit.map_scale_label %></span>
+              <% end %>
+            </div>
+            <% if unit.strat_name.present? %>
+              <p><strong>Stratigraphic Unit:</strong> <%= unit.strat_name %></p>
+            <% end %>
+            <% if unit.lithology_terms.any? %>
+              <div class="flex flex-wrap gap-1.5 pt-1">
+                <% unit.lithology_terms.each do |term| %>
+                  <span class="px-2 py-0.5 rounded-md bg-[#FAF7F2] border border-[#D6C7B2] capitalize text-stone-800"><%= term %></span>
+                <% end %>
+              </div>
+            <% end %>
+          </div>
+        <% else %>
+          <p class="text-xs text-stone-600">
+            No mapped bedrock polygon was returned for this exact point (or offline/remote map lookup is unavailable).
+          </p>
+        <% end %>
+
+        <p class="text-[11px] text-stone-500 pt-2 border-t border-[#E8DFD0]">
+          Regional geologic maps group broad formations together and include thin lenses, glacial/alluvial pockets, and weathered zones that do not appear on 1:100k+ maps.
+        </p>
+      </article>
+
+      <article class="rounded-2xl bg-[#FCFBF8] border border-[#D6C7B2] p-5 shadow-sm space-y-3">
+        <h2 class="text-sm sm:text-base font-bold text-stone-900">Regional Soil Survey Context</h2>
+
+        <% if !@target_info[:include_soil] %>
+          <p class="text-xs text-stone-600">
+            Soil horizon textures are primarily relevant when looking for wild clays or pigments rather than hard-rock glaze materials.
+          </p>
+        <% elsif (soil = @overview.soil_profile).present? %>
+          <div class="space-y-2 text-xs text-stone-700">
+            <div class="text-sm font-bold text-stone-950"><%= soil.summary_label %></div>
+            <div class="flex flex-wrap gap-2 font-mono text-[11px]">
+              <% if soil.max_clay_pct.present? %>
+                <span class="px-2 py-0.5 rounded bg-[#FAF7F2] border border-[#D6C7B2]">Max horizon clay: <%= soil.max_clay_pct.to_f.round(0) %>%</span>
+              <% end %>
+              <% if soil.max_caco3_pct.present? %>
+                <span class="px-2 py-0.5 rounded bg-[#FAF7F2] border border-[#D6C7B2]">CaCO₃: <%= soil.max_caco3_pct.to_f.round(1) %>%</span>
+              <% end %>
+              <% if soil.soil_ph.present? %>
+                <span class="px-2 py-0.5 rounded bg-[#FAF7F2] border border-[#D6C7B2]">pH <%= soil.soil_ph.to_f.round(1) %></span>
+              <% end %>
+            </div>
+            <% if soil.parent_material_kind.present? || soil.parent_material_origin.present? %>
+              <p>
+                <strong>Parent material:</strong>
+                <%= [ soil.parent_material_kind, soil.parent_material_origin ].compact.join(" · ") %>
+              </p>
+            <% end %>
+          </div>
+        <% else %>
+          <p class="text-xs text-stone-600">
+            No cached or live soil-survey horizon record was returned for this exact coordinate.
+          </p>
+        <% end %>
+
+        <p class="text-[11px] text-stone-500 pt-2 border-t border-[#E8DFD0]">
+          Soil survey "clay %" measures particle size (&lt;2 µm), not clay mineral type — it cannot distinguish kaolinite, illite, expansive smectite, or non-plastic glacial rock flour, nor test contamination safety.
+        </p>
+      </article>
+    </section>
+
+    <%# 3. Known Historical Geochemical Samples & Documented Mineral Occurrences %>
+    <section class="space-y-5" data-known-samples-section>
+      <%# Published Geochemical Reference Samples %>
+      <article class="rounded-2xl bg-[#FCFBF8] border border-[#D6C7B2] shadow-sm overflow-hidden">
+        <div class="px-5 py-3.5 bg-[#FAF7F2] border-b border-[#E8DFD0] flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-stone-900">
+              Published Historical Samples in Your Area (<%= @overview.reference_assays.size %> within <%= @overview.reference_radius_km %> km)
+            </h2>
+            <p class="text-xs text-stone-600">
+              Historical geological survey analyses — shown to illustrate what was actually measured nearby and how widely samples vary.
+            </p>
+          </div>
+        </div>
+
+        <div class="p-5 space-y-4">
+          <% if @overview.variability_summary.present? %>
+            <div class="rounded-xl border border-amber-300 bg-amber-50/70 px-4 py-3 space-y-1.5 text-xs" data-variability-callout>
+              <div class="font-bold text-amber-950">
+                Observed chemical spread across these <%= @overview.reference_assays.size %> published samples (why regional averages don't predict a single find):
+              </div>
+              <div class="flex flex-wrap gap-3 font-mono text-[11px] text-stone-800">
+                <% @overview.variability_summary.each do |oxide, range| %>
+                  <span><strong><%= oxide %>:</strong> <%= range[:min] %>–<%= range[:max] %>%</span>
+                <% end %>
+              </div>
+              <% if @overview.variability_rock_types.present? || @overview.variability_excluded_sio2_count.to_i.positive? %>
+                <div class="text-[11px] text-stone-700">
+                  <% if @overview.variability_rock_types.present? %>
+                    <span>Materials represented: <span class="capitalize"><%= @overview.variability_rock_types.join(", ") %></span>.</span>
+                  <% end %>
+                  <% if @overview.variability_excluded_sio2_count.to_i.positive? %>
+                    <span>(<%= @overview.variability_excluded_sio2_count %> 4-acid soil digest sample(s) excluded from SiO₂ spread because 4-acid digestion omits Si.)</span>
+                  <% end %>
+                </div>
+              <% end %>
+            </div>
+          <% end %>
+
+          <% if @overview.reference_assays.any? %>
+            <div class="divide-y divide-[#E8DFD0] rounded-xl border border-[#E8DFD0] bg-white overflow-hidden">
+              <% @overview.reference_assays.each do |assay| %>
+                <% dist = format_distance_km(assay) %>
+                <% gmaps_url = google_maps_satellite_url(assay.latitude, assay.longitude) %>
+                <% embed_url = google_maps_satellite_embed_url(assay.latitude, assay.longitude, zoom: 16) %>
+                <div class="p-3.5 space-y-1.5" data-reference-assay-row="<%= assay.id %>">
+                  <div class="flex flex-wrap items-start justify-between gap-2">
+                    <div class="space-y-0.5">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-xs sm:text-sm font-bold text-stone-900"><%= assay.display_title %></span>
+                        <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#1E4E79]/10 text-[#1E4E79] border border-[#1E4E79]/20">
+                          <%= source_badge_label(assay.source) %>
+                        </span>
+                        <% if assay.rock_type.present? %>
+                          <span class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-[#FAF7F2] text-stone-700 border border-[#D6C7B2] capitalize">
+                            <%= assay.rock_type.to_s.tr("_", " ") %>
+                          </span>
+                        <% end %>
+                        <% if assay.fuzzed_coordinates? %>
+                          <span class="px-1.5 py-0.5 rounded text-[10px] bg-amber-50 text-amber-900 border border-amber-200">~2 km fuzzed location</span>
+                        <% end %>
+                        <% if assay.sio2_reconstructed? %>
+                          <span class="px-1.5 py-0.5 rounded text-[10px] bg-sky-50 text-sky-900 border border-sky-200" data-sio2-not-measured-badge>
+                            4-Acid Digest (SiO₂ not directly measured)
+                          </span>
+                        <% end %>
+                      </div>
+                      <div class="text-[11px] text-stone-500">
+                        <%= [ assay.analytical_method_label, assay.citation_text ].compact.join(" · ") %>
+                        <% if assay.doi_url.present? %>
+                          · <a href="<%= assay.doi_url %>" target="_blank" rel="noopener noreferrer" class="text-[#1E4E79] hover:underline font-mono">DOI ↗</a>
+                        <% end %>
+                        <% if assay.igsn_url.present? %>
+                          · <a href="<%= assay.igsn_url %>" target="_blank" rel="noopener noreferrer" class="text-[#1E4E79] hover:underline font-mono">IGSN <%= assay.igsn %> ↗</a>
+                        <% end %>
+                      </div>
+                    </div>
+
+                    <div class="flex items-center gap-2 shrink-0">
+                      <% if dist.present? %>
+                        <span class="font-mono text-[11px] font-semibold px-2 py-0.5 rounded bg-[#FAF7F2] border border-[#E8DFD0] text-stone-700">
+                          <%= dist %>
+                        </span>
+                      <% end %>
+                      <% if embed_url.present? && gmaps_url.present? %>
+                        <button
+                          type="button"
+                          data-action="click->google-maps-preview#focusPoint"
+                          data-google-maps-preview-embed-url-param="<%= embed_url %>"
+                          data-google-maps-preview-ext-url-param="<%= gmaps_url %>"
+                          data-google-maps-preview-label-param="<%= assay.display_title %>"
+                          class="px-2 py-1 rounded-lg bg-[#FAF7F2] hover:bg-amber-100 border border-[#D6C7B2] text-[11px] font-semibold text-stone-800 cursor-pointer"
+                        >
+                          Preview Satellite
+                        </button>
+                        <a
+                          href="<%= gmaps_url %>"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="px-2 py-1 rounded-lg bg-white hover:bg-stone-100 border border-[#D6C7B2] text-[11px] font-semibold text-[#1E4E79]"
+                        >
+                          Google Maps ↗
+                        </a>
+                      <% end %>
+                    </div>
+                  </div>
+
+                  <% oxide_keys = assay.sio2_reconstructed? ? %w[Al2O3 Fe2O3 CaO MgO K2O Na2O] : %w[SiO2 Al2O3 Fe2O3 CaO MgO K2O Na2O LOI] %>
+                  <div class="font-mono text-[11px] text-stone-700 flex flex-wrap gap-x-3 gap-y-0.5 tabular-nums">
+                    <% oxide_keys.each do |ox| %>
+                      <% val = assay.oxide_value(ox) %>
+                      <% next if val.nil? %>
+                      <span><%= ox %> <strong><%= format("%.1f%%", val) %></strong></span>
+                    <% end %>
+                  </div>
+                  <% if assay.xrd_mineralogy.is_a?(Hash) && assay.xrd_mineralogy.any? %>
+                    <div class="text-[11px] text-stone-600 flex flex-wrap gap-x-2.5 gap-y-0.5" data-xrd-mineralogy-row>
+                      <span class="font-semibold text-stone-700">Measured QXRD:</span>
+                      <% assay.xrd_mineralogy.first(6).each do |mineral, pct| %>
+                        <% next if pct.to_f <= 0 %>
+                        <span class="font-mono"><%= mineral.to_s.tr("_", " ") %> <%= format("%.0f%%", pct.to_f) %></span>
+                      <% end %>
+                    </div>
+                  <% end %>
+                </div>
+              <% end %>
+            </div>
+          <% else %>
+            <p class="text-xs text-stone-600">
+              No published survey geochemical assays are cached within <%= @overview.reference_radius_km %> km of this pin yet.
+            </p>
+          <% end %>
+        </div>
+      </article>
+
+      <%# Documented Mineral Occurrences / Historic Quarries %>
+      <article class="rounded-2xl bg-[#FCFBF8] border border-[#D6C7B2] shadow-sm overflow-hidden">
+        <div class="px-5 py-3.5 bg-[#FAF7F2] border-b border-[#E8DFD0] flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-stone-900">
+              Documented Mineral Sites &amp; Historic Quarries (<%= @overview.mineral_occurrences.size %> within <%= @overview.occurrence_radius_km %> km)
+            </h2>
+            <p class="text-xs text-stone-600">
+              Records from USGS MRDS, OpenStreetMap quarries, and national inventories — verify property status on satellite before ever visiting.
+            </p>
+          </div>
+
+          <%= form_with url: refresh_find_occurrences_path, method: :post, local: true do %>
+            <%= hidden_field_tag :target, @target %>
+            <%= hidden_field_tag :lat, @lat %>
+            <%= hidden_field_tag :lng, @lng %>
+            <%= hidden_field_tag :location_label, @location_label %>
+            <%= hidden_field_tag :location_key, @location_key %>
+            <button
+              type="submit"
+              class="px-3 py-1.5 rounded-lg bg-[#1E4E79] hover:bg-[#163B5C] text-white text-xs font-semibold transition-colors cursor-pointer"
+            >
+              ↻ Refresh Live Records (MRDS / OSM)
+            </button>
+          <% end %>
+        </div>
+
+        <div class="p-5">
+          <% if @overview.mineral_occurrences.any? %>
+            <div class="divide-y divide-[#E8DFD0] rounded-xl border border-[#E8DFD0] bg-white overflow-hidden">
+              <% @overview.mineral_occurrences.each do |occ| %>
+                <% dist = format_distance_km(occ) %>
+                <% gmaps_url = google_maps_satellite_url(occ.latitude, occ.longitude) %>
+                <% embed_url = google_maps_satellite_embed_url(occ.latitude, occ.longitude, zoom: 16) %>
+                <div class="p-3.5 space-y-1.5" data-mineral-occurrence-row="<%= occ.id %>">
+                  <div class="flex flex-wrap items-start justify-between gap-2">
+                    <div class="space-y-0.5">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-xs sm:text-sm font-bold text-stone-900"><%= occ.name %></span>
+                        <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-50 text-amber-950 border border-amber-200">
+                          <%= source_badge_label(occ.source) %>
+                        </span>
+                        <% if occ.development_status.present? %>
+                          <span class="px-1.5 py-0.5 rounded text-[10px] bg-stone-100 text-stone-700 border border-stone-200">
+                            <%= occ.development_status %>
+                          </span>
+                        <% end %>
+                        <% if occ.external_reference_url.present? %>
+                          <a href="<%= occ.external_reference_url %>" target="_blank" rel="noopener noreferrer" class="font-mono text-[10px] font-semibold text-[#1E4E79] hover:underline">
+                            <%= occ.external_reference_label %> ↗
+                          </a>
+                        <% end %>
+                      </div>
+                      <% if occ.deposit_type.present? %>
+                        <div class="text-[11px] text-stone-500"><%= occ.deposit_type %></div>
+                      <% end %>
+                    </div>
+
+                    <div class="flex items-center gap-2 shrink-0">
+                      <% if dist.present? %>
+                        <span class="font-mono text-[11px] font-semibold px-2 py-0.5 rounded bg-[#FAF7F2] border border-[#E8DFD0] text-stone-700">
+                          <%= dist %>
+                        </span>
+                      <% end %>
+                      <% if embed_url.present? && gmaps_url.present? %>
+                        <button
+                          type="button"
+                          data-action="click->google-maps-preview#focusPoint"
+                          data-google-maps-preview-embed-url-param="<%= embed_url %>"
+                          data-google-maps-preview-ext-url-param="<%= gmaps_url %>"
+                          data-google-maps-preview-label-param="<%= occ.name %>"
+                          class="px-2 py-1 rounded-lg bg-[#FAF7F2] hover:bg-amber-100 border border-[#D6C7B2] text-[11px] font-semibold text-stone-800 cursor-pointer"
+                        >
+                          Preview Satellite
+                        </button>
+                        <a
+                          href="<%= gmaps_url %>"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="px-2 py-1 rounded-lg bg-white hover:bg-stone-100 border border-[#D6C7B2] text-[11px] font-semibold text-[#1E4E79]"
+                        >
+                          Google Maps ↗
+                        </a>
+                      <% end %>
+                    </div>
+                  </div>
+
+                  <% terms = (Array(occ.commodities) + Array(occ.minerals)).uniq %>
+                  <% if terms.any? %>
+                    <div class="flex flex-wrap gap-1 pt-0.5">
+                      <% terms.first(10).each do |term| %>
+                        <span class="px-1.5 py-0.5 rounded text-[10px] bg-[#FAF7F2] border border-[#E8DFD0] text-stone-700"><%= term %></span>
+                      <% end %>
+                    </div>
+                  <% end %>
+                </div>
+              <% end %>
+            </div>
+          <% else %>
+            <p class="text-xs text-stone-600">
+              No cached mineral occurrences or quarries within <%= @overview.occurrence_radius_km %> km yet. Click <strong>Refresh Live Records</strong> to query public inventories.
+            </p>
+          <% end %>
+        </div>
+      </article>
+    </section>
+    </div>
+  <% else %>
+    <section class="rounded-2xl border border-dashed border-[#D6C7B2] bg-[#FCFBF8] p-6 text-center space-y-2" data-location-prompt>
+      <h2 class="text-base font-bold text-stone-900">Choose a location above to inspect your area</h2>
+      <p class="text-xs sm:text-sm text-stone-600 max-w-xl mx-auto">
+        Use your GPS, search the global city list, or enter coordinates to see the Google Maps satellite property reality check, local geological background, and published nearby sample records.
+      </p>
+    </section>
+  <% end %>
+
+  <%# 4. Physical Properties & Hazards for this target %>
+  <%= render "shared/hazards_section", hazards: @hazards %>
+  <%= render "shared/physical_checks_section", checks_report: @checks_report %>
+
+  <%# Handoff to Dug Up / Labs %>
+  <section class="rounded-2xl bg-[#FAF7F2] border border-[#D6C7B2] px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+    <div class="text-xs sm:text-sm text-stone-700">
+      Already collected a sample legally and want real oxide chemistry?
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <%= link_to "Run DIY Checks",
+        dug_up_path(material: @target_info[:material], use: @target_info[:use], lat: @lat, lng: @lng, location_label: @location_label, location_key: @location_key),
+        class: "px-3.5 py-2 rounded-xl bg-white hover:bg-stone-100 border border-[#D6C7B2] text-xs font-semibold text-stone-800" %>
+      <%= link_to "Find Me a Lab →",
+        labs_path(material: @target_info[:material], use: @target_info[:use], lat: @lat, lng: @lng, location_label: @location_label, location_key: @location_key),
+        class: "px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-semibold shadow-sm" %>
+    </div>
+  </section>
+</div>

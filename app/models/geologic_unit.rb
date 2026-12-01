@@ -17,8 +17,6 @@ class GeologicUnit < ApplicationRecord
     "tiny" => "<1:1M (Compilation)"
   }.freeze
 
-  has_many :user_samples, dependent: :nullify
-
   validates :macrostrat_id, presence: true, uniqueness: true
 
   def self.best_covering_for(lat, lng, material_category: nil)

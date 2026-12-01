@@ -1,0 +1,55 @@
+<%
+  hazards = Array(local_assigns[:hazards])
+  severity_styles = {
+    danger: {
+      card: "border-red-300 bg-red-50/90 text-red-950",
+      badge: "bg-red-700 text-white",
+      label: "Stop / High Hazard"
+    },
+    warning: {
+      card: "border-amber-300 bg-amber-50/90 text-amber-950",
+      badge: "bg-amber-600 text-white",
+      label: "Caution"
+    },
+    info: {
+      card: "border-[#1E4E79]/25 bg-[#1E4E79]/5 text-stone-900",
+      badge: "bg-[#1E4E79] text-white",
+      label: "Regional Note"
+    }
+  }
+%>
+
+<section aria-labelledby="hazards-heading" class="rounded-2xl bg-[#FCFBF8] border border-[#D6C7B2] shadow-sm overflow-hidden" data-hazards-section>
+  <div class="px-5 py-3.5 bg-[#FAF7F2] border-b border-[#E8DFD0] flex flex-wrap items-center justify-between gap-2">
+    <div class="flex items-center gap-2.5">
+      <span class="font-mono text-xs font-bold px-2 py-0.5 rounded bg-red-700/10 text-red-900 border border-red-700/20">
+        SAFETY FIRST
+      </span>
+      <h2 id="hazards-heading" class="text-sm sm:text-base font-bold text-stone-900 tracking-tight">
+        Hazards to Avoid
+      </h2>
+    </div>
+    <span class="text-xs text-stone-500"><%= hazards.size %> key safety check<%= hazards.size == 1 ? "" : "s" %></span>
+  </div>
+
+  <div class="p-5 space-y-3">
+    <% hazards.each do |alert| %>
+      <% style = severity_styles.fetch(alert.severity, severity_styles[:info]) %>
+      <article class="rounded-xl border px-4 py-3 space-y-1.5 <%= style[:card] %>" data-hazard-alert>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider <%= style[:badge] %>">
+            <%= style[:label] %>
+          </span>
+          <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-white/80 text-stone-700 border border-stone-300/70">
+            <%= alert.category %>
+          </span>
+          <h3 class="text-xs sm:text-sm font-bold text-stone-950"><%= alert.title %></h3>
+        </div>
+        <p class="text-xs leading-relaxed text-stone-800"><%= alert.detail %></p>
+        <p class="text-xs leading-relaxed text-stone-700">
+          <strong class="text-stone-900">What to do:</strong> <%= alert.action %>
+        </p>
+      </article>
+    <% end %>
+  </div>
+</section>

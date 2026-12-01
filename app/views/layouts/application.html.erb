@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" class="h-full">
   <head>
-    <title><%= content_for(:title) || "DCI Tailor — Detective Ceramic Ingredient Tailor" %></title>
+    <title><%= content_for(:title) || "DCI Tailor — Wild Clay & Ceramic Raw Material Guide" %></title>
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="application-name" content="DCI Tailor">
@@ -18,21 +18,40 @@
     <link rel="icon" href="/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/icon.png">
 
-    <%# Leaflet 1.9.4 CSS & JS for interactive geological map + Macrostrat tile overlay %>
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-
-    <%# Includes compiled Tailwind + application stylesheets %>
     <%= stylesheet_link_tag :app, "data-turbo-track": "reload" %>
     <%= javascript_importmap_tags %>
   </head>
 
-  <body class="min-h-screen lg:h-screen lg:overflow-hidden bg-[#F5F0E6] text-stone-900 antialiased flex flex-col selection:bg-[#B84A27]/20 selection:text-stone-900">
+  <body class="min-h-screen bg-[#F5F0E6] text-stone-900 antialiased flex flex-col selection:bg-[#B84A27]/20 selection:text-stone-900">
     <% if ENV["SITE_LABEL"].to_s.casecmp?("staging") %>
       <div role="status" data-staging-banner class="bg-amber-200 border-b border-amber-400 text-amber-950 px-3 py-1 text-center text-xs font-semibold tracking-wide shrink-0">
         Staging copy — test data only (dci-tailor-staging.glazecalcapp.com)
       </div>
     <% end %>
-    <%= yield %>
+
+    <%= render "shared/navbar" %>
+
+    <% if flash[:notice].present? || flash[:alert].present? %>
+      <div class="shrink-0 px-4 py-2.5 text-xs sm:text-sm border-b <%= flash[:alert].present? ? 'bg-red-50 text-red-900 border-red-200' : 'bg-emerald-50 text-emerald-950 border-emerald-200' %>">
+        <div class="max-w-6xl mx-auto">
+          <%= flash[:alert] || flash[:notice] %>
+        </div>
+      </div>
+    <% end %>
+
+    <main class="flex-1">
+      <%= yield %>
+    </main>
+
+    <footer class="shrink-0 border-t border-[#D6C7B2] bg-[#FAF7F2] px-4 sm:px-6 py-4 text-xs text-stone-600">
+      <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
+        <span>
+          <strong class="text-stone-800">DCI Tailor</strong> · Honest wild-clay &amp; rock evaluation — physical checks first, real laboratory analysis for chemistry.
+        </span>
+        <span class="text-[11px] text-stone-500">
+          Geological maps &amp; nearby samples cannot predict the chemistry of an individual find.
+        </span>
+      </div>
+    </footer>
   </body>
 </html>

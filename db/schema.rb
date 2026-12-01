@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_29_000023) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_01_000001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "postgis"
@@ -41,69 +41,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_000023) do
     t.bigint "blob_id", null: false
     t.string "variation_digest", null: false
     t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
-  end
-
-  create_table "api_tokens", force: :cascade do |t|
-    t.bigint "user_id", null: false
-    t.string "name", null: false
-    t.string "token_prefix", null: false
-    t.string "token_digest", null: false
-    t.datetime "last_used_at"
-    t.datetime "revoked_at"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["token_digest"], name: "index_api_tokens_on_token_digest", unique: true
-    t.index ["user_id"], name: "index_api_tokens_on_user_id"
-  end
-
-  create_table "assay_results", force: :cascade do |t|
-    t.bigint "user_sample_id", null: false
-    t.integer "source_type", default: 0, null: false
-    t.jsonb "oxides", default: {}, null: false
-    t.jsonb "oxide_ranges", default: {}, null: false
-    t.jsonb "umf_formula", default: {}, null: false
-    t.decimal "confidence_score", precision: 4, scale: 3
-    t.jsonb "reasoning_log", default: [], null: false
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.string "lab_name"
-    t.string "lab_report_ref"
-    t.boolean "promoted_to_reference", default: false, null: false
-    t.bigint "reference_assay_id"
-    t.jsonb "minor_oxides", default: {}, null: false
-    t.jsonb "trace_elements_ppm", default: {}, null: false
-    t.string "analysis_method"
-    t.jsonb "spatial_provenance", default: {}, null: false
-    t.index ["reference_assay_id"], name: "index_assay_results_on_reference_assay_id"
-    t.index ["user_sample_id"], name: "index_assay_results_on_user_sample_id"
-  end
-
-  create_table "field_observations", force: :cascade do |t|
-    t.bigint "user_sample_id", null: false
-    t.integer "vinegar_fizz", default: 0
-    t.integer "slaking_behavior"
-    t.integer "plasticity"
-    t.string "raw_color"
-    t.string "fired_cone"
-    t.string "fired_color"
-    t.integer "melt_state"
-    t.decimal "shrinkage_percent", precision: 5, scale: 2
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.decimal "water_of_plasticity", precision: 5, scale: 2
-    t.decimal "drying_shrinkage_percent", precision: 5, scale: 2
-    t.decimal "firing_shrinkage_percent", precision: 5, scale: 2
-    t.decimal "boiling_water_absorption_percent", precision: 5, scale: 2
-    t.string "hcl_powder_fizz"
-    t.decimal "mohs_hardness", precision: 3, scale: 1
-    t.string "streak_color"
-    t.string "cleavage_habit"
-    t.decimal "specific_gravity", precision: 4, scale: 2
-    t.string "magnet_response"
-    t.string "uv_fluorescence"
-    t.string "rock_texture"
-    t.integer "target_mesh_size"
-    t.index ["user_sample_id"], name: "index_field_observations_on_user_sample_id"
   end
 
   create_table "geologic_units", force: :cascade do |t|
@@ -169,15 +106,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_000023) do
     t.index ["rock_type"], name: "index_reference_assays_on_rock_type"
     t.index ["sample_media"], name: "index_reference_assays_on_sample_media"
     t.index ["source", "external_id"], name: "index_reference_assays_on_source_and_external_id", unique: true
-  end
-
-  create_table "sessions", force: :cascade do |t|
-    t.bigint "user_id", null: false
-    t.string "ip_address"
-    t.string "user_agent"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["user_id"], name: "index_sessions_on_user_id"
   end
 
   create_table "soil_profiles", force: :cascade do |t|
@@ -367,76 +295,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_000023) do
     t.index ["key"], name: "index_solid_queue_semaphores_on_key", unique: true
   end
 
-  create_table "studio_settings", force: :cascade do |t|
-    t.string "studio_name", default: "", null: false
-    t.string "home_region_label", default: "Pacific Northwest", null: false
-    t.decimal "default_lat", precision: 8, scale: 5, default: "47.2529", null: false
-    t.decimal "default_lng", precision: 8, scale: 5, default: "-122.4443", null: false
-    t.integer "default_zoom", default: 8, null: false
-    t.string "default_material_category", default: "wild_clay", null: false
-    t.string "default_fired_cone", default: "6", null: false
-    t.string "default_blend_surface", default: "gloss", null: false
-    t.boolean "show_macrostrat_layer", default: true, null: false
-    t.boolean "show_reference_assays_layer", default: true, null: false
-    t.boolean "show_mineral_occurrences_layer", default: true, null: false
-    t.boolean "has_pxrf_workflow", default: false, null: false
-    t.string "preferred_export_target", default: "both", null: false
-    t.string "glazecalc_base_url", default: "https://glazecalc.com", null: false
-    t.datetime "onboarding_completed_at"
-    t.datetime "onboarding_skipped_at"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.bigint "user_id"
-    t.string "regional_sync_status", default: "idle", null: false
-    t.datetime "regional_synced_at"
-    t.string "regional_sync_summary"
-    t.string "guest_token"
-    t.string "workbench_persona", default: "studio", null: false
-    t.index ["guest_token"], name: "index_studio_settings_on_guest_token", unique: true
-    t.index ["user_id"], name: "index_studio_settings_on_user_id", unique: true
-  end
-
-  create_table "user_samples", force: :cascade do |t|
-    t.bigint "user_id"
-    t.string "title", null: false
-    t.integer "material_category", default: 0, null: false
-    t.geography "location", limit: {:srid=>4326, :type=>"st_point", :geographic=>true}
-    t.bigint "geologic_unit_id"
-    t.text "notes"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.bigint "soil_profile_id"
-    t.string "guest_token"
-    t.geometry "upstream_catchment", limit: {:srid=>4326, :type=>"geometry"}
-    t.jsonb "catchment_metadata", default: {}, null: false
-    t.index ["geologic_unit_id"], name: "index_user_samples_on_geologic_unit_id"
-    t.index ["guest_token"], name: "index_user_samples_on_guest_token"
-    t.index ["location"], name: "index_user_samples_on_location", using: :gist
-    t.index ["soil_profile_id"], name: "index_user_samples_on_soil_profile_id"
-    t.index ["upstream_catchment"], name: "index_user_samples_on_upstream_catchment", using: :gist
-    t.index ["user_id"], name: "index_user_samples_on_user_id"
-  end
-
-  create_table "users", force: :cascade do |t|
-    t.string "email"
-    t.string "name"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.string "password_digest"
-    t.integer "role", default: 0, null: false
-    t.index ["email"], name: "index_users_on_email", unique: true
-  end
-
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
-  add_foreign_key "api_tokens", "users"
-  add_foreign_key "assay_results", "reference_assays"
-  add_foreign_key "assay_results", "user_samples"
-  add_foreign_key "field_observations", "user_samples"
-  add_foreign_key "reference_assays", "users", column: "flagged_by_user_id", on_delete: :nullify
-  add_foreign_key "reference_assays", "users", column: "moderated_by_user_id", on_delete: :nullify
-  add_foreign_key "reference_assays", "users", column: "promoted_by_user_id", on_delete: :nullify
-  add_foreign_key "sessions", "users"
   add_foreign_key "solid_queue_batch_executions", "solid_queue_batches", column: "batch_id", on_delete: :cascade
   add_foreign_key "solid_queue_batch_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_blocked_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
@@ -445,8 +305,4 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_000023) do
   add_foreign_key "solid_queue_ready_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_recurring_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_scheduled_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
-  add_foreign_key "studio_settings", "users"
-  add_foreign_key "user_samples", "geologic_units"
-  add_foreign_key "user_samples", "soil_profiles"
-  add_foreign_key "user_samples", "users"
 end

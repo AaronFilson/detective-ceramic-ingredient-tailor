@@ -147,10 +147,10 @@ module Clients
       positive_majors = (CeramicOxides::KEYS - [ "LOI" ]).count { |k| raw_oxides[k].to_f.positive? }
       return false if positive_majors < MIN_POSITIVE_MAJOR_OXIDES
 
-      qa_check = Chemistry::AnalyticalQaService.call(raw_oxides: raw_oxides, minor_oxides: minor_oxides)
-      return false unless qa_check.raw_sum_pct.between?(MIN_RAW_CLOSURE_PCT, MAX_RAW_CLOSURE_PCT)
+      qa_check = CeramicOxides.raw_analytical_sum(raw_oxides, minor_oxides: minor_oxides)
+      return false unless qa_check[:raw_sum_pct].between?(MIN_RAW_CLOSURE_PCT, MAX_RAW_CLOSURE_PCT)
 
-      non_volatile_minor_sum = minor_oxides.slice(*Chemistry::UmfCalculator::MINOR_FIRED_OXIDES).values.sum(&:to_f)
+      non_volatile_minor_sum = minor_oxides.slice(*CeramicOxides::MINOR_FIRED_OXIDES).values.sum(&:to_f)
       target_sum = non_volatile_minor_sum >= 0.5 ? (100.0 - non_volatile_minor_sum).clamp(10.0, 100.0) : 100.0
       normalized_oxides = CeramicOxides.normalize(raw_oxides, target_sum: target_sum)
       return false if normalized_oxides.nil?
