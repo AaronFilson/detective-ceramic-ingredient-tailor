@@ -101,6 +101,22 @@ module Clients
       new(**options).lookup(lat: lat, lng: lng, buffer_miles: buffer_miles, use_cache: use_cache)
     end
 
+    def self.cache_key_for(lat, lng, buffer_miles = DEFAULT_BUFFER_MI)
+      lat_b = ((Float(lat) / 0.005).round * 0.005).round(3)
+      lng_b = ((Float(lng) / 0.005).round * 0.005).round(3)
+      "pedp_ejam:v1:#{lat_b}:#{lng_b}:#{Float(buffer_miles).round(1)}"
+    end
+
+    def self.read_cached(lat:, lng:, buffer_miles: DEFAULT_BUFFER_MI)
+      Rails.cache.read(cache_key_for(lat, lng, buffer_miles))
+    end
+
+    def self.write_cached(lat:, lng:, result:, buffer_miles: DEFAULT_BUFFER_MI)
+      return unless result&.status == "ok"
+
+      Rails.cache.write(cache_key_for(lat, lng, buffer_miles), result, expires_in: CACHE_TTL)
+    end
+
     def initialize(
       connection: nil,
       open_timeout: DEFAULT_OPEN_TIMEOUT,
@@ -293,9 +309,7 @@ module Clients
     end
 
     def cache_key_for(lat, lng, buffer_miles)
-      lat_b = ((lat / 0.005).round * 0.005).round(3)
-      lng_b = ((lng / 0.005).round * 0.005).round(3)
-      "pedp_ejam:v1:#{lat_b}:#{lng_b}:#{buffer_miles.round(1)}"
+      self.class.cache_key_for(lat, lng, buffer_miles)
     end
 
     def parse_coord(val, min, max)

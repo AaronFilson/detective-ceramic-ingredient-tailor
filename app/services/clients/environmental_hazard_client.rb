@@ -2,31 +2,36 @@
 
 require "faraday"
 require "json"
+require "rexml/document"
 
 module Clients
   # Queries keyless public environmental hazard, cleanup, historic landfill, and
-  # industrial land-use registries around a coordinate:
-  # - US: EPA Cleanups in My Community (CIMC) FeatureServer (Superfund, RCRA, Brownfields)
-  # - US: USGS USMIN MapServer (historic mines, shafts, tailings)
+  # industrial land-use registries around a coordinate concurrently:
+  # - US: EPA Cleanups in My Community (CIMC) FeatureServer (Superfund, RCRA, Brownfields, LUST)
+  # - US: USGS MRDS WFS 1.0.0 (historic mines, prospects, heavy-metal deposits)
   # - UK (England): Environment Agency Historic Landfills WFS
-  # - Global: OpenStreetMap Overpass API (landfills, brownfields, smelters, tailings ponds, wastewater, military)
+  # - Global: OpenStreetMap Overpass API with multi-mirror failover
   #
   # Always returns per-registry source status so a timeout or outage is never
-  # misrepresented as "0 sites = clean soil".
+  # misrepresented as "0 sites = clean soil". Cache reads/writes stay strictly on
+  # the main thread while HTTP fetches execute concurrently in worker threads.
   class EnvironmentalHazardClient
     Result = Struct.new(:lat, :lng, :radius_km, :sites, :sources_checked, keyword_init: true)
 
     EPA_CIMC_URL = "https://services.arcgis.com"
     EPA_CIMC_PATH = "/cJ9YHowT8TU7DUyn/arcgis/rest/services/Cleanups_in_my_Community_Sites/FeatureServer/0/query"
 
-    USGS_USMIN_URL = "https://extract.wr.usgs.gov"
-    USGS_USMIN_PATH = "/arcgis/rest/services/MineralsAndEnergy/USMIN/MapServer/0/query"
+    USGS_MRDS_URL = "https://mrdata.usgs.gov"
+    USGS_MRDS_PATH = "/services/mrds"
 
     UK_EA_LANDFILL_URL = "https://environment.data.gov.uk"
     UK_EA_LANDFILL_PATH = "/spatialdata/historic-landfill/wfs"
 
-    OVERPASS_URL = "https://overpass-api.de"
-    OVERPASS_PATH = "/api/interpreter"
+    OVERPASS_MIRRORS = [
+      { base_url: "https://overpass-api.de", path: "/api/interpreter" },
+      { base_url: "https://overpass.private.coffee", path: "/api/interpreter" },
+      { base_url: "https://maps.mail.ru", path: "/osm/tools/overpass/api/interpreter" }
+    ].map(&:freeze).freeze
 
     DEFAULT_RADIUS_KM = 5.0
     MIN_RADIUS_KM = 1.0
@@ -35,11 +40,16 @@ module Clients
     KM_PER_DEGREE_LAT = 111.32
     DEFAULT_OPEN_TIMEOUT = 4
     DEFAULT_TIMEOUT = 10
+    OVERPASS_OPEN_TIMEOUT = 3
+    OVERPASS_TIMEOUT = 6
     CACHE_TTL = 12.hours
+
+    TOXIC_MRDS_CODES = /\b(PB|AS|HG|CD|U|TH|ASB|CR|BA|CU|ZN|SB|PYR|S)\b/i
 
     CATEGORY_LABELS = {
       "superfund" => "EPA Superfund / NPL",
       "rcra_cleanup" => "RCRA Hazardous Waste Cleanup",
+      "ust_release" => "Leaking Underground Storage Tank (LUST)",
       "brownfield" => "Brownfield Site",
       "mine_tailings" => "Historic Mine / Tailings",
       "historic_landfill" => "Historic Landfill",
@@ -71,65 +81,91 @@ module Clients
       raise ArgumentError, "Invalid coordinates" if lat_f.nil? || lng_f.nil?
 
       radius_f = parse_radius(radius_km)
+      specs = provider_specs_for(lat_f, lng_f)
+
+      # 1. Read cache on main thread so Solid Cache / ActiveRecord stays off worker threads.
+      resolved = {}
+      pending = []
+      specs.each do |spec|
+        cache_key = provider_cache_key(spec[:key], lat_f, lng_f, radius_f)
+        cached = use_cache ? Rails.cache.read(cache_key) : nil
+        if cached.is_a?(Hash) && cached[:source_status].is_a?(Hash)
+          resolved[spec[:key]] = cached
+        else
+          pending << spec.merge(cache_key: cache_key)
+        end
+      end
+
+      # 2. Fan out uncached HTTP requests concurrently.
+      threads = pending.map do |spec|
+        Thread.new do
+          found = send(spec[:fetcher], lat_f, lng_f, radius_f)
+          status = found.empty? ? "empty" : "ok"
+          {
+            key: spec[:key],
+            cache_key: spec[:cache_key],
+            cacheable: true,
+            sites: found,
+            source_status: { key: spec[:key], label: spec[:label], status: status, count: found.size }
+          }
+        rescue StandardError => e
+          @logger&.warn("[Clients::EnvironmentalHazardClient] #{spec[:key]} failed for (#{lat_f}, #{lng_f}): #{e.class}: #{e.message}")
+          {
+            key: spec[:key],
+            cache_key: spec[:cache_key],
+            cacheable: false,
+            sites: [],
+            source_status: {
+              key: spec[:key],
+              label: spec[:label],
+              status: "error",
+              count: 0,
+              message: "Registry unavailable or timed out — could not verify."
+            }
+          }
+        end
+      end
+
+      # 3. Join threads and write successful results to cache on main thread.
+      threads.each do |thread|
+        outcome = thread.value
+        entry = { sites: outcome[:sites], source_status: outcome[:source_status] }
+        Rails.cache.write(outcome[:cache_key], entry, expires_in: CACHE_TTL) if use_cache && outcome[:cacheable]
+        resolved[outcome[:key]] = entry
+      end
+
       sites = []
       sources_checked = []
+      specs.each do |spec|
+        entry = resolved[spec[:key]]
+        next unless entry
 
-      if Locations::Directory.us_coordinates?(lat_f, lng_f)
-        collect_provider(sites, sources_checked, "epa_cimc", "EPA Cleanups (Superfund / Brownfields / RCRA)", lat_f, lng_f, radius_f, use_cache) do
-          fetch_epa_cimc(lat_f, lng_f, radius_f)
-        end
-        collect_provider(sites, sources_checked, "usgs_usmin", "USGS USMIN Historic Mines & Tailings", lat_f, lng_f, radius_f, use_cache) do
-          fetch_usgs_usmin(lat_f, lng_f, radius_f)
-        end
+        sites.concat(Array(entry[:sites]))
+        sources_checked << entry[:source_status]
       end
-
-      if Clients::InternationalGeologyClient.uk_coordinates?(lat_f, lng_f)
-        collect_provider(sites, sources_checked, "uk_ea_landfill", "UK Environment Agency Historic Landfills", lat_f, lng_f, radius_f, use_cache) do
-          fetch_uk_ea_landfills(lat_f, lng_f, radius_f)
-        end
-      end
-
-      collect_provider(sites, sources_checked, "osm_overpass", "OpenStreetMap Landfills & Industrial Sites", lat_f, lng_f, radius_f, use_cache) do
-        fetch_osm_hazards(lat_f, lng_f, radius_f)
-      end
-
-      deduped = deduplicate_and_sort(sites).first(MAX_SITES)
 
       Result.new(
         lat: lat_f,
         lng: lng_f,
         radius_km: radius_f,
-        sites: deduped,
+        sites: deduplicate_and_sort(sites).first(MAX_SITES),
         sources_checked: sources_checked
       )
     end
 
     private
 
-    def collect_provider(sites, sources_checked, key, label, lat, lng, radius_km, use_cache)
-      cache_key = provider_cache_key(key, lat, lng, radius_km)
-      cached = use_cache ? Rails.cache.read(cache_key) : nil
-      if cached.is_a?(Hash) && cached[:source_status].is_a?(Hash)
-        sites.concat(Array(cached[:sites]))
-        sources_checked << cached[:source_status]
-        return
+    def provider_specs_for(lat, lng)
+      specs = []
+      if Locations::Directory.us_coordinates?(lat, lng)
+        specs << { key: "epa_cimc", label: "EPA Cleanups (Superfund / Brownfields / RCRA)", fetcher: :fetch_epa_cimc }
+        specs << { key: "usgs_mrds", label: "USGS MRDS Historic Mines & Prospects", fetcher: :fetch_usgs_mrds }
       end
-
-      found = yield
-      status = found.empty? ? "empty" : "ok"
-      source_status = { key: key, label: label, status: status, count: found.size }
-      Rails.cache.write(cache_key, { sites: found, source_status: source_status }, expires_in: CACHE_TTL) if use_cache
-      sites.concat(found)
-      sources_checked << source_status
-    rescue StandardError => e
-      @logger&.warn("[Clients::EnvironmentalHazardClient] #{key} failed for (#{lat}, #{lng}): #{e.class}: #{e.message}")
-      sources_checked << {
-        key: key,
-        label: label,
-        status: "error",
-        count: 0,
-        message: "Registry unavailable or timed out — could not verify."
-      }
+      if Clients::InternationalGeologyClient.uk_coordinates?(lat, lng)
+        specs << { key: "uk_ea_landfill", label: "UK Environment Agency Historic Landfills", fetcher: :fetch_uk_ea_landfills }
+      end
+      specs << { key: "osm_overpass", label: "OpenStreetMap Landfills & Industrial Sites", fetcher: :fetch_osm_hazards }
+      specs
     end
 
     def fetch_epa_cimc(lat, lng, radius_km)
@@ -141,12 +177,17 @@ module Clients
         next unless coords
 
         props = stringify_keys(feat["properties"])
-        name = present_value(props["PRIMARY_NAME"] || props["SITE_NAME"] || props["NAME"] || props["FACILITY_NAME"]) || "EPA Cleanup Site"
+        name = present_value(
+          props["PRIMARY_NAME"] || props["SF_SITE_NAME"] || props["BF_PROPERTY_NAME"] ||
+          props["RCRA_HANDLER_NAME"] || props["SITE_NAME"] || props["NAME"]
+        ) || "EPA Cleanup Site"
         category, severity = classify_epa_cimc(props)
-        city_state = [ present_value(props["CITY_NAME"] || props["CITY"]), present_value(props["STATE_CODE"] || props["STATE"]) ].compact.join(", ").presence
-        program = present_value(props["CLEANUP_TYPE"] || props["PROGRAM"] || props["PROG_TYPE"])
-        status = present_value(props["NPL_STATUS"] || props["STATUS"] || props["SITE_STATUS"])
-        ext_id = present_value(props["REGISTRY_ID"] || props["HANDLER_ID"] || props["EPA_ID"] || props["OBJECTID"] || feat["id"]) || name.parameterize
+        status = extract_epa_cimc_status(props)
+        details = extract_epa_cimc_details(props)
+        ext_id = present_value(
+          props["REGISTRY_ID"] || props["SF_SITE_ID"] || props["RCRA_HANDLER_ID"] ||
+          props["BF_PROPERTY_ID"] || props["LUST_RELEASE_ID"] || props["OBJECTID"] || feat["id"]
+        ) || name.parameterize
 
         build_site(
           id: "epa_cimc:#{ext_id}",
@@ -160,41 +201,134 @@ module Clients
           origin_lat: lat,
           origin_lng: lng,
           status: status,
-          details: [ program, city_state ].compact.join(" · ").presence,
-          external_url: sanitize_http_url(props["URL"] || props["PROFILE_URL"] || props["CIMC_URL"])
+          details: details,
+          external_url: sanitize_http_url(props["URL"] || props["REPOW_REF_URL"] || props["PROFILE_URL"] || props["CIMC_URL"])
         )
       end
     end
 
-    def fetch_usgs_usmin(lat, lng, radius_km)
-      payload = get_json(USGS_USMIN_URL, USGS_USMIN_PATH, arcgis_point_params(lat, lng, radius_km, limit: 25))
-      features = extract_geojson_features(payload)
+    def fetch_usgs_mrds(lat, lng, radius_km)
+      bbox = compute_bbox(lat, lng, radius_km)
+      params = {
+        service: "WFS",
+        version: "1.0.0",
+        request: "GetFeature",
+        typeName: "mrds-high",
+        bbox: format("%.5f,%.5f,%.5f,%.5f", bbox[:min_lng], bbox[:min_lat], bbox[:max_lng], bbox[:max_lat]),
+        maxFeatures: 25
+      }
 
-      features.filter_map do |feat|
+      resp = build_connection(USGS_MRDS_URL, accept: "application/xml, text/xml, application/json").get(USGS_MRDS_PATH, params)
+      raise "HTTP #{resp.status}" unless resp.status >= 200 && resp.status < 300
+
+      body = resp.body.to_s.strip
+      return [] if body.empty?
+
+      if body.start_with?("{", "[")
+        parse_mrds_geojson(JSON.parse(body), lat, lng)
+      else
+        parse_mrds_xml(body, lat, lng)
+      end
+    end
+
+    def parse_mrds_xml(xml_body, origin_lat, origin_lng)
+      doc = REXML::Document.new(xml_body)
+      features = []
+
+      doc.elements.each("//*[local-name()='mrds-high']") do |el|
+        coord_text = el.elements[".//*[local-name()='Point']/*[local-name()='coordinates']"]&.text ||
+                     el.elements[".//*[local-name()='coordinates']"]&.text
+        next unless coord_text
+
+        first_pair = coord_text.strip.split(/\s+/).first
+        lng_str, lat_str = first_pair.to_s.split(",")
+        s_lat = parse_coord(lat_str, -90.0, 90.0)
+        s_lng = parse_coord(lng_str, -180.0, 180.0)
+        next if s_lat.nil? || s_lng.nil?
+
+        dep_id = xml_child_text(el, "dep_id")
+        name = xml_child_text(el, "site_name") || "Historic Mine (MRDS ##{dep_id || 'Unknown'})"
+        dev_stat = xml_child_text(el, "dev_stat")
+        code_list = xml_child_text(el, "code_list")
+        raw_url = xml_child_text(el, "url")
+        fallback_url = dep_id ? "https://mrdata.usgs.gov/mrds/show-mrds.php?dep_id=#{dep_id}" : nil
+
+        features << build_mrds_site(
+          dep_id: dep_id || "#{s_lat.round(4)},#{s_lng.round(4)}",
+          name: name,
+          dev_stat: dev_stat,
+          code_list: code_list,
+          url: raw_url || fallback_url,
+          site_lat: s_lat,
+          site_lng: s_lng,
+          origin_lat: origin_lat,
+          origin_lng: origin_lng
+        )
+      end
+
+      features
+    end
+
+    def parse_mrds_geojson(payload, origin_lat, origin_lng)
+      extract_geojson_features(payload).filter_map do |feat|
         coords = extract_point_coords(feat["geometry"])
         next unless coords
 
-        props = stringify_keys(feat["properties"])
-        name = present_value(props["FTR_NAME"] || props["SITE_NAME"] || props["NAME"] || props["FEATURE_NAME"]) || "Historic Mine Feature"
-        ftr_type = present_value(props["FTR_TYPE"] || props["FEATURE_TYPE"] || props["COMMODITY"])
-        ext_id = present_value(props["OBJECTID"] || props["FTR_ID"] || feat["id"]) || "#{coords[0].round(4)},#{coords[1].round(4)}"
+        props = stringify_keys(feat["properties"]).transform_keys(&:downcase)
+        dep_id = present_value(props["dep_id"] || feat["id"])
+        name = present_value(props["site_name"] || props["name"]) || "Historic Mine"
+        code_list = present_value(props["code_list"] || [ props["commod1"], props["commod2"] ].compact.join(" "))
+        fallback_url = dep_id ? "https://mrdata.usgs.gov/mrds/show-mrds.php?dep_id=#{dep_id}" : nil
 
-        build_site(
-          id: "usgs_usmin:#{ext_id}",
+        build_mrds_site(
+          dep_id: dep_id || "#{coords[0].round(4)},#{coords[1].round(4)}",
           name: name,
-          source: "usgs_usmin",
-          source_label: "USGS USMIN",
-          category: "mine_tailings",
-          severity: "warning",
+          dev_stat: present_value(props["dev_stat"]),
+          code_list: code_list,
+          url: props["url"] || fallback_url,
           site_lat: coords[0],
           site_lng: coords[1],
-          origin_lat: lat,
-          origin_lng: lng,
-          status: present_value(props["STATUS"] || props["MINE_STATUS"]),
-          details: ftr_type ? "Feature: #{ftr_type}" : "Digitized historic mine / tailings feature",
-          external_url: sanitize_http_url(props["URL"] || props["REFERENCE"])
+          origin_lat: origin_lat,
+          origin_lng: origin_lng
         )
       end
+    end
+
+    def build_mrds_site(dep_id:, name:, dev_stat:, code_list:, url:, site_lat:, site_lng:, origin_lat:, origin_lng:)
+      toxic_match = code_list.to_s.match?(TOXIC_MRDS_CODES)
+      commodity_names = decode_mrds_codes(code_list)
+      details = commodity_names.any? ? "Commodities: #{commodity_names.join(', ')}" : "Documented mineral deposit / historic mine"
+
+      build_site(
+        id: "usgs_mrds:#{dep_id}",
+        name: name,
+        source: "usgs_mrds",
+        source_label: "USGS MRDS",
+        category: "mine_tailings",
+        severity: toxic_match ? "danger" : "warning",
+        site_lat: site_lat,
+        site_lng: site_lng,
+        origin_lat: origin_lat,
+        origin_lng: origin_lng,
+        status: dev_stat,
+        details: details,
+        external_url: sanitize_http_url(url)
+      )
+    end
+
+    def decode_mrds_codes(code_list)
+      return [] if code_list.blank?
+
+      code_list.to_s.split(/[\s,;\/]+/).filter_map do |token|
+        code = token.strip.upcase
+        next if code.empty?
+
+        Clients::UsgsMrdsClient::MRDS_CODE_MAP[code] || (code == "ASB" ? "Asbestos" : code)
+      end.uniq.first(6)
+    end
+
+    def xml_child_text(element, local_name)
+      present_value(element.elements["*[local-name()='#{local_name}']"]&.text)
     end
 
     def fetch_uk_ea_landfills(lat, lng, radius_km)
@@ -221,20 +355,26 @@ module Clients
         coords = extract_point_coords(feat["geometry"])
         next unless coords
 
-        props = stringify_keys(feat["properties"]).transform_keys { |k| k.downcase }
-        name = present_value(props["site_name"] || props["name"] || props["site_ref"]) || "UK Historic Landfill"
+        props = stringify_keys(feat["properties"]).transform_keys(&:downcase)
+        name = present_value(props["site_name"] || props["name"] || props["hld_ref"] || props["site_ref"]) || "UK Historic Landfill"
         waste_types = []
-        waste_types << "hazardous" if truthy_flag?(props["haz_waste"])
-        waste_types << "industrial" if truthy_flag?(props["ind_waste"])
-        waste_types << "commercial" if truthy_flag?(props["comm_waste"])
-        waste_types << "household" if truthy_flag?(props["house_wast"])
-        waste_types << "inert" if truthy_flag?(props["inert_wast"])
-        dates = [ present_value(props["first_inpu"]), present_value(props["last_input"]) ].compact.join("–").presence
-        ext_id = present_value(props["site_ref"] || props["objectid"] || feat["id"]) || name.parameterize
+        waste_types << "special/hazardous" if truthy_flag?(props["special"]) || truthy_flag?(props["haz_waste"])
+        waste_types << "liquid sludge" if truthy_flag?(props["liquidslud"])
+        waste_types << "industrial" if truthy_flag?(props["industrial"]) || truthy_flag?(props["ind_waste"])
+        waste_types << "commercial" if truthy_flag?(props["commercial"]) || truthy_flag?(props["comm_waste"])
+        waste_types << "household" if truthy_flag?(props["household"]) || truthy_flag?(props["house_wast"])
+        waste_types << "inert" if truthy_flag?(props["inert"]) || truthy_flag?(props["inert_wast"])
+
+        first_in = clean_iso_date(props["firstinput"] || props["first_inpu"])
+        last_in = clean_iso_date(props["lastinput"] || props["last_input"])
+        dates = [ first_in, last_in ].compact.uniq.join("–").presence
+        address = present_value(props["site_add"] || props["ea_area"])
+        ext_id = present_value(props["hld_ref"] || props["site_ref"] || props["objectid"] || feat["id"]) || name.parameterize
 
         detail_parts = []
         detail_parts << "Waste: #{waste_types.join(', ')}" if waste_types.any?
         detail_parts << "Inputs: #{dates}" if dates
+        detail_parts << address if address
 
         build_site(
           id: "uk_ea_landfill:#{ext_id}",
@@ -247,7 +387,7 @@ module Clients
           site_lng: coords[1],
           origin_lat: lat,
           origin_lng: lng,
-          status: present_value(props["status"]),
+          status: present_value(props["status"]) || (truthy_flag?(props["licenced"]) ? "Historic licensed tip" : nil),
           details: detail_parts.join(" · ").presence,
           external_url: sanitize_http_url(props["url"])
         )
@@ -255,22 +395,24 @@ module Clients
     end
 
     def fetch_osm_hazards(lat, lng, radius_km)
-      osm_radius_m = ([ radius_km, 5.0 ].min * 1000.0).round
-      coord_clause = format("around:%d,%.5f,%.5f", osm_radius_m, lat, lng)
+      bbox = compute_bbox(lat, lng, [ radius_km, 5.0 ].min)
+      bbox_clause = format("%.5f,%.5f,%.5f,%.5f", bbox[:min_lat], bbox[:min_lng], bbox[:max_lat], bbox[:max_lng])
       query = <<~OVERPASS
-        [out:json][timeout:10];
+        [out:json][timeout:6][bbox:#{bbox_clause}];
         (
-          nwr["landuse"="landfill"](#{coord_clause});
-          nwr["landuse"="brownfield"](#{coord_clause});
-          nwr["industrial"~"^(smelter|chemical|refinery|scrap_yard|metallurgy|oil_mill|tannery)$",i](#{coord_clause});
-          nwr["man_made"~"^(tailings_pond|spoil_heap|wastewater_plant)$",i](#{coord_clause});
-          nwr["amenity"="waste_disposal"](#{coord_clause});
-          nwr["landuse"="military"](#{coord_clause});
+          nwr["landuse"="landfill"];
+          nwr["landuse"="brownfield"];
+          nwr["landuse"="military"];
+          nwr["man_made"="tailings_pond"];
+          nwr["man_made"="spoil_heap"];
+          nwr["man_made"="wastewater_plant"];
+          nwr["amenity"="waste_disposal"];
+          nwr["industrial"~"^(smelter|chemical|refinery|scrap_yard|metallurgy)$",i];
         );
         out center tags 60;
       OVERPASS
 
-      payload = post_form_json(OVERPASS_URL, OVERPASS_PATH, { data: query })
+      payload = post_overpass_with_failover(query)
       elements = payload.is_a?(Hash) ? Array(payload["elements"]) : []
 
       elements.filter_map do |el|
@@ -311,7 +453,35 @@ module Clients
       end
     end
 
+    def post_overpass_with_failover(query)
+      last_error = nil
+      OVERPASS_MIRRORS.each do |mirror|
+        begin
+          conn = build_connection(
+            mirror[:base_url],
+            open_timeout: OVERPASS_OPEN_TIMEOUT,
+            timeout: OVERPASS_TIMEOUT,
+            accept: "application/json"
+          )
+          resp = conn.post(mirror[:path]) do |req|
+            req.headers["Content-Type"] = "application/x-www-form-urlencoded"
+            req.body = URI.encode_www_form(data: query)
+          end
+          if resp.status >= 200 && resp.status < 300
+            return parse_json_body(resp.body)
+          end
+
+          last_error = RuntimeError.new("Overpass #{mirror[:base_url]} HTTP #{resp.status}")
+        rescue StandardError => e
+          last_error = e
+        end
+      end
+
+      raise(last_error || "All Overpass mirrors unavailable")
+    end
+
     def classify_epa_cimc(props)
+      symbol = props["MAP_SYMBOL_CODE"].to_s.upcase.strip
       haystack = [
         props["SUPERFUND_FLAG"],
         props["NPL_STATUS"],
@@ -320,13 +490,52 @@ module Clients
         props["PROG_TYPE"]
       ].compact.join(" ")
 
-      if truthy_flag?(props["SUPERFUND_FLAG"]) || haystack.match?(/superfund|\bnpl\b|\bsems\b/i)
+      if present_value(props["SF_SITE_ID"]) ||
+         present_value(props["SF_NPL_CODE"]) ||
+         present_value(props["SF_NON_NPL_CODE"]) ||
+         present_value(props["EPAOSC_SITE_ID"]) ||
+         symbol == "INS" ||
+         symbol.include?("S") ||
+         truthy_flag?(props["SUPERFUND_FLAG"]) ||
+         haystack.match?(/superfund|\bnpl\b|\bsems\b/i)
         [ "superfund", "danger" ]
-      elsif truthy_flag?(props["RCRA_FLAG"]) || haystack.match?(/\brcra\b|corrective/i)
+      elsif present_value(props["RCRA_HANDLER_ID"]) ||
+            symbol.include?("R") ||
+            truthy_flag?(props["RCRA_FLAG"]) ||
+            haystack.match?(/\brcra\b|corrective/i)
         [ "rcra_cleanup", "danger" ]
+      elsif present_value(props["LUST_RELEASE_ID"]) || present_value(props["LUST_ID"])
+        [ "ust_release", "warning" ]
       else
         [ "brownfield", "warning" ]
       end
+    end
+
+    def extract_epa_cimc_status(props)
+      direct = present_value(
+        props["FD_NPL_STATUS_NAME"] || props["SF_NON_NPL_STATUS"] || props["EPAOSC_STATUS"] ||
+        props["UST_STATUS"] || props["NPL_STATUS"] || props["STATUS"] || props["SITE_STATUS"]
+      )
+      return direct if direct
+
+      reuse = present_value(props["BF_READY_FOR_REUSE_IND"] || props["SF_READY_FOR_REUSE_IND"])
+      return "Ready for reuse" if reuse&.casecmp("Y")&.zero?
+      return "Assessment / cleanup" if reuse&.casecmp("N")&.zero?
+
+      nil
+    end
+
+    def extract_epa_cimc_details(props)
+      parts = []
+      parts << present_value(props["CLEANUP_TYPE"] || props["PROGRAM"] || props["PROG_TYPE"])
+      parts << present_value(props["LOCATION_ADDRESS"])
+      city_state = [ present_value(props["CITY_NAME"] || props["CITY"]), present_value(props["STATE_CODE"] || props["STATE"]) ].compact.join(", ").presence
+      parts << city_state
+      watershed = present_value(props["CAT_NAME"])
+      parts << "Watershed: #{watershed}" if watershed
+      substance = present_value(props["UST_SUBSTANCE"])
+      parts << "Substance: #{substance}" if substance
+      parts.compact.uniq.join(" · ").presence
     end
 
     def classify_osm_tags(tags)
@@ -399,13 +608,13 @@ module Clients
       }
     end
 
-    def build_connection(base_url)
+    def build_connection(base_url, open_timeout: @open_timeout, timeout: @timeout, accept: "application/geo+json, application/json")
       return @connection if @connection
 
       Faraday.new(url: base_url) do |f|
-        f.options.open_timeout = @open_timeout
-        f.options.timeout = @timeout
-        f.headers["Accept"] = "application/geo+json, application/json"
+        f.options.open_timeout = open_timeout
+        f.options.timeout = timeout
+        f.headers["Accept"] = accept
         f.headers["User-Agent"] = "DCITailor/1.0 (+https://dci-tailor.glazecalcapp.com)"
         f.adapter Faraday.default_adapter
       end
@@ -413,16 +622,6 @@ module Clients
 
     def get_json(base_url, path, params)
       resp = build_connection(base_url).get(path, params)
-      raise "HTTP #{resp.status}" unless resp.status >= 200 && resp.status < 300
-
-      parse_json_body(resp.body)
-    end
-
-    def post_form_json(base_url, path, params)
-      resp = build_connection(base_url).post(path) do |req|
-        req.headers["Content-Type"] = "application/x-www-form-urlencoded"
-        req.body = URI.encode_www_form(params)
-      end
       raise "HTTP #{resp.status}" unless resp.status >= 200 && resp.status < 300
 
       parse_json_body(resp.body)
@@ -509,7 +708,7 @@ module Clients
     def provider_cache_key(provider, lat, lng, radius_km)
       lat_b = ((lat / 0.005).round * 0.005).round(3)
       lng_b = ((lng / 0.005).round * 0.005).round(3)
-      "env_hazard:v1:#{provider}:#{lat_b}:#{lng_b}:#{radius_km.round(1)}"
+      "env_hazard:v2:#{provider}:#{lat_b}:#{lng_b}:#{radius_km.round(1)}"
     end
 
     def parse_coord(val, min, max)
@@ -541,6 +740,13 @@ module Clients
 
     def truthy_flag?(val)
       %w[y yes true 1 t].include?(val.to_s.strip.downcase)
+    end
+
+    def clean_iso_date(raw)
+      str = present_value(raw)
+      return nil unless str
+
+      str.sub(/[T ].*\z/, "").sub(/Z\z/i, "")
     end
 
     def sanitize_http_url(raw)

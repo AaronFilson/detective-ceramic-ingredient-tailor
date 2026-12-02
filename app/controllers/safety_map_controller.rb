@@ -50,8 +50,14 @@ class SafetyMapController < ApplicationController
     material = params[:material].presence || "clay"
     use = params[:use].presence || "pottery"
 
+    cached_ej = Clients::PedpEjscreenClient.read_cached(lat: lat, lng: lng, buffer_miles: 1.0)
+    ej_thread = if cached_ej
+      nil
+    else
+      Thread.new { Clients::PedpEjscreenClient.lookup(lat: lat, lng: lng, buffer_miles: 1.0, use_cache: false) }
+    end
+
     hazard_result = Clients::EnvironmentalHazardClient.search_nearby(lat: lat, lng: lng, radius_km: radius_km)
-    ej_result = Clients::PedpEjscreenClient.lookup(lat: lat, lng: lng, buffer_miles: 1.0)
 
     occurrences = MineralOccurrence
       .where.not(location: nil)
@@ -60,6 +66,14 @@ class SafetyMapController < ApplicationController
       .ordered_by_distance(lat, lng)
       .limit(20)
       .map { |occ| serialize_occurrence(occ) }
+
+    ej_result = if cached_ej
+      cached_ej
+    else
+      result = ej_thread.value
+      Clients::PedpEjscreenClient.write_cached(lat: lat, lng: lng, buffer_miles: 1.0, result: result)
+      result
+    end
 
     all_alerts = Guidance::HazardAdvisor.call(
       material: material,
