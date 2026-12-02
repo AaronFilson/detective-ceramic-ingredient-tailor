@@ -189,7 +189,7 @@
                 data-action="change->safety-map#toggleOverlay"
                 class="rounded border-stone-400 text-red-700 focus:ring-red-700"
               >
-              <span>US EPA FRS Facilities (WMS)</span>
+              <span>US EPA FRS Facilities (Superfund / TRI / RCRA)</span>
             </label>
 
             <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
@@ -201,17 +201,6 @@
                 class="rounded border-stone-400 text-red-700 focus:ring-red-700"
               >
               <span>UK Historic Landfills (WMS)</span>
-            </label>
-
-            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                <%= "checked" if @region_flags[:europe] && !@region_flags[:uk] %>
-                data-safety-map-target="euWmsToggle"
-                data-action="change->safety-map#toggleOverlay"
-                class="rounded border-stone-400 text-red-700 focus:ring-red-700"
-              >
-              <span>EU E-PRTR Emitters (WMS)</span>
             </label>
 
             <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
@@ -283,7 +272,9 @@
                 Documented Cleanup, Landfill &amp; Industrial Sites
               </h2>
               <p class="text-xs text-stone-600">
-                Live query across EPA CIMC, USGS USMIN, UK EA Historic Landfills, and OpenStreetMap Overpass.
+                Live query across EPA CIMC, USGS MRDS historic mines, UK EA Historic Landfills, and OpenStreetMap Overpass.
+                In continental Europe, also check the
+                <a href="https://industry.eea.europa.eu/" target="_blank" rel="noopener noreferrer" class="font-semibold text-[#1E4E79] hover:underline">EEA Industrial Emissions Portal ↗</a>.
               </p>
             </div>
             <span
@@ -328,7 +319,7 @@
       <h2 class="text-base font-bold text-stone-900">Choose a location above to load the internal safety map</h2>
       <p class="text-xs sm:text-sm text-stone-600 max-w-2xl mx-auto">
         Enter a city, GPS coordinate, or street latitude/longitude to overlay satellite imagery with US EPA cleanups &amp; FRS facilities,
-        USGS historic mines/tailings, UK historic landfills, EU E-PRTR emitters, global OpenStreetMap industrial/waste layers, and
+        USGS MRDS historic mines, UK historic landfills, global OpenStreetMap industrial/waste layers, and
         third-party PEDP EJScreen neighborhood lead-paint &amp; hazardous-waste percentiles.
       </p>
     </section>

@@ -12,7 +12,6 @@ export default class extends Controller {
     "sitesToggle",
     "epaWmsToggle",
     "ukWmsToggle",
-    "euWmsToggle",
     "macrostratToggle",
     "mineralsToggle",
     "overlayOpacity",
@@ -85,36 +84,26 @@ export default class extends Controller {
 
     const initialOpacity = this.currentOpacity()
 
-    this.epaWmsLayer = L.tileLayer.wms(
-      "https://gispub.epa.gov/arcgis/services/OEI/FRS_INTERESTS/MapServer/WMSServer",
+    // Verified live US EPA FRS ArcGIS REST /export endpoint:
+    // Layers: 0=ACRES (Brownfields), 13=RADINFO, 20=RCRA_TSD, 21=SEMS, 22=SEMS_NPL, 23=TRI
+    this.epaWmsLayer = this.createArcgisExportLayer(
+      "https://geodata.epa.gov/arcgis/rest/services/OEI/FRS_INTERESTS/MapServer/export",
       {
-        layers: "0,1,2,3,4,5",
-        format: "image/png",
-        transparent: true,
+        layers: "show:0,13,20,21,22,23",
         opacity: initialOpacity,
-        attribution: "US EPA Facility Registry Service (FRS)"
+        attribution: "US EPA Facility Registry Service (Superfund, TRI, RCRA, Brownfields)"
       }
     )
 
+    // Verified live UK Environment Agency Historic Landfills WMS
     this.ukWmsLayer = L.tileLayer.wms(
-      "https://environment.data.gov.uk/arcgis/services/EA/HistoricLandfill/MapServer/WMSServer",
+      "https://environment.data.gov.uk/spatialdata/historic-landfill/wms",
       {
-        layers: "0",
+        layers: "Historic_Landfill_Sites",
         format: "image/png",
         transparent: true,
         opacity: initialOpacity,
         attribution: "UK Environment Agency Historic Landfills (OGL)"
-      }
-    )
-
-    this.euWmsLayer = L.tileLayer.wms(
-      "https://image.discomap.eea.europa.eu/arcgis/services/Air/EprtrFacilities_Dyna_WGS84/MapServer/WMSServer",
-      {
-        layers: "0",
-        format: "image/png",
-        transparent: true,
-        opacity: initialOpacity,
-        attribution: "EEA E-PRTR Industrial Emissions"
       }
     )
 
@@ -196,13 +185,44 @@ export default class extends Controller {
     this.syncOverlayVisibility()
   }
 
+  createArcgisExportLayer(exportUrl, options = {}) {
+    const L = window.L
+    const ArcgisExportTileLayer = L.TileLayer.extend({
+      getTileUrl(coords) {
+        const halfWorld = 20037508.342789244
+        const tilesPerSide = Math.pow(2, coords.z)
+        const tileSpan = (2 * halfWorld) / tilesPerSide
+        const minX = -halfWorld + coords.x * tileSpan
+        const maxX = minX + tileSpan
+        const maxY = halfWorld - coords.y * tileSpan
+        const minY = maxY - tileSpan
+        const params = new URLSearchParams({
+          bbox: `${minX.toFixed(2)},${minY.toFixed(2)},${maxX.toFixed(2)},${maxY.toFixed(2)}`,
+          bboxSR: "3857",
+          imageSR: "3857",
+          size: "256,256",
+          format: "png32",
+          transparent: "true",
+          layers: options.layers || "show:0",
+          f: "image"
+        })
+        return `${exportUrl}?${params.toString()}`
+      }
+    })
+
+    return new ArcgisExportTileLayer("", {
+      opacity: options.opacity ?? 0.7,
+      attribution: options.attribution || "",
+      maxZoom: 18
+    })
+  }
+
   syncOverlayVisibility() {
     if (!this.map) return
 
     this.toggleLayer(this.sitesLayerGroup, !this.hasSitesToggleTarget || this.sitesToggleTarget.checked)
     this.toggleLayer(this.epaWmsLayer, this.hasEpaWmsToggleTarget && this.epaWmsToggleTarget.checked)
     this.toggleLayer(this.ukWmsLayer, this.hasUkWmsToggleTarget && this.ukWmsToggleTarget.checked)
-    this.toggleLayer(this.euWmsLayer, this.hasEuWmsToggleTarget && this.euWmsToggleTarget.checked)
     this.toggleLayer(this.macrostratLayer, this.hasMacrostratToggleTarget && this.macrostratToggleTarget.checked)
     this.toggleLayer(this.mineralsLayerGroup, this.hasMineralsToggleTarget && this.mineralsToggleTarget.checked)
   }
@@ -222,7 +242,7 @@ export default class extends Controller {
     if (this.hasOpacityReadoutTarget) {
       this.opacityReadoutTarget.textContent = `${Math.round(val * 100)}%`
     }
-    [this.epaWmsLayer, this.ukWmsLayer, this.euWmsLayer, this.macrostratLayer].forEach((layer) => {
+    [this.epaWmsLayer, this.ukWmsLayer, this.macrostratLayer].forEach((layer) => {
       if (layer && typeof layer.setOpacity === "function") {
         layer.setOpacity(val)
       }

@@ -72,17 +72,17 @@ class CeramicGuidanceFlowsSystemTest < ApplicationSystemTestCase
             {
               type: "Feature",
               geometry: { type: "Point", coordinates: [ -82.5580, 35.5990 ] },
-              properties: { PRIMARY_NAME: "Riverbend Solvent Cleanup", SUPERFUND_FLAG: "Y" }
+              properties: { PRIMARY_NAME: "Riverbend Solvent Cleanup", MAP_SYMBOL_CODE: "FS", SF_SITE_ID: "0400099" }
             }
           ]
         }.to_json,
         headers: { "Content-Type" => "application/json" }
       )
-    stub_request(:get, %r{extract\.wr\.usgs\.gov/arcgis/rest/services/MineralsAndEnergy/USMIN/MapServer/0/query})
+    stub_request(:get, %r{mrdata\.usgs\.gov/services/mrds})
       .to_return(
         status: 200,
-        body: { type: "FeatureCollection", features: [] }.to_json,
-        headers: { "Content-Type" => "application/json" }
+        body: "<wfs:FeatureCollection xmlns:wfs='http://www.opengis.net/wfs'/>",
+        headers: { "Content-Type" => "text/xml" }
       )
     stub_request(:post, "https://overpass-api.de/api/interpreter")
       .to_return(
