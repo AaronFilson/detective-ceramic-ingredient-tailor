@@ -30,3 +30,17 @@
 .studio-scroll::-webkit-scrollbar-thumb:hover {
   background: #B6A58C;
 }
+
+.safety-map-pin {
+  background: transparent;
+  border: 0;
+}
+
+.safety-map-pin__dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #1E4E79;
+  border: 3px solid #FFFFFF;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}

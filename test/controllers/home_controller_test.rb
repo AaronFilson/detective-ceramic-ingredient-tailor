@@ -9,6 +9,8 @@ class HomeControllerTest < ActionDispatch::IntegrationTest
 
     assert_select "[data-start-card='dug-up']"
     assert_select "[data-start-card='find']"
+    assert_select "[data-safety-map-gateway-card] a[href*='/safety-map']"
+    assert_includes response.body, "Knowing a Clean Map Never Means Clean Soil"
     assert_includes response.body, "I dug up"
     assert_includes response.body, "I want to find"
     assert_includes response.body, "Find Me a Lab"

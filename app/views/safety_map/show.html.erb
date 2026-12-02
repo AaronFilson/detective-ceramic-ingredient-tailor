@@ -1,0 +1,355 @@
+<% content_for :title, "Safety & Pollution Screening Map — DCI Tailor" %>
+
+<% content_for :head do %>
+  <%# Leaflet 1.9.4 CSS & JS for internal satellite + public pollution/EJ map overlays %>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<% end %>
+
+<div class="max-w-6xl mx-auto px-4 sm:px-6 py-7 space-y-6">
+  <%# 1. Upfront False-Negative Level Setter %>
+  <section
+    aria-labelledby="false-negative-heading"
+    class="rounded-2xl bg-red-50/95 border-2 border-red-700/45 p-5 shadow-sm space-y-2.5"
+    data-false-negative-banner
+  >
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="font-mono text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-red-700 text-white">
+          FALSE-NEGATIVE WARNING
+        </span>
+        <h1 id="false-negative-heading" class="text-base sm:text-xl font-extrabold text-red-950 tracking-tight">
+          0 Mapped Hazard Pins Does NOT Mean Clean or Food-Safe Soil
+        </h1>
+      </div>
+      <%= link_to "Find a Testing Lab →",
+        labs_path(material: @material, use: @use, lat: @lat, lng: @lng, location_label: @location_label, location_key: @location_key),
+        class: "shrink-0 px-3 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-semibold" %>
+    </div>
+    <p class="text-xs sm:text-sm text-red-950 leading-relaxed">
+      Public registries only track <strong>documented industrial, mining, and regulated cleanup sites</strong>. They do <strong>not</strong> detect
+      pre-1978 residential lead paint, roadside leaded-gasoline fallout, old orchard lead-arsenate sprays, treated-wood burn piles, undocumented dumping,
+      or naturally elevated arsenic, barium, cadmium, or uranium. Use this map strictly to <strong>rule contaminated areas out</strong>.
+    </p>
+  </section>
+
+  <%# 2. Location & Screening Radius Picker %>
+  <section class="rounded-2xl bg-[#FCFBF8] border border-[#D6C7B2] p-5 shadow-sm space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <span class="font-mono text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#1E4E79] text-white">
+          Internal Safety &amp; HazMat Overlay Map
+        </span>
+        <h2 class="mt-1.5 text-lg sm:text-xl font-bold text-stone-950">
+          Inspect Public Pollution, Cleanup &amp; Community EJ Layers
+        </h2>
+      </div>
+      <div class="flex items-center gap-3 text-xs font-semibold">
+        <% if @target.present? %>
+          <%= link_to "← Back to Area Finder",
+            find_path(target: @target, lat: @lat, lng: @lng, location_label: @location_label, location_key: @location_key),
+            class: "text-[#1E4E79] hover:underline" %>
+        <% elsif @material.present? %>
+          <%= link_to "← Back to DIY Checks",
+            dug_up_path(material: @material, use: @use, lat: @lat, lng: @lng, location_label: @location_label, location_key: @location_key),
+            class: "text-[#963B1D] hover:underline" %>
+        <% end %>
+        <%= link_to "← Start", root_path, class: "text-stone-600 hover:text-stone-900" %>
+      </div>
+    </div>
+
+    <%= form_with url: safety_map_path, method: :get, local: true, class: "space-y-3 pt-3 border-t border-[#E8DFD0]" do %>
+      <%= hidden_field_tag :material, @material if @material.present? %>
+      <%= hidden_field_tag :use, @use if @use.present? %>
+      <%= hidden_field_tag :target, @target if @target.present? %>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+        <div class="md:col-span-9">
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-stone-500 mb-1">
+            Location (GPS, searchable city list, or lat/lng)
+          </label>
+          <%= render "shared/location_picker",
+            lat: @lat,
+            lng: @lng,
+            location_label: @location_label,
+            location_key: @location_key,
+            location_entries: @location_entries,
+            compact: true,
+            id_prefix: "safety_map" %>
+        </div>
+
+        <div class="md:col-span-3">
+          <label for="safety_radius_km" class="block text-[11px] font-semibold uppercase tracking-wider text-stone-500 mb-1">
+            Search Radius
+          </label>
+          <%= select_tag :radius_km,
+            options_for_select([ [ "2 km (local)", 2.0 ], [ "5 km (neighborhood)", 5.0 ], [ "10 km (watershed)", 10.0 ] ], @radius_km),
+            id: "safety_radius_km",
+            class: "w-full rounded-xl border border-[#D6C7B2] bg-white px-3 py-2.5 text-sm font-medium text-stone-900" %>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <button
+          type="submit"
+          class="px-4 py-2 rounded-xl bg-red-800 hover:bg-red-900 text-white text-xs sm:text-sm font-semibold shadow-sm transition-colors cursor-pointer"
+        >
+          Inspect Safety Layers
+        </button>
+        <% if @lat.present? && @lng.present? %>
+          <span class="font-mono text-xs text-stone-600">
+            Screening around: <strong><%= @location_label %></strong> (<%= format("%.4f, %.4f", @lat, @lng) %>)
+          </span>
+        <% end %>
+      </div>
+    <% end %>
+  </section>
+
+  <% if @lat.present? && @lng.present? %>
+    <%# 3. Interactive Internal Leaflet Map + Overlays %>
+    <div
+      data-controller="safety-map"
+      data-safety-map-lat-value="<%= @lat %>"
+      data-safety-map-lng-value="<%= @lng %>"
+      data-safety-map-radius-km-value="<%= @radius_km %>"
+      data-safety-map-overlay-url-value="<%= safety_map_overlay_data_path %>"
+      data-safety-map-material-value="<%= @material || 'clay' %>"
+      data-safety-map-use-value="<%= @use || 'pottery' %>"
+      data-safety-map-is-us-value="<%= @region_flags[:us] %>"
+      data-safety-map-is-uk-value="<%= @region_flags[:uk] %>"
+      data-safety-map-is-europe-value="<%= @region_flags[:europe] %>"
+      data-safety-map-workspace
+      class="space-y-6"
+    >
+      <section class="rounded-2xl bg-[#FCFBF8] border border-[#D6C7B2] shadow-sm overflow-hidden">
+        <%# Controls Header %>
+        <div class="px-5 py-3.5 bg-[#FAF7F2] border-b border-[#E8DFD0] space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-mono text-xs font-bold text-stone-900">
+                Pin: <span data-safety-map-target="coordsLabel"><%= format("%.4f, %.4f", @lat, @lng) %></span>
+              </span>
+              <span
+                data-safety-map-target="loadingBadge"
+                class="hidden font-mono text-[11px] font-semibold px-2 py-0.5 rounded bg-[#1E4E79]/10 text-[#1E4E79]"
+              >
+                Querying public registries…
+              </span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                data-safety-map-target="basemapSatBtn"
+                data-action="click->safety-map#switchBasemap"
+                data-safety-map-mode-param="satellite"
+                class="px-2.5 py-1 rounded-lg border text-xs font-semibold bg-stone-900 text-white border-stone-900 cursor-pointer"
+              >
+                Satellite
+              </button>
+              <button
+                type="button"
+                data-safety-map-target="basemapOsmBtn"
+                data-action="click->safety-map#switchBasemap"
+                data-safety-map-mode-param="osm"
+                class="px-2.5 py-1 rounded-lg border text-xs font-semibold bg-white text-stone-700 border-[#D6C7B2] hover:bg-stone-100 cursor-pointer"
+              >
+                Street Map (OSM)
+              </button>
+              <a
+                href="<%= google_maps_satellite_url(@lat, @lng, zoom: 16) %>"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-safety-map-target="externalGoogleLink"
+                class="px-2.5 py-1 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-xs font-semibold text-amber-950"
+              >
+                Open in Google Maps ↗
+              </a>
+            </div>
+          </div>
+
+          <%# Layer Checkboxes & Opacity %>
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-stone-800 pt-2 border-t border-[#E8DFD0]">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none font-medium">
+              <input
+                type="checkbox"
+                checked
+                data-safety-map-target="sitesToggle"
+                data-action="change->safety-map#toggleOverlay"
+                class="rounded border-stone-400 text-red-700 focus:ring-red-700"
+              >
+              <span>Cleanup &amp; Hazard Pins</span>
+            </label>
+
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                <%= "checked" if @region_flags[:us] %>
+                data-safety-map-target="epaWmsToggle"
+                data-action="change->safety-map#toggleOverlay"
+                class="rounded border-stone-400 text-red-700 focus:ring-red-700"
+              >
+              <span>US EPA FRS Facilities (WMS)</span>
+            </label>
+
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                <%= "checked" if @region_flags[:uk] %>
+                data-safety-map-target="ukWmsToggle"
+                data-action="change->safety-map#toggleOverlay"
+                class="rounded border-stone-400 text-red-700 focus:ring-red-700"
+              >
+              <span>UK Historic Landfills (WMS)</span>
+            </label>
+
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                <%= "checked" if @region_flags[:europe] && !@region_flags[:uk] %>
+                data-safety-map-target="euWmsToggle"
+                data-action="change->safety-map#toggleOverlay"
+                class="rounded border-stone-400 text-red-700 focus:ring-red-700"
+              >
+              <span>EU E-PRTR Emitters (WMS)</span>
+            </label>
+
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                data-safety-map-target="macrostratToggle"
+                data-action="change->safety-map#toggleOverlay"
+                class="rounded border-stone-400 text-[#1E4E79] focus:ring-[#1E4E79]"
+              >
+              <span>Macrostrat Geology</span>
+            </label>
+
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                data-safety-map-target="mineralsToggle"
+                data-action="change->safety-map#toggleOverlay"
+                class="rounded border-stone-400 text-[#1E4E79] focus:ring-[#1E4E79]"
+              >
+              <span>Cached Quarries &amp; Mines</span>
+            </label>
+
+            <label class="inline-flex items-center gap-2 ml-auto text-[11px] text-stone-600">
+              <span>Overlay Opacity:</span>
+              <input
+                type="range"
+                min="0.2"
+                max="1.0"
+                step="0.05"
+                value="0.7"
+                data-safety-map-target="overlayOpacity"
+                data-action="input->safety-map#updateOpacity"
+                class="w-20 accent-red-800"
+              >
+              <span data-safety-map-target="opacityReadout" class="font-mono w-8">70%</span>
+            </label>
+          </div>
+        </div>
+
+        <%# Leaflet Canvas %>
+        <div class="p-4 space-y-2.5">
+          <div
+            data-safety-map-target="canvas"
+            class="w-full h-[420px] sm:h-[500px] rounded-xl border border-[#D6C7B2] bg-[#E8E1D5] z-10"
+          ></div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-stone-600">
+            <span>
+              Click anywhere on the map or drag the pin to re-screen a nearby location within <%= @radius_km.round(0) %> km.
+            </span>
+            <span>
+              Red pin = Superfund / RCRA / Landfill / Industrial · Amber pin = Brownfield / Historic Mine / Wastewater
+            </span>
+          </div>
+
+          <div data-safety-map-target="sourceStatus" class="flex flex-wrap gap-1.5 pt-1"></div>
+        </div>
+      </section>
+
+      <%# Dynamic Alerts Derived From Overlay Findings %>
+      <div data-safety-map-target="alertsPanel" class="space-y-3"></div>
+
+      <%# Two-Column Results: Nearby Hazard Sites + PEDP Third-Party EJ Info %>
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <article class="lg:col-span-7 rounded-2xl bg-[#FCFBF8] border border-[#D6C7B2] shadow-sm overflow-hidden">
+          <div class="px-5 py-3.5 bg-[#FAF7F2] border-b border-[#E8DFD0] flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm sm:text-base font-bold text-stone-900">
+                Documented Cleanup, Landfill &amp; Industrial Sites
+              </h2>
+              <p class="text-xs text-stone-600">
+                Live query across EPA CIMC, USGS USMIN, UK EA Historic Landfills, and OpenStreetMap Overpass.
+              </p>
+            </div>
+            <span
+              data-safety-map-target="sitesCountBadge"
+              class="font-mono text-[11px] font-semibold px-2 py-0.5 rounded bg-white border border-[#D6C7B2] text-stone-700"
+            >
+              Loading…
+            </span>
+          </div>
+
+          <div data-safety-map-target="sitesList" class="divide-y divide-[#E8DFD0] p-4 space-y-2">
+            <p class="text-xs text-stone-500">Querying public hazard registries…</p>
+          </div>
+        </article>
+
+        <article class="lg:col-span-5 rounded-2xl bg-[#FCFBF8] border border-[#D6C7B2] shadow-sm overflow-hidden">
+          <div class="px-5 py-3.5 bg-[#FAF7F2] border-b border-[#E8DFD0] space-y-0.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-sm sm:text-base font-bold text-stone-900">
+                Community Environmental Justice (PEDP EJAM)
+              </h2>
+              <span class="font-mono text-[10px] font-semibold px-2 py-0.5 rounded bg-[#1E4E79]/10 text-[#1E4E79] border border-[#1E4E79]/20">
+                3rd-Party Archive
+              </span>
+            </div>
+            <p class="text-xs text-stone-600">
+              Restored EPA EJScreen v2.3 / EJAM block-group indicators hosted by Public Environmental Data Partners (PEDP) after official EPA hosting ended in Feb 2025.
+            </p>
+          </div>
+
+          <div data-safety-map-target="ejPanel" class="p-4">
+            <p class="text-xs text-stone-500">Querying PEDP EJAM 1-mile community buffer…</p>
+          </div>
+        </article>
+      </section>
+    </div>
+  <% else %>
+    <section
+      class="rounded-2xl border border-dashed border-[#D6C7B2] bg-[#FCFBF8] p-6 text-center space-y-3"
+      data-safety-map-location-prompt
+    >
+      <h2 class="text-base font-bold text-stone-900">Choose a location above to load the internal safety map</h2>
+      <p class="text-xs sm:text-sm text-stone-600 max-w-2xl mx-auto">
+        Enter a city, GPS coordinate, or street latitude/longitude to overlay satellite imagery with US EPA cleanups &amp; FRS facilities,
+        USGS historic mines/tailings, UK historic landfills, EU E-PRTR emitters, global OpenStreetMap industrial/waste layers, and
+        third-party PEDP EJScreen neighborhood lead-paint &amp; hazardous-waste percentiles.
+      </p>
+    </section>
+  <% end %>
+
+  <%# Direct Handoff to Lab Testing %>
+  <section class="rounded-2xl bg-[#1F1B18] text-[#FAF7F2] border border-stone-800 p-6 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div class="space-y-1 max-w-2xl">
+      <div class="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-300">
+        Only Lab Analysis Can Rule Out Unmapped Metals
+      </div>
+      <h2 class="text-base sm:text-lg font-bold tracking-tight">
+        Need actual lead, arsenic, cadmium, or oxide chemistry for a sample you collected legally?
+      </h2>
+      <p class="text-xs text-stone-300 leading-relaxed">
+        Maps only screen documented sites. Send screened samples to a geoanalytical or environmental lab for Whole-Rock XRF/ICP + trace-metal verification.
+      </p>
+    </div>
+
+    <%= link_to "Find Me a Lab →",
+      labs_path(material: @material, use: @use, lat: @lat, lng: @lng, location_label: @location_label, location_key: @location_key),
+      class: "shrink-0 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold shadow-sm transition-colors" %>
+  </section>
+</div>
