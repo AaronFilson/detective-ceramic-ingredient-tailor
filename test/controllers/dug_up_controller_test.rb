@@ -8,6 +8,7 @@ class DugUpControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
 
     assert_select "[data-no-guessing-banner]"
+    assert_select "[data-safety-map-gateway-card] a[href*='/safety-map']"
     assert_select "[data-hazards-section]"
     assert_select "[data-physical-checks-section]"
     assert_select "[data-lab-handoff-cta] a[href*='/labs']"

@@ -60,4 +60,20 @@ class CeramicGuidanceFlowsSystemTest < ApplicationSystemTestCase
     assert_text "Published Historical Samples in Your Area"
     assert_text "Pegmatite"
   end
+
+  test "safety map gateway card explains false negatives and opens internal safety map" do
+    visit root_path
+    assert_text "Knowing a Clean Map Never Means Clean Soil"
+
+    within "[data-safety-map-gateway-card]" do
+      click_link "I Understand the Limits — Open Safety & Pollution Map"
+    end
+
+    assert_current_path %r{\A/safety-map}
+    assert_text "0 Mapped Hazard Pins Does NOT Mean Clean or Food-Safe Soil"
+
+    visit safety_map_path(location_key: "asheville_nc")
+    assert_selector "[data-safety-map-workspace][data-controller='safety-map']"
+    assert_text "Community Environmental Justice (PEDP EJAM)"
+  end
 end

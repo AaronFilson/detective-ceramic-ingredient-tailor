@@ -46,5 +46,42 @@ module Guidance
       assert_match(/Naturally Occurring Asbestos \(NOA\)/, regional_alerts.first.title)
       assert regional_alerts.all? { |a| a.detail.include?("does NOT mean it is in your specific sample") }
     end
+
+    test "adds mapped environmental site and PEDP EJ alerts when passed optional safety overlay context" do
+      ej = Clients::PedpEjscreenClient::Result.new(
+        status: "ok",
+        indicators: [
+          { key: "lead_paint", label: "Pre-1960 Housing (Lead Paint Risk)", us_percentile: 86, elevated: true }
+        ],
+        elevated_count: 1
+      )
+
+      alerts = HazardAdvisor.call(
+        material: "clay",
+        use: "pottery",
+        path: :find,
+        nearby_environmental_sites: [
+          {
+            name: "Old Smelter Site",
+            category: "superfund",
+            category_label: "EPA Superfund / NPL",
+            severity: "danger",
+            distance_km: 1.2
+          }
+        ],
+        ej_summary: ej
+      )
+
+      env_alert = alerts.find { |a| a.category == "Mapped Environmental & Cleanup Sites" }
+      ej_alert = alerts.find { |a| a.category == "Community Environmental Screening (PEDP EJAM)" }
+
+      assert_not_nil env_alert
+      assert_equal :danger, env_alert.severity
+      assert_match(/Old Smelter Site/, env_alert.detail)
+
+      assert_not_nil ej_alert
+      assert_equal :warning, ej_alert.severity
+      assert_match(/Pre-1960 housing/i, ej_alert.detail)
+    end
   end
 end

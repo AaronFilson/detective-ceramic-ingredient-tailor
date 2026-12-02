@@ -64,6 +64,7 @@ class FindControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
 
     assert_select "[data-private-property-section]"
+    assert_select "[data-safety-map-gateway-card] a[href*='/safety-map']"
     assert_select "iframe[src*='maps.google.com/maps'][src*='t=k'][src*='output=embed']"
     assert_select "a[href*='www.google.com/maps']"
     assert_select "[data-variability-callout]"

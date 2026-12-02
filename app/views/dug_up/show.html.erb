@@ -70,6 +70,15 @@
     Run the <strong>Hazards</strong> and <strong>DIY Physical Checks</strong> below first to test workability and kiln behavior — then use a real analytical lab below if you want actual oxide numbers.
   </div>
 
+  <%# Safety & Contamination Map Gateway Card %>
+  <%= render "shared/safety_map_gateway_card",
+    lat: @lat,
+    lng: @lng,
+    location_label: @location_label,
+    location_key: @location_key,
+    material: @material,
+    use: @use %>
+
   <%# Hazards to Avoid %>
   <%= render "shared/hazards_section", hazards: @hazards %>
 

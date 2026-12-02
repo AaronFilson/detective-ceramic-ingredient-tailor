@@ -20,22 +20,26 @@ module Guidance
     BARIUM_PATTERN = /\b(barite|baryte|witherite|barium)\w*\b/i
     RADIOACTIVE_PATTERN = /\b(monazite|uraninite|pitchblende|carnotite|thorite|uranium|thorium)\w*\b/i
 
-    def self.call(material:, use:, path: :dug_up, geologic_unit: nil, nearby_occurrences: [])
+    def self.call(material:, use:, path: :dug_up, geologic_unit: nil, nearby_occurrences: [], nearby_environmental_sites: [], ej_summary: nil)
       new(
         material: material,
         use: use,
         path: path,
         geologic_unit: geologic_unit,
-        nearby_occurrences: nearby_occurrences
+        nearby_occurrences: nearby_occurrences,
+        nearby_environmental_sites: nearby_environmental_sites,
+        ej_summary: ej_summary
       ).call
     end
 
-    def initialize(material:, use:, path: :dug_up, geologic_unit: nil, nearby_occurrences: [])
+    def initialize(material:, use:, path: :dug_up, geologic_unit: nil, nearby_occurrences: [], nearby_environmental_sites: [], ej_summary: nil)
       @material = MaterialCatalog.normalize_dug_up_material(material)
       @use = MaterialCatalog.normalize_dug_up_use(use)
       @path = path.to_sym
       @geologic_unit = geologic_unit
       @nearby_occurrences = Array(nearby_occurrences)
+      @nearby_environmental_sites = Array(nearby_environmental_sites)
+      @ej_summary = ej_summary
     end
 
     def call
@@ -116,6 +120,8 @@ module Guidance
       )
 
       alerts.concat(regional_context_alerts)
+      alerts.concat(environmental_site_alerts)
+      alerts.concat(ej_burden_alerts)
       alerts
     end
 
@@ -172,6 +178,63 @@ module Guidance
       end
 
       regional
+    end
+
+    def environmental_site_alerts
+      sites = @nearby_environmental_sites.select { |s| s.is_a?(Hash) }
+      return [] if sites.empty?
+
+      within_5km = sites.select { |s| s[:distance_km].nil? || s[:distance_km].to_f <= 5.0 }
+      relevant = within_5km.any? ? within_5km : sites
+      high_priority = relevant.any? { |s| s[:severity].to_s == "danger" || (s[:distance_km] && s[:distance_km].to_f <= 2.0) }
+
+      closest_summary = relevant.first(3).map do |s|
+        dist = s[:distance_km] ? "#{s[:distance_km].to_f.round(1)} km" : "nearby"
+        "#{s[:name]} (#{s[:category_label] || s[:category]}, #{dist})"
+      end.join("; ")
+
+      [
+        Alert.new(
+          severity: high_priority ? :danger : :warning,
+          category: "Mapped Environmental & Cleanup Sites",
+          title: "#{relevant.size} Documented Cleanup, Landfill, or Industrial Site(s) Mapped Nearby",
+          detail: "Public environmental registries show documented sites near this coordinate: #{closest_summary}. Remember that mapped registries are incomplete — absence of a pin on unmapped parcels does NOT mean soil is uncontaminated.",
+          action: "Do not collect clay or surface soil near Superfund, brownfield, historic landfill, smelter, or mine-tailings sites. Require full lab trace-metal testing (Pb, As, Cd, Cr, Ba, Hg) before any studio or food-contact use."
+        )
+      ]
+    end
+
+    def ej_burden_alerts
+      return [] unless @ej_summary.present?
+
+      status = @ej_summary.respond_to?(:status) ? @ej_summary.status : @ej_summary[:status]
+      return [] unless status.to_s == "ok"
+
+      indicators = Array(@ej_summary.respond_to?(:indicators) ? @ej_summary.indicators : @ej_summary[:indicators])
+      elevated = indicators.select { |ind| ind[:elevated] }
+      return [] if elevated.empty?
+
+      summary = elevated.map do |ind|
+        pct = ind[:us_percentile] ? "#{ind[:us_percentile]}th US %ile" : "elevated"
+        "#{ind[:label]} (#{pct})"
+      end.join("; ")
+
+      lead_paint_elevated = elevated.any? { |ind| ind[:key].to_s == "lead_paint" }
+      lead_note = if lead_paint_elevated
+        " Pre-1960 housing density is elevated here, which strongly raises residential exterior lead-paint soil contamination risk."
+      else
+        ""
+      end
+
+      [
+        Alert.new(
+          severity: :warning,
+          category: "Community Environmental Screening (PEDP EJAM)",
+          title: "#{elevated.size} Elevated Environmental Burden Indicator(s) in 1-Mile Area",
+          detail: "PEDP EJAM / EJScreen Archive block-group data flags elevated scores (>=75th–80th US percentile) for: #{summary}.#{lead_note} Block-group averages cannot verify or clear an individual yard.",
+          action: "Treat shallow yard and urban clays as potentially contaminated; order an environmental trace-metal panel (EPA 6010/6020 or ICP-MS) at a testing lab before using for functional ware."
+        )
+      ]
     end
   end
 end
