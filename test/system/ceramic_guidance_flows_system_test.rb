@@ -5,6 +5,7 @@ require "application_system_test_case"
 class CeramicGuidanceFlowsSystemTest < ApplicationSystemTestCase
   setup do
     WebMock.reset!
+    Rails.cache.clear
     ReferenceAssay.delete_all
     MineralOccurrence.delete_all
     GeologicUnit.delete_all
@@ -62,6 +63,45 @@ class CeramicGuidanceFlowsSystemTest < ApplicationSystemTestCase
   end
 
   test "safety map gateway card explains false negatives and opens internal safety map" do
+    stub_request(:get, %r{services\.arcgis\.com/.*/Cleanups_in_my_Community_Sites/FeatureServer/0/query})
+      .to_return(
+        status: 200,
+        body: {
+          type: "FeatureCollection",
+          features: [
+            {
+              type: "Feature",
+              geometry: { type: "Point", coordinates: [ -82.5580, 35.5990 ] },
+              properties: { PRIMARY_NAME: "Riverbend Solvent Cleanup", SUPERFUND_FLAG: "Y" }
+            }
+          ]
+        }.to_json,
+        headers: { "Content-Type" => "application/json" }
+      )
+    stub_request(:get, %r{extract\.wr\.usgs\.gov/arcgis/rest/services/MineralsAndEnergy/USMIN/MapServer/0/query})
+      .to_return(
+        status: 200,
+        body: { type: "FeatureCollection", features: [] }.to_json,
+        headers: { "Content-Type" => "application/json" }
+      )
+    stub_request(:post, "https://overpass-api.de/api/interpreter")
+      .to_return(
+        status: 200,
+        body: { elements: [] }.to_json,
+        headers: { "Content-Type" => "application/json" }
+      )
+    stub_request(:post, "https://api.ejanalysis.com/data")
+      .to_return(
+        status: 200,
+        body: {
+          results_overall: {
+            "pctpre1960" => 0.61,
+            "pctile.pctpre1960" => 88
+          }
+        }.to_json,
+        headers: { "Content-Type" => "application/json" }
+      )
+
     visit root_path
     assert_text "Knowing a Clean Map Never Means Clean Soil"
 
@@ -75,5 +115,10 @@ class CeramicGuidanceFlowsSystemTest < ApplicationSystemTestCase
     visit safety_map_path(location_key: "asheville_nc")
     assert_selector "[data-safety-map-workspace][data-controller='safety-map']"
     assert_text "Community Environmental Justice (PEDP EJAM)"
+
+    if js_driver?
+      assert_text "Riverbend Solvent Cleanup"
+      assert_text "88th US %ile"
+    end
   end
 end
