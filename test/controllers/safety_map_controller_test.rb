@@ -26,6 +26,8 @@ class SafetyMapControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-false-negative-banner]"
     assert_select "[data-safety-map-workspace]"
     assert_select "[data-controller='safety-map']"
+    assert_select "script[src='/vendor/leaflet/leaflet.js']"
+    assert_select "script[src*='unpkg.com']", count: 0
     assert_select "a[href*='www.google.com/maps']"
     assert_includes response.body, "Asheville, North Carolina, USA"
     assert_includes response.body, "Community Environmental Justice (PEDP EJAM)"

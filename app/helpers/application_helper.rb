@@ -1,6 +1,45 @@
 # frozen_string_literal: true
 
 module ApplicationHelper
+  def glazecalc_url
+    ENV.fetch("GLAZECALC_URL", "https://glazecalcapp.com")
+  end
+
+  def kiln_designer_url
+    ENV.fetch("KILN_DESIGNER_URL", "https://kilndesigner.glazecalcapp.com")
+  end
+
+  def nav_context_params(include_material: false, include_target: false)
+    ctx = {
+      lat: @lat,
+      lng: @lng,
+      location_label: @location_label,
+      location_key: @location_key
+    }
+    if include_material
+      ctx[:material] = @material.presence || @target_info&.dig(:material)
+      ctx[:use] = @use.presence || @target_info&.dig(:use)
+    end
+    if include_target
+      ctx[:target] = @target.presence
+    end
+    ctx.compact_blank
+  end
+
+  def assay_glazy_csv(assay)
+    keys = if assay.sio2_reconstructed?
+      %w[Al2O3 Fe2O3 CaO MgO K2O Na2O TiO2 P2O5 MnO]
+    else
+      %w[SiO2 Al2O3 Fe2O3 CaO MgO K2O Na2O TiO2 P2O5 MnO LOI]
+    end
+    present_keys = keys.select { |ox| assay.oxide_value(ox).present? }
+    return "" if present_keys.empty?
+
+    header = present_keys.join(",")
+    values = present_keys.map { |ox| format("%.2f", assay.oxide_value(ox)) }.join(",")
+    "#{header}\n#{values}"
+  end
+
   def google_maps_satellite_embed_url(lat, lng, zoom: 15)
     lat_f = valid_coord(lat, -90.0, 90.0)
     lng_f = valid_coord(lng, -180.0, 180.0)

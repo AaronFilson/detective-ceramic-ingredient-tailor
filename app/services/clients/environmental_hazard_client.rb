@@ -87,6 +87,20 @@ module Clients
       resolved = {}
       pending = []
       specs.each do |spec|
+        if spec[:unsupported]
+          resolved[spec[:key]] = {
+            sites: [],
+            source_status: {
+              key: spec[:key],
+              label: spec[:label],
+              status: "unsupported",
+              count: 0,
+              message: spec[:message]
+            }
+          }
+          next
+        end
+
         cache_key = provider_cache_key(spec[:key], lat_f, lng_f, radius_f)
         cached = use_cache ? Rails.cache.read(cache_key) : nil
         if cached.is_a?(Hash) && cached[:source_status].is_a?(Hash)
@@ -101,12 +115,20 @@ module Clients
         Thread.new do
           found = send(spec[:fetcher], lat_f, lng_f, radius_f)
           status = found.empty? ? "empty" : "ok"
+          source_status = { key: spec[:key], label: spec[:label], status: status, count: found.size }
+          if spec[:key] == "osm_overpass"
+            effective_km = [ radius_f, 5.0 ].min
+            source_status[:effective_radius_km] = effective_km
+            if radius_f > 5.0
+              source_status[:message] = "Capped to 5 km for Overpass query stability (requested #{radius_f.round(1)} km)."
+            end
+          end
           {
             key: spec[:key],
             cache_key: spec[:cache_key],
             cacheable: true,
             sites: found,
-            source_status: { key: spec[:key], label: spec[:label], status: status, count: found.size }
+            source_status: source_status
           }
         rescue StandardError => e
           @logger&.warn("[Clients::EnvironmentalHazardClient] #{spec[:key]} failed for (#{lat_f}, #{lng_f}): #{e.class}: #{e.message}")
@@ -161,8 +183,15 @@ module Clients
         specs << { key: "epa_cimc", label: "EPA Cleanups (Superfund / Brownfields / RCRA)", fetcher: :fetch_epa_cimc }
         specs << { key: "usgs_mrds", label: "USGS MRDS Historic Mines & Prospects", fetcher: :fetch_usgs_mrds }
       end
-      if Clients::InternationalGeologyClient.uk_coordinates?(lat, lng)
+      if Clients::InternationalGeologyClient.england_coordinates?(lat, lng)
         specs << { key: "uk_ea_landfill", label: "UK Environment Agency Historic Landfills", fetcher: :fetch_uk_ea_landfills }
+      elsif Clients::InternationalGeologyClient.uk_coordinates?(lat, lng)
+        specs << {
+          key: "uk_ea_landfill",
+          label: "UK Environment Agency Historic Landfills (England only)",
+          unsupported: true,
+          message: "Not covered — Environment Agency historic landfill registry covers England only (check SEPA / NRW / DAERA)."
+        }
       end
       specs << { key: "osm_overpass", label: "OpenStreetMap Landfills & Industrial Sites", fetcher: :fetch_osm_hazards }
       specs

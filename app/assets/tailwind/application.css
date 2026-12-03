@@ -44,3 +44,35 @@
   border: 3px solid #FFFFFF;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
 }
+
+/* Clean monochrome print sheets for studio test logs, blend tables & kiln pre-flight cards */
+@media print {
+  body {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+  }
+
+  .print-hidden {
+    display: none !important;
+  }
+
+  section,
+  article {
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+
+  details.print-open > *:not(summary) {
+    display: block !important;
+  }
+
+  table {
+    border-collapse: collapse !important;
+    width: 100% !important;
+  }
+
+  th,
+  td {
+    border-bottom: 1px solid #999999 !important;
+  }
+}

@@ -25,10 +25,11 @@ class SafetyMapController < ApplicationController
       {
         us: Locations::Directory.us_coordinates?(@lat, @lng),
         uk: Clients::InternationalGeologyClient.uk_coordinates?(@lat, @lng),
+        england: Clients::InternationalGeologyClient.england_coordinates?(@lat, @lng),
         europe: Clients::RegionalMineralInventoryClient.europe_egdi_coordinates?(@lat, @lng)
       }
     else
-      { us: false, uk: false, europe: false }
+      { us: false, uk: false, england: false, europe: false }
     end
   end
 
@@ -93,6 +94,7 @@ class SafetyMapController < ApplicationController
       region_flags: {
         us: Locations::Directory.us_coordinates?(lat, lng),
         uk: Clients::InternationalGeologyClient.uk_coordinates?(lat, lng),
+        england: Clients::InternationalGeologyClient.england_coordinates?(lat, lng),
         europe: Clients::RegionalMineralInventoryClient.europe_egdi_coordinates?(lat, lng)
       },
       sites: hazard_result.sites,

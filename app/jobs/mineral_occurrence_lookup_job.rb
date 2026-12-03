@@ -4,9 +4,16 @@ class MineralOccurrenceLookupJob < ApplicationJob
   queue_as :default
 
   DEFAULT_RADIUS_KM = 50
+  STATUS_TTL = 5.minutes
 
-  def perform(lat, lng, radius_km: DEFAULT_RADIUS_KM)
+  def self.status_cache_key(token)
+    "mineral_occurrence_refresh:#{token}"
+  end
+
+  def perform(lat, lng, radius_km: DEFAULT_RADIUS_KM, status_token: nil)
     return [] if lat.blank? || lng.blank?
+
+    write_status(status_token, status: "running")
 
     results = []
     results.concat(
@@ -57,6 +64,19 @@ class MineralOccurrenceLookupJob < ApplicationJob
       )
     end
 
-    results.uniq(&:id)
+    unique = results.uniq(&:id)
+    write_status(status_token, status: "completed", count: unique.size)
+    unique
+  rescue StandardError => e
+    write_status(status_token, status: "failed", error: e.message)
+    raise
+  end
+
+  private
+
+  def write_status(token, payload)
+    return if token.blank?
+
+    Rails.cache.write(self.class.status_cache_key(token), payload, expires_in: STATUS_TTL)
   end
 end

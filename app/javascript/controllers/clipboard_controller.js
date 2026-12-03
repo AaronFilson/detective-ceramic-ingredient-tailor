@@ -1,6 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 
-// Copies fetched JSON export payloads (Glazecalc) or API URLs to clipboard with crisp feedback
+// Copies text, URLs, or fetched JSON export payloads to clipboard with crisp feedback
 export default class extends Controller {
   static targets = ["feedback"]
 
@@ -37,7 +37,7 @@ export default class extends Controller {
       }
 
       await this.writeClipboard(formatted)
-      this.flashSuccess(button, defaultLabel, "Copied!", "Glazecalc JSON copied to clipboard.")
+      this.flashSuccess(button, defaultLabel, "Copied!", "Export JSON copied to clipboard.")
     } catch (error) {
       this.flashError(button, defaultLabel, error.message || "Could not fetch export JSON.")
     } finally {

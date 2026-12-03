@@ -8,6 +8,7 @@ class LabsController < ApplicationController
     @use = params[:use].present? ? Guidance::MaterialCatalog.normalize_dug_up_use(params[:use]) : nil
     @region_filter = params[:region].presence || "all"
     @query = params[:q].to_s.strip
+    @single_sample_only = params[:single_sample] == "1"
 
     loc = resolve_location_params
     @lat = loc[:lat]
@@ -22,7 +23,8 @@ class LabsController < ApplicationController
       lat: @lat,
       lng: @lng,
       query: @query,
-      region: @region_filter
+      region: @region_filter,
+      single_sample_only: @single_sample_only
     )
   end
 end

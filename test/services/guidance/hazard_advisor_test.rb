@@ -13,6 +13,10 @@ module Guidance
       assert_includes categories, "Kiln Exhaust & Organics / Pyrite"
       assert_includes categories, "Kiln Meltdown & Shelf Protection"
       assert_includes categories, "Food Safety"
+
+      food_alert = alerts.find { |a| a.category == "Food Safety" }
+      assert_match(/ASTM C738/i, food_alert.detail)
+      assert_match(/commercial food-safe liner glaze/i, food_alert.action)
     end
 
     test "does not call galena a white spar and customizes wood ash dust guidance" do

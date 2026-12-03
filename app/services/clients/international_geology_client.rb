@@ -67,9 +67,26 @@ module Clients
     def self.uk_coordinates?(lat, lng)
       la = lat.to_f
       ln = lng.to_f
-      # Great Britain + Northern Ireland (excludes Republic of Ireland & Normandy)
-      (la.between?(49.9, 60.9) && ln.between?(-6.3, 1.8) && !(la < 51.05 && ln > 0.2)) ||
-        (la.between?(54.02, 55.35) && ln.between?(-8.18, -5.42))
+      # Great Britain + Outer Hebrides + Northern Ireland (excludes Republic of Ireland & Normandy)
+      gb_mainland = la.between?(49.9, 60.9) && ln.between?(-5.75, 1.8) && !(la < 51.05 && ln > 0.2)
+      scottish_isles = la.between?(55.4, 60.9) && ln.between?(-7.7, -5.75)
+      northern_ireland = la.between?(54.02, 55.35) && ln.between?(-8.18, -5.42)
+      gb_mainland || scottish_isles || northern_ireland
+    end
+
+    def self.england_coordinates?(lat, lng)
+      return false unless uk_coordinates?(lat, lng)
+
+      la = lat.to_f
+      ln = lng.to_f
+      # Exclude Northern Ireland
+      return false if ln < -5.42 && la >= 54.0
+      # Exclude Scotland (north of Berwick/Solway border)
+      return false if la > 55.81 || (la > 55.0 && ln < -2.2) || (la > 54.85 && ln < -3.05)
+      # Exclude Wales (west of approx. Chepstow–Chester corridor)
+      return false if la.between?(51.35, 53.45) && ln < -2.75
+
+      true
     end
 
     def self.benelux_coordinates?(lat, lng)

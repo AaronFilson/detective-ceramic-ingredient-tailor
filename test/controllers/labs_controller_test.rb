@@ -13,11 +13,20 @@ class LabsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Sorted by distance from Portland, Oregon, USA"
   end
 
-  test "filters labs by region and query" do
+  test "filters labs by region, query, and single-sample friendly flag" do
     get labs_path(region: "europe_uk", q: "stoke")
     assert_response :success
 
     assert_select "[data-lab-card='lucideon_stoke']"
     assert_select "[data-lab-card='wsu_geoanalytical']", count: 0
+
+    get labs_path(single_sample: "1")
+    assert_response :success
+    assert_select "[data-lab-card='hamilton_analytical_ny']"
+    assert_select "[data-lab-card='als_reno']", count: 0
+
+    get labs_path(region: "asia")
+    assert_response :success
+    assert_select "[data-lab-card='aist_chubu_nagoya_jp']"
   end
 end

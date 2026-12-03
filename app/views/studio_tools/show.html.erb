@@ -1,0 +1,525 @@
+<% content_for :title, "Studio & Wild Glaze Tools — DCI Tailor" %>
+
+<div class="max-w-6xl mx-auto px-4 sm:px-6 py-7 space-y-7">
+  <%# Header + Zero-Auth Persistence & Sister-App Banner %>
+  <section class="rounded-2xl bg-[#FCFBF8] border border-[#D6C7B2] p-5 sm:p-6 shadow-sm space-y-4">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div class="space-y-1 max-w-3xl">
+        <span class="font-mono text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#B84A27] text-white">
+          Empirical Studio &amp; Wild Glaze Workbench
+        </span>
+        <h1 class="text-xl sm:text-2xl font-extrabold text-stone-950 tracking-tight">
+          Test Wild Clay Bodies &amp; Wild Glazes Without Guessing Chemistry
+        </h1>
+        <p class="text-xs sm:text-sm text-stone-600 leading-relaxed">
+          Log 100 mm SHAB shrinkage &amp; boiling absorption bars, generate catch-cookie-safe Line and Triaxial wild glaze blends,
+          diagnose wild firing failures, or normalize a lab XRF + LOI report for Glazy and GlazeCalc.
+        </p>
+      </div>
+      <%= link_to "← Back to Start", root_path, class: "text-xs font-semibold text-stone-600 hover:text-stone-900 print-hidden" %>
+    </div>
+
+    <%# Jump Navigation %>
+    <div class="flex flex-wrap gap-2 print-hidden">
+      <a href="#shab" class="px-3 py-1.5 rounded-lg bg-[#FAF7F2] hover:bg-stone-200 border border-[#D6C7B2] text-xs font-semibold text-stone-800">1. SHAB &amp; Cone Log</a>
+      <a href="#blends" class="px-3 py-1.5 rounded-lg bg-[#FAF7F2] hover:bg-stone-200 border border-[#D6C7B2] text-xs font-semibold text-stone-800">2. Line &amp; Triaxial Glaze Blends</a>
+      <a href="#troubleshooter" class="px-3 py-1.5 rounded-lg bg-[#FAF7F2] hover:bg-stone-200 border border-[#D6C7B2] text-xs font-semibold text-stone-800">3. Defect Troubleshooter</a>
+      <a href="#xrf-normalizer" class="px-3 py-1.5 rounded-lg bg-[#FAF7F2] hover:bg-stone-200 border border-[#D6C7B2] text-xs font-semibold text-stone-800">4. XRF + LOI → Glazy / GlazeCalc</a>
+    </div>
+
+    <%# LocalStorage vs Cloud Account (GlazeCalc) & Kiln Designer Tie-In %>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-[#E8DFD0] text-xs print-hidden">
+      <div class="rounded-xl border border-[#1E4E79]/25 bg-[#1E4E79]/[0.04] px-3.5 py-2.5 flex items-center justify-between gap-3">
+        <div class="space-y-0.5">
+          <div class="font-bold text-stone-900">Saved locally in this browser (no login needed)</div>
+          <p class="text-[11px] text-stone-600">
+            Want a <strong>user account, cloud database saving</strong>, and full UMF/Stull glaze formulation across devices?
+          </p>
+        </div>
+        <a
+          href="<%= glazecalc_url %>"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="shrink-0 px-3 py-1.5 rounded-lg bg-[#1E4E79] hover:bg-[#163B5C] text-white font-semibold transition-colors"
+        >
+          Open GlazeCalc ↗
+        </a>
+      </div>
+
+      <div class="rounded-xl border border-[#B84A27]/25 bg-[#B84A27]/[0.05] px-3.5 py-2.5 flex items-center justify-between gap-3">
+        <div class="space-y-0.5">
+          <div class="font-bold text-stone-900">Need a real test or studio kiln?</div>
+          <p class="text-[11px] text-stone-600">
+            Skip risky BBQs and makeshift scrap — engineer a proper kiln with <strong>Kiln Designer</strong> (launching soon).
+          </p>
+        </div>
+        <a
+          href="<%= kiln_designer_url %>"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="shrink-0 px-3 py-1.5 rounded-lg bg-[#B84A27] hover:bg-[#963B1D] text-white font-semibold transition-colors"
+        >
+          Kiln Designer ↗
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <%# 1. SHAB Shrinkage & ASTM C373 Boiling Absorption Log %>
+  <section
+    id="shab"
+    aria-labelledby="shab-heading"
+    class="rounded-2xl bg-[#FCFBF8] border border-[#D6C7B2] shadow-sm overflow-hidden"
+    data-controller="shab-calculator"
+    data-shab-section
+  >
+    <div class="px-5 py-3.5 bg-[#FAF7F2] border-b border-[#E8DFD0] flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <span class="font-mono text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#B84A27]/12 text-[#963B1D] border border-[#B84A27]/20">
+          CLAY BODY TESTING
+        </span>
+        <h2 id="shab-heading" class="mt-1 text-base sm:text-lg font-bold text-stone-900">
+          1. Multi-Cone SHAB Shrinkage &amp; Boiling Absorption Log (ASTM C373)
+        </h2>
+      </div>
+      <div class="flex items-center gap-2 print-hidden">
+        <button
+          type="button"
+          data-action="click->shab-calculator#printSheet"
+          class="px-3 py-1.5 rounded-lg bg-white hover:bg-stone-100 border border-[#D6C7B2] text-xs font-semibold text-stone-800 cursor-pointer"
+        >
+          Print Worksheet
+        </button>
+        <button
+          type="button"
+          data-action="click->shab-calculator#clearAll"
+          class="px-3 py-1.5 rounded-lg bg-white hover:bg-red-50 border border-[#D6C7B2] text-xs font-semibold text-red-800 cursor-pointer"
+        >
+          Clear Log
+        </button>
+      </div>
+    </div>
+
+    <div class="p-5 space-y-4">
+      <form data-action="submit->shab-calculator#addRow" class="space-y-3 print-hidden">
+        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+          <div class="col-span-2 sm:col-span-2">
+            <label for="shab_sample_name" class="block text-[10px] font-semibold uppercase tracking-wider text-stone-500 mb-1">Sample / Batch Name</label>
+            <input id="shab_sample_name" type="text" placeholder="e.g., Creek Bend Clay #1" data-shab-calculator-target="sampleName" class="w-full rounded-lg border border-[#D6C7B2] bg-white px-2.5 py-1.5 text-xs text-stone-900">
+          </div>
+          <div>
+            <label for="shab_cone" class="block text-[10px] font-semibold uppercase tracking-wider text-stone-500 mb-1">Cone / Atm</label>
+            <input id="shab_cone" type="text" value="Cone 6 Ox" data-shab-calculator-target="cone" class="w-full rounded-lg border border-[#D6C7B2] bg-white px-2.5 py-1.5 font-mono text-xs text-stone-900">
+          </div>
+          <div>
+            <label for="shab_l_wet" class="block text-[10px] font-semibold uppercase tracking-wider text-stone-500 mb-1">L_wet (mm)</label>
+            <input id="shab_l_wet" type="number" step="0.1" value="100" data-shab-calculator-target="lWet" data-action="input->shab-calculator#updateLivePreview" class="w-full rounded-lg border border-[#D6C7B2] bg-white px-2.5 py-1.5 font-mono text-xs tabular-nums">
+          </div>
+          <div>
+            <label for="shab_l_dry" class="block text-[10px] font-semibold uppercase tracking-wider text-stone-500 mb-1">L_dry (mm)</label>
+            <input id="shab_l_dry" type="number" step="0.1" placeholder="e.g. 93.5" data-shab-calculator-target="lDry" data-action="input->shab-calculator#updateLivePreview" class="w-full rounded-lg border border-[#D6C7B2] bg-white px-2.5 py-1.5 font-mono text-xs tabular-nums">
+          </div>
+          <div>
+            <label for="shab_l_fired" class="block text-[10px] font-semibold uppercase tracking-wider text-stone-500 mb-1">L_fired (mm)</label>
+            <input id="shab_l_fired" type="number" step="0.1" placeholder="e.g. 87.2" data-shab-calculator-target="lFired" data-action="input->shab-calculator#updateLivePreview" class="w-full rounded-lg border border-[#D6C7B2] bg-white px-2.5 py-1.5 font-mono text-xs tabular-nums">
+          </div>
+          <div class="grid grid-cols-2 gap-1.5 col-span-2 sm:col-span-4 lg:col-span-1">
+            <div>
+              <label for="shab_w_dry" class="block text-[10px] font-semibold uppercase tracking-wider text-stone-500 mb-1">W_dry (g)</label>
+              <input id="shab_w_dry" type="number" step="0.01" placeholder="45.2" data-shab-calculator-target="wDry" data-action="input->shab-calculator#updateLivePreview" class="w-full rounded-lg border border-[#D6C7B2] bg-white px-2 py-1.5 font-mono text-xs tabular-nums">
+            </div>
+            <div>
+              <label for="shab_w_sat" class="block text-[10px] font-semibold uppercase tracking-wider text-stone-500 mb-1">W_boiled (g)</label>
+              <input id="shab_w_sat" type="number" step="0.01" placeholder="46.0" data-shab-calculator-target="wSat" data-action="input->shab-calculator#updateLivePreview" class="w-full rounded-lg border border-[#D6C7B2] bg-white px-2 py-1.5 font-mono text-xs tabular-nums">
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E8DFD0] bg-[#FAF7F2] px-3.5 py-2.5">
+          <span data-shab-calculator-target="liveSummary" class="font-mono text-xs font-semibold text-[#1E4E79]">
+            Enter 100 mm bar lengths &amp; dry/boiled weights to calculate SHAB metrics
+          </span>
+          <button type="submit" class="px-4 py-1.5 rounded-lg bg-[#B84A27] hover:bg-[#963B1D] text-white text-xs font-bold cursor-pointer">
+            + Add Bar to Log
+          </button>
+        </div>
+      </form>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b-2 border-[#D6C7B2] text-[10px] font-bold uppercase tracking-wider text-stone-600">
+              <th class="py-2 pr-3">Sample</th>
+              <th class="py-2 pr-3">Cone</th>
+              <th class="py-2 pr-3">Dry Shrink</th>
+              <th class="py-2 pr-3">Fire Shrink</th>
+              <th class="py-2 pr-3">Total Shrink</th>
+              <th class="py-2 pr-3">Boiling Abs</th>
+              <th class="py-2 pr-3">Body Class</th>
+              <th class="py-2 text-right print-hidden">Action</th>
+            </tr>
+          </thead>
+          <tbody data-shab-calculator-target="tbody"></tbody>
+        </table>
+        <p data-shab-calculator-target="emptyState" class="py-4 text-xs text-stone-500 text-center">
+          No SHAB test bars logged yet. Add a bar above — rows are saved automatically in this browser.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <%# 2. Empirical Line Blend & Triaxial Blend Generator %>
+  <section
+    id="blends"
+    aria-labelledby="blends-heading"
+    class="rounded-2xl bg-[#FCFBF8] border border-[#D6C7B2] shadow-sm overflow-hidden"
+    data-controller="glaze-blend"
+    data-glaze-blend-presets-value="<%= @blend_presets.to_json %>"
+    data-blends-section
+  >
+    <div class="px-5 py-3.5 bg-[#FAF7F2] border-b border-[#E8DFD0] flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <span class="font-mono text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#1E4E79]/10 text-[#1E4E79] border border-[#1E4E79]/20">
+          WILD GLAZE FORMULATION (NO UMF NEEDED)
+        </span>
+        <h2 id="blends-heading" class="mt-1 text-base sm:text-lg font-bold text-stone-900">
+          2. Empirical Line Blend &amp; Triaxial Blend Generator
+        </h2>
+      </div>
+      <div class="flex items-center gap-2 print-hidden">
+        <button type="button" data-glaze-blend-target="lineTabBtn" data-action="click->glaze-blend#switchMode" data-glaze-blend-mode-param="line">
+          2-Material Line Blend
+        </button>
+        <button type="button" data-glaze-blend-target="triTabBtn" data-action="click->glaze-blend#switchMode" data-glaze-blend-mode-param="triaxial">
+          3-Material Triaxial Blend
+        </button>
+        <button type="button" data-action="click->glaze-blend#printSheet" class="px-3 py-1.5 rounded-lg bg-white hover:bg-stone-100 border border-[#D6C7B2] text-xs font-semibold text-stone-800 cursor-pointer">
+          Print Blend Sheet
+        </button>
+      </div>
+    </div>
+
+    <div class="p-5 space-y-5">
+      <%# Line Blend Panel %>
+      <div data-glaze-blend-target="linePanel" class="space-y-4">
+        <div class="flex flex-wrap items-center gap-2 print-hidden">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-stone-500">Presets:</span>
+          <% @blend_presets[:line].each do |preset| %>
+            <button
+              type="button"
+              data-action="click->glaze-blend#applyLinePreset"
+              data-glaze-blend-key-param="<%= preset[:key] %>"
+              class="px-2.5 py-1 rounded-lg bg-[#FAF7F2] hover:bg-amber-100 border border-[#D6C7B2] text-xs font-medium text-stone-800 cursor-pointer"
+            >
+              <%= preset[:label] %>
+            </button>
+          <% end %>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 print-hidden">
+          <div>
+            <label for="line_mat_a" class="block text-[10px] font-semibold uppercase tracking-wider text-stone-500 mb-1">Material A (100% → 0%)</label>
+            <input id="line_mat_a" type="text" value="Wild Clay (80–100 mesh)" data-glaze-blend-target="lineMatA" data-action="input->glaze-blend#renderLine" class="w-full rounded-lg border border-[#D6C7B2] bg-white px-3 py-1.5 text-xs">
+          </div>
+          <div>
+            <label for="line_mat_b" class="block text-[10px] font-semibold uppercase tracking-wider text-stone-500 mb-1">Material B (0% → 100%)</label>
+            <input id="line_mat_b" type="text" value="Washed Wood Ash" data-glaze-blend-target="lineMatB" data-action="input->glaze-blend#renderLine" class="w-full rounded-lg border border-[#D6C7B2] bg-white px-3 py-1.5 text-xs">
+          </div>
+          <div>
+            <label for="line_steps" class="block text-[10px] font-semibold uppercase tracking-wider text-stone-500 mb-1">Steps</label>
+            <select id="line_steps" data-glaze-blend-target="lineSteps" data-action="change->glaze-blend#renderLine" class="w-full rounded-lg border border-[#D6C7B2] bg-white px-3 py-1.5 text-xs">
+              <option value="5">5 steps (25% increments)</option>
+              <option value="6" selected>6 steps (20% increments)</option>
+              <option value="11">11 steps (10% increments)</option>
+            </select>
+          </div>
+          <div>
+            <label for="line_batch_g" class="block text-[10px] font-semibold uppercase tracking-wider text-stone-500 mb-1">Dry Batch / Cup (g)</label>
+            <input id="line_batch_g" type="number" value="50" min="5" step="5" data-glaze-blend-target="lineBatchG" data-action="input->glaze-blend#renderLine" class="w-full rounded-lg border border-[#D6C7B2] bg-white px-3 py-1.5 font-mono text-xs tabular-nums">
+          </div>
+        </div>
+
+        <p data-glaze-blend-target="lineNote" class="rounded-xl border border-amber-300 bg-amber-50/70 px-3.5 py-2 text-xs text-amber-950">
+          Classic wild slip-to-ash ladder. Seat high-ash or high-flux test tiles inside deep alumina-washed catch cookies.
+        </p>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b-2 border-[#D6C7B2] text-[10px] font-bold uppercase tracking-wider text-stone-600">
+                <th class="py-2 pr-3">Tile</th>
+                <th class="py-2 pr-3">Material A</th>
+                <th class="py-2 pr-3">Material B</th>
+                <th class="py-2">Fired Notes (saved locally)</th>
+              </tr>
+            </thead>
+            <tbody data-glaze-blend-target="lineTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <%# Triaxial Blend Panel %>
+      <div data-glaze-blend-target="triPanel" class="hidden space-y-4">
+        <div class="flex flex-wrap items-center gap-2 print-hidden">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-stone-500">Presets:</span>
+          <% @blend_presets[:triaxial].each do |preset| %>
+            <button
+              type="button"
+              data-action="click->glaze-blend#applyTriPreset"
+              data-glaze-blend-key-param="<%= preset[:key] %>"
+              class="px-2.5 py-1 rounded-lg bg-[#FAF7F2] hover:bg-amber-100 border border-[#D6C7B2] text-xs font-medium text-stone-800 cursor-pointer"
+            >
+              <%= preset[:label] %>
+            </button>
+          <% end %>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-5 gap-3 print-hidden">
+          <div>
+            <label for="tri_a" class="block text-[10px] font-semibold uppercase tracking-wider text-stone-500 mb-1">Corner A (Top)</label>
+            <input id="tri_a" type="text" value="Wild Clay (100 mesh)" data-glaze-blend-target="triCornerA" data-action="input->glaze-blend#renderTriaxial" class="w-full rounded-lg border border-[#D6C7B2] bg-white px-2.5 py-1.5 text-xs">
+          </div>
+          <div>
+            <label for="tri_b" class="block text-[10px] font-semibold uppercase tracking-wider text-stone-500 mb-1">Corner B (Left)</label>
+            <input id="tri_b" type="text" value="Washed Wood Ash" data-glaze-blend-target="triCornerB" data-action="input->glaze-blend#renderTriaxial" class="w-full rounded-lg border border-[#D6C7B2] bg-white px-2.5 py-1.5 text-xs">
+          </div>
+          <div>
+            <label for="tri_c" class="block text-[10px] font-semibold uppercase tracking-wider text-stone-500 mb-1">Corner C (Right)</label>
+            <input id="tri_c" type="text" value="Feldspar / Whiting" data-glaze-blend-target="triCornerC" data-action="input->glaze-blend#renderTriaxial" class="w-full rounded-lg border border-[#D6C7B2] bg-white px-2.5 py-1.5 text-xs">
+          </div>
+          <div>
+            <label for="tri_points" class="block text-[10px] font-semibold uppercase tracking-wider text-stone-500 mb-1">Grid Size</label>
+            <select id="tri_points" data-glaze-blend-target="triPoints" data-action="change->glaze-blend#renderTriaxial" class="w-full rounded-lg border border-[#D6C7B2] bg-white px-2.5 py-1.5 text-xs">
+              <option value="10">10-point (33% step)</option>
+              <option value="15" selected>15-point (25% step)</option>
+            </select>
+          </div>
+          <div>
+            <label for="tri_batch_g" class="block text-[10px] font-semibold uppercase tracking-wider text-stone-500 mb-1">Dry Batch / Tile (g)</label>
+            <input id="tri_batch_g" type="number" value="40" min="5" step="5" data-glaze-blend-target="triBatchG" data-action="input->glaze-blend#renderTriaxial" class="w-full rounded-lg border border-[#D6C7B2] bg-white px-2.5 py-1.5 font-mono text-xs tabular-nums">
+          </div>
+        </div>
+
+        <p data-glaze-blend-target="triNote" class="rounded-xl border border-amber-300 bg-amber-50/70 px-3.5 py-2 text-xs text-amber-950">
+          Add 0.2% CMC gum or vinegar if raw clay/ash tests crack or settle hard in cups. Always fire inside catch cookies.
+        </p>
+
+        <div data-glaze-blend-target="triGrid" class="rounded-xl border border-[#E8DFD0] bg-white p-4 overflow-x-auto"></div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b-2 border-[#D6C7B2] text-[10px] font-bold uppercase tracking-wider text-stone-600">
+                <th class="py-1.5 pr-3">Tile</th>
+                <th class="py-1.5 pr-3">Corner A</th>
+                <th class="py-1.5 pr-3">Corner B</th>
+                <th class="py-1.5 pr-3">Corner C</th>
+                <th class="py-1.5">Fired Notes (saved locally)</th>
+              </tr>
+            </thead>
+            <tbody data-glaze-blend-target="triTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <%# 3. Wild Clay & Wild Glaze Defect Troubleshooter %>
+  <section
+    id="troubleshooter"
+    aria-labelledby="troubleshooter-heading"
+    class="rounded-2xl bg-[#FCFBF8] border border-[#D6C7B2] shadow-sm overflow-hidden"
+    data-controller="troubleshooter"
+    data-troubleshooter-section
+  >
+    <div class="px-5 py-3.5 bg-[#FAF7F2] border-b border-[#E8DFD0] flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <span class="font-mono text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-red-700/10 text-red-900 border border-red-700/20">
+          DEFECT DIAGNOSTICS
+        </span>
+        <h2 id="troubleshooter-heading" class="mt-1 text-base sm:text-lg font-bold text-stone-900">
+          3. Wild Clay &amp; Wild Glaze Symptom Troubleshooter
+        </h2>
+      </div>
+      <span data-troubleshooter-target="countLabel" class="font-mono text-xs text-stone-600">
+        <%= @troubleshooter_entries.size %> symptoms
+      </span>
+    </div>
+
+    <div class="p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 print-hidden">
+        <div class="flex flex-wrap gap-1.5">
+          <% @troubleshooter_categories.each do |key, label| %>
+            <button
+              type="button"
+              data-troubleshooter-target="filterBtn"
+              data-troubleshooter-category-param="<%= key %>"
+              data-action="click->troubleshooter#selectCategory"
+              class="<%= key == 'all' ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-[#B84A27] text-white border border-[#B84A27]' : 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-stone-700 border border-[#D6C7B2] hover:bg-stone-100' %> cursor-pointer"
+            >
+              <%= label %>
+            </button>
+          <% end %>
+        </div>
+
+        <input
+          type="search"
+          placeholder="Filter symptoms (lime, bloat, runny, shiver, ash…)"
+          data-troubleshooter-target="searchInput"
+          data-action="input->troubleshooter#search"
+          class="w-full sm:w-72 rounded-xl border border-[#D6C7B2] bg-white px-3 py-1.5 text-xs text-stone-900"
+        >
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <% @troubleshooter_entries.each do |entry| %>
+          <article
+            class="rounded-xl border border-[#D6C7B2] bg-white p-4 space-y-2.5"
+            data-troubleshooter-target="card"
+            data-category="<%= entry.category %>"
+            data-troubleshooter-card="<%= entry.id %>"
+          >
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="text-sm font-bold text-stone-950"><%= entry.symptom %></h3>
+              <span class="shrink-0 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-[#FAF7F2] border border-[#D6C7B2] text-stone-700">
+                <%= entry.category_label %>
+              </span>
+            </div>
+            <p class="text-xs text-stone-700 leading-relaxed">
+              <strong class="text-stone-900">Why it happens:</strong> <%= entry.likely_causes %>
+            </p>
+            <p class="text-xs text-stone-700 bg-[#FAF7F2] rounded-lg px-2.5 py-1.5 border border-[#E8DFD0]">
+              <strong class="text-stone-900">Confirm it:</strong> <%= entry.confirming_check %>
+            </p>
+            <div class="space-y-1">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-stone-600">What to try next:</div>
+              <ul class="list-disc pl-4 space-y-1 text-xs text-stone-700 leading-relaxed">
+                <% entry.studio_fixes.each do |fix| %>
+                  <li><%= fix %></li>
+                <% end %>
+              </ul>
+            </div>
+            <% if entry.safety_note.present? %>
+              <p class="text-[11px] text-red-900 bg-red-50 rounded-lg px-2.5 py-1.5 border border-red-200">
+                <strong>Safety note:</strong> <%= entry.safety_note %>
+              </p>
+            <% end %>
+          </article>
+        <% end %>
+      </div>
+    </div>
+  </section>
+
+  <%# 4. XRF + LOI Normalization & Glazy / GlazeCalc Export Helper %>
+  <section
+    id="xrf-normalizer"
+    aria-labelledby="xrf-heading"
+    class="rounded-2xl bg-[#FCFBF8] border border-[#D6C7B2] shadow-sm overflow-hidden"
+    data-controller="xrf-normalizer"
+    data-xrf-normalizer-molar-weights-value="<%= @oxide_molar_weights.to_json %>"
+    data-xrf-normalizer-oxide-groups-value="<%= @oxide_groups.to_json %>"
+    data-xrf-normalizer-section
+  >
+    <div class="px-5 py-3.5 bg-[#FAF7F2] border-b border-[#E8DFD0] flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <span class="font-mono text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-800 text-white">
+          POST-LAB BRIDGE
+        </span>
+        <h2 id="xrf-heading" class="mt-1 text-base sm:text-lg font-bold text-stone-900">
+          4. XRF + LOI Normalizer &amp; Glazy / GlazeCalc Export
+        </h2>
+      </div>
+      <button
+        type="button"
+        data-action="click->xrf-normalizer#loadExample"
+        class="px-3 py-1.5 rounded-lg bg-white hover:bg-stone-100 border border-[#D6C7B2] text-xs font-semibold text-stone-800 cursor-pointer print-hidden"
+      >
+        Load Example Assay
+      </button>
+    </div>
+
+    <div class="p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div class="lg:col-span-6 space-y-3 print-hidden">
+        <div>
+          <label for="xrf_mat_name" class="block text-[10px] font-semibold uppercase tracking-wider text-stone-500 mb-1">Material Name</label>
+          <input id="xrf_mat_name" type="text" placeholder="e.g., My Creek Stoneware Clay" data-xrf-normalizer-target="materialName" data-action="input->xrf-normalizer#recalculate" class="w-full rounded-lg border border-[#D6C7B2] bg-white px-3 py-1.5 text-xs">
+        </div>
+
+        <div class="grid grid-cols-3 sm:grid-cols-4 gap-2">
+          <% %w[SiO2 Al2O3 Fe2O3 CaO MgO Na2O K2O TiO2 P2O5 MnO LOI].each do |ox| %>
+            <div>
+              <label for="xrf_<%= ox %>" class="block text-[10px] font-mono font-bold text-stone-600 mb-0.5"><%= ox %> (%)</label>
+              <input
+                id="xrf_<%= ox %>"
+                type="number"
+                step="0.01"
+                min="0"
+                placeholder="0.00"
+                data-oxide="<%= ox %>"
+                data-xrf-normalizer-target="oxideInput"
+                data-action="input->xrf-normalizer#recalculate"
+                class="w-full rounded-lg border border-[#D6C7B2] bg-white px-2 py-1.5 font-mono text-xs tabular-nums"
+              >
+            </div>
+          <% end %>
+        </div>
+
+        <div class="pt-1">
+          <span data-xrf-normalizer-target="closureBadge" class="font-mono text-xs px-2.5 py-1 rounded-lg bg-stone-100 text-stone-700 border border-stone-300">
+            Raw total: 0.00%
+          </span>
+        </div>
+      </div>
+
+      <div class="lg:col-span-6 space-y-3">
+        <div class="rounded-xl border border-[#1E4E79]/25 bg-[#1E4E79]/[0.04] px-3.5 py-2.5 font-mono text-xs font-semibold text-[#1E4E79]" data-xrf-normalizer-target="umfReadout">
+          Enter your lab oxide weight percentages (+ LOI) above.
+        </div>
+
+        <div class="overflow-x-auto rounded-xl border border-[#E8DFD0] bg-white px-3.5 py-2">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-[#D6C7B2] text-[10px] font-bold uppercase tracking-wider text-stone-600">
+                <th class="py-1.5 pr-3">Oxide</th>
+                <th class="py-1.5 pr-3">Lab Raw</th>
+                <th class="py-1.5 pr-3">100% Raw (w/ LOI)</th>
+                <th class="py-1.5">100% Ignited</th>
+              </tr>
+            </thead>
+            <tbody data-xrf-normalizer-target="normalizedTbody"></tbody>
+          </table>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 print-hidden">
+          <button type="button" data-action="click->xrf-normalizer#copyGlazyCsv" class="px-3 py-1.5 rounded-lg bg-[#1E4E79] hover:bg-[#163B5C] text-white text-xs font-semibold cursor-pointer">
+            Copy Glazy CSV
+          </button>
+          <button type="button" data-action="click->xrf-normalizer#copyGlazeCalcJson" class="px-3 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-white text-xs font-semibold cursor-pointer">
+            Copy GlazeCalc JSON
+          </button>
+          <button type="button" data-action="click->xrf-normalizer#downloadGlazeCalcJson" class="px-3 py-1.5 rounded-lg bg-white hover:bg-stone-100 border border-[#D6C7B2] text-stone-800 text-xs font-semibold cursor-pointer">
+            Download GlazeCalc .json
+          </button>
+          <a
+            href="<%= glazecalc_url %>"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="px-3 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-semibold"
+          >
+            Save to GlazeCalc Account ↗
+          </a>
+          <span data-xrf-normalizer-target="copyFeedback" class="hidden text-xs font-semibold text-emerald-800"></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <%# Firing Paths Guide %>
+  <%= render "shared/firing_path_guide",
+    lat: @lat,
+    lng: @lng,
+    location_label: @location_label,
+    location_key: @location_key,
+    material: @material,
+    use: @use %>
+</div>

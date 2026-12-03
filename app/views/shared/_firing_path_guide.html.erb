@@ -1,0 +1,112 @@
+<%
+  lat_val = local_assigns[:lat]
+  lng_val = local_assigns[:lng]
+  label_val = local_assigns[:location_label]
+  key_val = local_assigns[:location_key]
+  material_val = local_assigns[:material]
+  use_val = local_assigns[:use]
+  studio_ctx = { lat: lat_val, lng: lng_val, location_label: label_val, location_key: key_val, material: material_val, use: use_val }.compact_blank
+%>
+
+<section aria-labelledby="firing-paths-heading" class="rounded-2xl bg-[#FCFBF8] border border-[#D6C7B2] shadow-sm overflow-hidden" data-firing-path-guide>
+  <div class="px-5 py-3.5 bg-[#FAF7F2] border-b border-[#E8DFD0] flex flex-wrap items-center justify-between gap-2">
+    <div class="flex items-center gap-2.5">
+      <span class="font-mono text-xs font-bold px-2 py-0.5 rounded bg-stone-800 text-amber-200">
+        FIRING PATHS
+      </span>
+      <h2 id="firing-paths-heading" class="text-sm sm:text-base font-bold text-stone-900 tracking-tight">
+        How Will You Fire Your Test? (No Kiln, Community Studio, or Home Kiln)
+      </h2>
+    </div>
+    <span class="text-xs text-stone-500">Pick the kiln setup you actually have</span>
+  </div>
+
+  <div class="p-5 grid grid-cols-1 lg:grid-cols-3 gap-4">
+    <%# 1. No Kiln / Pit-Fire + Kiln Designer Tie-In %>
+    <article class="rounded-xl border border-[#D6C7B2] bg-white p-4 flex flex-col justify-between space-y-3">
+      <div class="space-y-2 text-xs text-stone-700 leading-relaxed">
+        <span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-100 text-amber-950 border border-amber-300">
+          No Kiln Yet
+        </span>
+        <h3 class="text-sm font-bold text-stone-950">Skip Kitchen Ovens &amp; BBQs — Pit-Fire or Build a Real Kiln</h3>
+        <p>
+          <strong>Can you bake wild clay in a kitchen oven or backyard BBQ?</strong> No — kitchen ovens (~250 °C) only dry mud, and BBQs cannot reach even Cone 06 (~1000 °C) safely or evenly.
+        </p>
+        <ul class="list-disc pl-4 space-y-1">
+          <li><strong>Ancestral pit / barrel fire (650–900 °C):</strong> Open bodies with <strong>15–30% sand, grog, or crushed granite/shell</strong> to survive rapid thermal shock; burnish leather-hard ware and preheat completely bone-dry beside the fire before stoking.</li>
+          <li><strong>Want Cone 06–10 stoneware &amp; glazes?</strong> Look for a local kiln share or build a properly insulated test kiln.</li>
+        </ul>
+      </div>
+
+      <div class="rounded-xl border border-[#B84A27]/30 bg-[#B84A27]/[0.06] p-3 space-y-1.5" data-kiln-designer-tiein>
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-mono text-[10px] font-bold uppercase tracking-wider text-[#963B1D]">Kiln Designer (Sister App)</span>
+          <span class="px-1.5 py-0.5 rounded bg-amber-200/80 text-amber-950 text-[10px] font-bold">Launching Soon</span>
+        </div>
+        <p class="text-[11px] text-stone-700 leading-relaxed">
+          Design a properly insulated brick or fiber test/studio kiln instead of improvising with a BBQ or scrap metal.
+        </p>
+        <a
+          href="<%= kiln_designer_url %>"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center gap-1 text-xs font-bold text-[#963B1D] hover:underline"
+        >
+          <span>Open Kiln Designer</span>
+          <span aria-hidden="true">↗</span>
+        </a>
+      </div>
+    </article>
+
+    <%# 2. Community Studio Kiln-Tech Approval Kit %>
+    <article class="rounded-xl border border-[#D6C7B2] bg-white p-4 flex flex-col justify-between space-y-3">
+      <div class="space-y-2 text-xs text-stone-700 leading-relaxed">
+        <span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-[#1E4E79]/10 text-[#1E4E79] border border-[#1E4E79]/25">
+          Community Studio
+        </span>
+        <h3 class="text-sm font-bold text-stone-950">Kiln-Tech Approval Kit (Avoid Shelf Meltdowns)</h3>
+        <p>
+          Most shared studios ban unknown wild materials because a low-melting wild clay can liquefy at Cone 6 and ruin shelves and neighbors' work. Bring your kiln tech a clear safety package:
+        </p>
+        <ul class="list-disc pl-4 space-y-1">
+          <li><strong>Deep double-walled catch cookie:</strong> Seat every test bar/tile inside a thick commercial stoneware dish coated with 50/50 alumina hydrate + EPK kiln wash.</li>
+          <li><strong>Prove Cone 06 first:</strong> Request a guarded Cone 06/04 bisque test inside a catch bowl before asking for Cone 6.</li>
+          <li><strong>Show pre-checks passed:</strong> Share your printed checklist showing vinegar (no coarse calcite), magnet sweep, and SG &lt; 4.0 checks.</li>
+        </ul>
+      </div>
+
+      <div class="pt-2 border-t border-[#E8DFD0] flex items-center justify-between gap-2 print-hidden">
+        <span class="text-[11px] text-stone-500">Print this page as your pre-flight sheet</span>
+        <button
+          type="button"
+          data-controller="print"
+          data-action="click->print#print"
+          class="px-3 py-1.5 rounded-lg bg-[#FAF7F2] hover:bg-stone-200 border border-[#D6C7B2] text-xs font-semibold text-stone-800 cursor-pointer"
+        >
+          Print Pre-Flight
+        </button>
+      </div>
+    </article>
+
+    <%# 3. Home Electric / Gas / Wood Kiln Cone Ladder %>
+    <article class="rounded-xl border border-[#D6C7B2] bg-white p-4 flex flex-col justify-between space-y-3">
+      <div class="space-y-2 text-xs text-stone-700 leading-relaxed">
+        <span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-950 border border-emerald-300">
+          Own Kiln Access
+        </span>
+        <h3 class="text-sm font-bold text-stone-950">Cone 06 → Cone 6 → Cone 10 Step-Ladder</h3>
+        <ul class="list-disc pl-4 space-y-1">
+          <li><strong>Step 1 (Bisque Cone 06–04):</strong> Slow climb + 30 min oxidation soak around 750–900 °C with exterior exhaust to burn out roots, carbon, and fine pyrite.</li>
+          <li><strong>Step 2 (Mid-Fire Cone 6):</strong> Fire a fresh bar in a deep catch bowl; measure total shrinkage &amp; ASTM C373 boiling absorption (&lt;2% = functional stoneware tightness).</li>
+          <li><strong>Step 3 (Melt Pivot):</strong> If a clay slumps at Cone 6, stop firing it as a clay body and run a <strong>Wild Clay + Wood Ash / Whiting Line Blend</strong> as a glaze!</li>
+        </ul>
+      </div>
+
+      <div class="pt-2 border-t border-[#E8DFD0] flex flex-wrap gap-2">
+        <%= link_to "Open SHAB & Blend Log →",
+          studio_tools_path(studio_ctx, anchor: "shab"),
+          class: "px-3 py-1.5 rounded-lg bg-[#1F1B18] hover:bg-stone-800 text-white text-xs font-semibold transition-colors" %>
+      </div>
+    </article>
+  </div>
+</section>

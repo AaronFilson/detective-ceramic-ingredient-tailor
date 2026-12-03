@@ -4,3 +4,12 @@ import * as ActiveStorage from "@rails/activestorage"
 import "controllers"
 
 ActiveStorage.start()
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    const swUrl = document.querySelector("meta[name='service-worker-url']")?.content
+    if (swUrl) {
+      navigator.serviceWorker.register(swUrl).catch(() => {})
+    }
+  })
+}
