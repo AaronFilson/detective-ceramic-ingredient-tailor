@@ -33,7 +33,7 @@ gem "bcrypt", "~> 3.1.7"
 gem "aws-sdk-s3", require: false
 
 # Pure-Ruby QR code SVG generator for printable studio test-tile & kiln bench sheets
-gem "rqrcode", "~> 2.2"
+gem "rqrcode", "~> 3.2"
 
 # Kamal 2 zero-downtime container deployment (loaded by bin/kamal CLI)
 gem "kamal", require: false
