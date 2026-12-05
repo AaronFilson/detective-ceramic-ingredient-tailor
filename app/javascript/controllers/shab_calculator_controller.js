@@ -82,13 +82,13 @@ export default class extends Controller {
   }
 
   computeMetrics({ lWet, lDry, lFired, wDry, wSat }) {
-    const dryPct = Number.isFinite(lWet) && lWet > 0 && Number.isFinite(lDry) && lDry > 0
+    const dryPct = Number.isFinite(lWet) && lWet > 0 && Number.isFinite(lDry) && lDry > 0 && lDry <= lWet
       ? ((lWet - lDry) / lWet) * 100
       : null
-    const firePct = Number.isFinite(lDry) && lDry > 0 && Number.isFinite(lFired) && lFired > 0
+    const firePct = Number.isFinite(lDry) && lDry > 0 && Number.isFinite(lFired) && lFired > 0 && lFired <= lDry
       ? ((lDry - lFired) / lDry) * 100
       : null
-    const totalPct = Number.isFinite(lWet) && lWet > 0 && Number.isFinite(lFired) && lFired > 0
+    const totalPct = Number.isFinite(lWet) && lWet > 0 && Number.isFinite(lFired) && lFired > 0 && lFired <= lWet
       ? ((lWet - lFired) / lWet) * 100
       : null
     const absPct = Number.isFinite(wDry) && wDry > 0 && Number.isFinite(wSat) && wSat >= wDry

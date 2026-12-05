@@ -24,6 +24,7 @@ class StudioToolsControllerTest < ActionDispatch::IntegrationTest
 
     get pwa_service_worker_path
     assert_response :success
-    assert_includes response.body, "dci-tailor-v2"
+    assert_includes response.body, "dci-tailor-v3"
+    assert_includes response.body, "caches.match(url.pathname)"
   end
 end

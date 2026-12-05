@@ -27,6 +27,7 @@ module Area
     PRIMARY_RADIUS_METERS = 100_000
     EXPANDED_RADIUS_METERS = 250_000
     MAX_RECORDS = 15
+    CANDIDATE_FETCH_LIMIT = 200
 
     TARGET_PATTERNS = {
       "clay_for_pottery" => /\b(?:clay|soil|shale|mudstone|silt|kaolin|bentonit|alluvi|glacial|loess|till|marl|laterit|argill|ball[\s_-]*clay|fire[\s_-]*clay|halloysit|illit|smectit)\w*/i,
@@ -139,44 +140,33 @@ module Area
 
     def lookup_reference_assays
       base = ReferenceAssay.publicly_visible.where.not(location: nil)
-      records = base.within_radius(@lat, @lng, PRIMARY_RADIUS_METERS)
-        .with_distance_from(@lat, @lng)
-        .ordered_by_distance(@lat, @lng)
-        .limit(MAX_RECORDS * 2)
-        .to_a
-      radius_km = 100
-
-      if records.empty?
-        records = base.within_radius(@lat, @lng, EXPANDED_RADIUS_METERS)
-          .with_distance_from(@lat, @lng)
-          .ordered_by_distance(@lat, @lng)
-          .limit(MAX_RECORDS * 2)
-          .to_a
-        radius_km = 250
-      end
-
-      partition_records(records, radius_km) { |assay| matches_target_assay?(assay) }
+      lookup_with_radius_expansion(base) { |assay| matches_target_assay?(assay) }
     end
 
     def lookup_mineral_occurrences
       base = MineralOccurrence.where.not(location: nil)
-      records = base.within_radius(@lat, @lng, PRIMARY_RADIUS_METERS)
+      lookup_with_radius_expansion(base) { |occ| matches_target_occurrence?(occ) }
+    end
+
+    def lookup_with_radius_expansion(scope, &matcher)
+      primary_records = scope.within_radius(@lat, @lng, PRIMARY_RADIUS_METERS)
         .with_distance_from(@lat, @lng)
         .ordered_by_distance(@lat, @lng)
-        .limit(MAX_RECORDS * 2)
+        .limit(CANDIDATE_FETCH_LIMIT)
         .to_a
-      radius_km = 100
+      matched, other, radius_km = partition_records(primary_records, 100, &matcher)
 
-      if records.empty?
-        records = base.within_radius(@lat, @lng, EXPANDED_RADIUS_METERS)
+      if matched.empty?
+        expanded_records = scope.within_radius(@lat, @lng, EXPANDED_RADIUS_METERS)
           .with_distance_from(@lat, @lng)
           .ordered_by_distance(@lat, @lng)
-          .limit(MAX_RECORDS * 2)
+          .limit(CANDIDATE_FETCH_LIMIT)
           .to_a
-        radius_km = 250
+        exp_matched, exp_other, exp_radius = partition_records(expanded_records, 250, &matcher)
+        return [ exp_matched, exp_other, exp_radius ] if exp_matched.any? || primary_records.empty?
       end
 
-      partition_records(records, radius_km) { |occ| matches_target_occurrence?(occ) }
+      [ matched, other, radius_km ]
     end
 
     def partition_records(records, radius_km)

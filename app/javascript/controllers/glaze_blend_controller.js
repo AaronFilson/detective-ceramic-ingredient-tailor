@@ -13,6 +13,8 @@ export default class extends Controller {
     "lineSteps",
     "lineBatchG",
     "lineNote",
+    "lineHeaderA",
+    "lineHeaderB",
     "lineTbody",
     "triCornerA",
     "triCornerB",
@@ -21,6 +23,9 @@ export default class extends Controller {
     "triBatchG",
     "triNote",
     "triGrid",
+    "triHeaderA",
+    "triHeaderB",
+    "triHeaderC",
     "triTbody"
   ]
 
@@ -102,7 +107,12 @@ export default class extends Controller {
     const matB = (this.lineMatBTarget?.value || "").trim() || "Material B"
     const steps = Math.max(2, parseInt(this.lineStepsTarget?.value || "6", 10))
     const batchG = Math.max(1, parseFloat(this.lineBatchGTarget?.value || "50") || 50)
-    const fluxyB = /ash|whiting|dolomite|frit|flux|limestone/i.test(matB)
+    const fluxPattern = /ash|whiting|dolomite|frit|flux|limestone/i
+    const fluxyA = fluxPattern.test(matA)
+    const fluxyB = fluxPattern.test(matB)
+
+    if (this.hasLineHeaderATarget) this.lineHeaderATarget.textContent = matA
+    if (this.hasLineHeaderBTarget) this.lineHeaderBTarget.textContent = matB
 
     const rows = []
     for (let i = 0; i < steps; i++) {
@@ -113,7 +123,7 @@ export default class extends Controller {
       const tileId = `L${i + 1}`
       const noteKey = `line:${matA}:${matB}:${tileId}`
       const savedNote = this.notes[noteKey] || ""
-      const cookieRisk = fluxyB && pctB >= 60
+      const cookieRisk = (fluxyA && pctA >= 60) || (fluxyB && pctB >= 60)
 
       rows.push(`
         <tr class="border-b border-[#E8DFD0] text-xs">
@@ -149,6 +159,11 @@ export default class extends Controller {
     const numPoints = parseInt(this.triPointsTarget?.value || "15", 10)
     const batchG = Math.max(1, parseFloat(this.triBatchGTarget?.value || "40") || 40)
     const divisions = numPoints === 10 ? 3 : 4 // 10-pt (33.3% step) vs 15-pt (25% step)
+    const pctDecimals = divisions === 3 ? 1 : 0
+
+    if (this.hasTriHeaderATarget) this.triHeaderATarget.textContent = aName
+    if (this.hasTriHeaderBTarget) this.triHeaderBTarget.textContent = bName
+    if (this.hasTriHeaderCTarget) this.triHeaderCTarget.textContent = cName
 
     const points = []
     const gridRows = []
@@ -193,7 +208,7 @@ export default class extends Controller {
                 (t) => `
               <div class="w-16 sm:w-20 rounded-lg border border-[#D6C7B2] bg-[#FAF7F2] px-1.5 py-1 text-center">
                 <div class="font-mono text-[11px] font-bold text-[#963B1D]">#${t.num}</div>
-                <div class="font-mono text-[9px] text-stone-600">${t.pctA.toFixed(0)}/${t.pctB.toFixed(0)}/${t.pctC.toFixed(0)}</div>
+                <div class="font-mono text-[9px] text-stone-600">${t.pctA.toFixed(pctDecimals)}/${t.pctB.toFixed(pctDecimals)}/${t.pctC.toFixed(pctDecimals)}</div>
               </div>
             `
               )
@@ -216,9 +231,9 @@ export default class extends Controller {
               #${t.num}
               ${highFlux ? '<span class="ml-1 inline-block px-1 py-0.5 rounded bg-amber-100 text-amber-900 text-[9px] font-sans font-semibold">Cookie!</span>' : ""}
             </td>
-            <td class="py-1.5 pr-3 font-mono tabular-nums">${t.pctA.toFixed(0)}% <span class="text-stone-500">(${t.gA.toFixed(1)}g)</span></td>
-            <td class="py-1.5 pr-3 font-mono tabular-nums">${t.pctB.toFixed(0)}% <span class="text-stone-500">(${t.gB.toFixed(1)}g)</span></td>
-            <td class="py-1.5 pr-3 font-mono tabular-nums">${t.pctC.toFixed(0)}% <span class="text-stone-500">(${t.gC.toFixed(1)}g)</span></td>
+            <td class="py-1.5 pr-3 font-mono tabular-nums">${t.pctA.toFixed(pctDecimals)}% <span class="text-stone-500">(${t.gA.toFixed(1)}g)</span></td>
+            <td class="py-1.5 pr-3 font-mono tabular-nums">${t.pctB.toFixed(pctDecimals)}% <span class="text-stone-500">(${t.gB.toFixed(1)}g)</span></td>
+            <td class="py-1.5 pr-3 font-mono tabular-nums">${t.pctC.toFixed(pctDecimals)}% <span class="text-stone-500">(${t.gC.toFixed(1)}g)</span></td>
             <td class="py-1.5">
               <input
                 type="text"

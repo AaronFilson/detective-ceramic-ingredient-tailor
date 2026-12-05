@@ -1,4 +1,4 @@
-const CACHE_VERSION = "dci-tailor-v2";
+const CACHE_VERSION = "dci-tailor-v3";
 const PRECACHE_URLS = [
   "/",
   "/dug-up",
@@ -79,7 +79,9 @@ self.addEventListener("fetch", (event) => {
           return response;
         })
         .catch(() =>
-          caches.match(request).then((cached) => cached || caches.match("/dug-up") || caches.match("/"))
+          caches.match(request).then(
+            (cached) => cached || caches.match(url.pathname) || caches.match("/dug-up") || caches.match("/")
+          )
         )
     );
   }

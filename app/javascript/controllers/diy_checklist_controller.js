@@ -52,7 +52,9 @@ export default class extends Controller {
     })
     if (this.hasSgDryTarget) this.sgDryTarget.value = ""
     if (this.hasSgWaterTarget) this.sgWaterTarget.value = ""
+    if (this.hasDryWetTarget) this.dryWetTarget.value = "100"
     if (this.hasDryDryTarget) this.dryDryTarget.value = ""
+    if (this.hasShabWetTarget) this.shabWetTarget.value = "100"
     if (this.hasShabFiredTarget) this.shabFiredTarget.value = ""
     if (this.hasShabWDryTarget) this.shabWDryTarget.value = ""
     if (this.hasShabWSatTarget) this.shabWSatTarget.value = ""

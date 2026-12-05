@@ -57,7 +57,7 @@ export default class extends Controller {
     }
   }
 
-  startPolling(statusUrl, attempt = 0) {
+  startPolling(statusUrl, attempt = 0, unknownCount = 0) {
     if (attempt >= 25) {
       this.setBusy(false, "Lookup is still running in background — reload in a moment.")
       return
@@ -76,11 +76,18 @@ export default class extends Controller {
           this.reloadPage()
         } else if (data.status === "failed") {
           this.setBusy(false, data.error || "Live mineral inventory lookup failed.")
+        } else if (data.status === "unknown") {
+          const nextUnknown = unknownCount + 1
+          if (nextUnknown >= 3) {
+            this.setBusy(false, "Refresh status expired or unavailable — reload to check updated records.")
+          } else {
+            this.startPolling(statusUrl, attempt + 1, nextUnknown)
+          }
         } else {
-          this.startPolling(statusUrl, attempt + 1)
+          this.startPolling(statusUrl, attempt + 1, 0)
         }
       } catch (_error) {
-        this.startPolling(statusUrl, attempt + 1)
+        this.startPolling(statusUrl, attempt + 1, unknownCount)
       }
     }, 1500)
   }

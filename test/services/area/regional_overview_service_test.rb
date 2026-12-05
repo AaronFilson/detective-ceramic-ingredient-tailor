@@ -158,5 +158,54 @@ module Area
       assert_equal [ "OCC-CLAY" ], result.mineral_occurrences.map(&:external_id)
       assert_equal [ "OCC-BASALT" ], result.other_mineral_occurrences.map(&:external_id)
     end
+
+    test "finds matching clay occurrence beyond 30 closer non-matching sites and expands to 250 km when 100 km has only non-matching records" do
+      stub_request(:any, /macrostrat\.org|sdmdataaccess|soilgrids/).to_return(status: 404, body: "{}")
+
+      # 32 closer basalt prospects (~1–3 km) ahead of 1 clay pit (~10 km)
+      32.times do |i|
+        MineralOccurrence.create!(
+          source: "usgs_mrds",
+          external_id: "BASALT-NEAR-#{i}",
+          name: "Basalt Prospect #{i}",
+          commodities: [ "Basalt" ],
+          latitude: 45.5152 + (i * 0.0005),
+          longitude: -122.6784
+        )
+      end
+      MineralOccurrence.create!(
+        source: "usgs_mrds",
+        external_id: "CLAY-FAR-IN-50",
+        name: "Tualatin Clay Pit",
+        commodities: [ "Clay" ],
+        latitude: 45.42,
+        longitude: -122.70
+      )
+
+      # Non-matching basalt assay inside 100 km (~1 km), matching clay assay at ~150 km
+      ReferenceAssay.create!(
+        source: "usgs_ngdb",
+        external_id: "NEAR-BASALT",
+        rock_type: "basalt",
+        latitude: 45.52,
+        longitude: -122.68,
+        oxides: { "SiO2" => 49.0, "Al2O3" => 14.0, "Fe2O3" => 12.0, "CaO" => 9.5 }
+      )
+      ReferenceAssay.create!(
+        source: "usgs_ngdb",
+        external_id: "EXPANDED-CLAY",
+        rock_type: "alluvial_clay",
+        latitude: 44.16,
+        longitude: -122.68,
+        oxides: { "SiO2" => 59.0, "Al2O3" => 22.0, "Fe2O3" => 5.5, "CaO" => 1.0 }
+      )
+
+      result = RegionalOverviewService.call(lat: 45.5152, lng: -122.6784, include_soil: false, target: "clay_for_pottery")
+
+      assert_equal [ "CLAY-FAR-IN-50" ], result.mineral_occurrences.map(&:external_id)
+      assert_equal 15, result.other_mineral_occurrences.size
+      assert_equal [ "EXPANDED-CLAY" ], result.reference_assays.map(&:external_id)
+      assert_equal 250, result.reference_radius_km
+    end
   end
 end

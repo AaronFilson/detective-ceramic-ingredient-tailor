@@ -25,6 +25,13 @@ export default class extends Controller {
     this.recalculate()
   }
 
+  disconnect() {
+    if (this.feedbackTimer) {
+      clearTimeout(this.feedbackTimer)
+      this.feedbackTimer = null
+    }
+  }
+
   loadExample() {
     const sample = {
       SiO2: "61.4",
