@@ -15,6 +15,8 @@ class DugUpControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-shab-inline-calculator]"
     assert_select "[data-firing-path-guide]"
     assert_select "[data-kiln-designer-tiein] a[href*='kilndesigner.glazecalcapp.com']"
+    assert_select "[data-kiln-designer-tiein]", text: /Under Development/
+    assert_not_includes response.body, "Launching Soon"
     assert_select "[data-two-track-next-step] a[href*='/studio-tools']"
     assert_select "[data-lab-handoff-cta] a[href*='/labs']"
     assert_includes response.body, "Find Me a Lab to Get Chemistry"

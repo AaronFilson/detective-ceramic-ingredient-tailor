@@ -14,6 +14,8 @@ class StudioToolsControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-firing-path-guide]"
     assert_includes response.body, "glazecalcapp.com"
     assert_includes response.body, "kilndesigner.glazecalcapp.com"
+    assert_includes response.body, "Under Development"
+    assert_not_includes response.body.downcase, "launching soon"
   end
 
   test "PWA manifest and service worker routes respond successfully" do

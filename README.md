@@ -36,7 +36,7 @@ Natural materials vary dramatically in chemical composition even within a single
 
 ### Companion Studio Suite
 - **[GlazeCalc](https://glazecalcapp.com):** Create a user account for cloud database saving, custom raw-material libraries, and full UMF / Stull glaze formulation.
-- **[Kiln Designer](https://kilndesigner.glazecalcapp.com):** Design a proper brick or fiber test/studio kiln instead of relying on unsafe makeshift fires.
+- **[Kiln Designer](https://kilndesigner.glazecalcapp.com)** *(under development)*: Design a proper brick or fiber test/studio kiln instead of relying on unsafe makeshift fires.
 
 ---
 
