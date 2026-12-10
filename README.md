@@ -143,12 +143,12 @@ Part of an open-source ceramics toolset built alongside [Updraft Pottery Studio]
 
 - **Studio & Pots:** [Updraft Pottery Studio](https://updraftpotterystudio.com) ([repo](https://github.com/AaronFilson/updraftwebsite)): live ceramics storefront in Tacoma, WA with static gallery pages and stock-aware Square checkout
 - **Glaze & Clay Chemistry:**
-  - [GlazeCalc](https://glazecalcapp.com) ([repo](https://github.com/AaronFilson/glazecalc)): free web glaze chemistry calculator (UMF, limits, swaps, firing logs, 57 languages, MCP)
+  - [GlazeCalc](https://glazecalcapp.com) ([repo](https://github.com/AaronFilson/glazecalc)): free web glaze chemistry calculator (UMF, limits, swaps, firing logs, 105 languages, MCP)
   - [`glazecalc-core`](https://github.com/AaronFilson/glazecalc-core): pure, stateless glaze and clay-body chemistry library powering GlazeCalc and Glaze Vault
   - [`glazecalc-catalog`](https://github.com/AaronFilson/glazecalc-catalog): verified oxide, Orton/SK cone, limit formula, density, expansion, and material tables
   - [`glaze-vault`](https://github.com/AaronFilson/glaze-vault): encrypted offline desktop and mobile recipe vault built on GlazeCalc's chemistry engine
 - **Kiln Engineering:**
-  - [Kiln Designer](https://kilndesigner.glazecalcapp.com) ([repo](https://github.com/AaronFilson/kilndesigner)) *(under development)*: kiln heat loss, burner and element sizing, masonry arch checks, and buildable 3D/PDF/DXF plans
+  - [Kiln Designer](https://kilndesigner.glazecalcapp.com) ([repo](https://github.com/AaronFilson/kilndesigner)) *(under development)*: first-principles masonry statics, transient heat & combustion, 2D SVG blueprints, BOMs, and printable build plans
   - [`kilnscrub`](https://github.com/AaronFilson/kilnscrub): exhaust scrubber designer, CAD/BOM build-packet exporter, and controller for wood, gas, soda, and salt kilns
 - **Community Studio Ops:** [`studiomanager`](https://github.com/AaronFilson/studiomanager): operations platform for community pottery studios covering pieces, kiln queues, firing fees, ledger, and glaze books
 
