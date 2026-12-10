@@ -33,6 +33,7 @@ export default class extends Controller {
     use: { type: String, default: "pottery" },
     isUs: { type: Boolean, default: false },
     isUk: { type: Boolean, default: false },
+    isEngland: { type: Boolean, default: false },
     isEurope: { type: Boolean, default: false }
   }
 
@@ -315,6 +316,11 @@ export default class extends Controller {
       if (!response.ok) throw new Error(`HTTP ${response.status}`)
 
       const data = await response.json()
+      if (data.region_flags && this.hasUkWmsToggleTarget) {
+        this.isEnglandValue = Boolean(data.region_flags.england)
+        this.ukWmsToggleTarget.checked = this.isEnglandValue
+        this.syncOverlayVisibility()
+      }
       this.renderSourceStatuses(data.sources_checked || [])
       this.renderSites(data.sites || [])
       this.renderMineralOccurrences(data.mineral_occurrences || [])
@@ -343,13 +349,19 @@ export default class extends Controller {
 
     this.sourceStatusTarget.innerHTML = statuses
       .map((src) => {
+        const note = src.message ? ` title="${this.escapeHtml(src.message)}"` : ""
         if (src.status === "error") {
-          return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-100 text-red-900 border border-red-300 text-[11px] font-semibold">${this.escapeHtml(src.label)}: Unavailable / Timed Out</span>`
+          return `<span${note} class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-100 text-red-900 border border-red-300 text-[11px] font-semibold">${this.escapeHtml(src.label)}: Unavailable / Timed Out</span>`
+        }
+        if (src.status === "unsupported") {
+          return `<span${note} class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-stone-100 text-stone-600 border border-stone-300 text-[11px]">${this.escapeHtml(src.label)}: Not covered here</span>`
         }
         if (src.status === "ok") {
-          return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-950 border border-amber-300 text-[11px] font-semibold">${this.escapeHtml(src.label)}: ${src.count} site(s)</span>`
+          const capNote = src.effective_radius_km && src.effective_radius_km < this.radiusKmValue ? ` (${src.effective_radius_km} km cap)` : ""
+          return `<span${note} class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-950 border border-amber-300 text-[11px] font-semibold">${this.escapeHtml(src.label)}: ${src.count} site(s)${capNote}</span>`
         }
-        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-stone-100 text-stone-700 border border-stone-300 text-[11px]">${this.escapeHtml(src.label)}: 0 mapped</span>`
+        const capNote = src.effective_radius_km && src.effective_radius_km < this.radiusKmValue ? ` (${src.effective_radius_km} km cap)` : ""
+        return `<span${note} class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-stone-100 text-stone-700 border border-stone-300 text-[11px]">${this.escapeHtml(src.label)}: 0 mapped${capNote}</span>`
       })
       .join("")
   }

@@ -140,12 +140,27 @@ module Locations
     def self.us_coordinates?(lat, lng)
       return false unless lat.is_a?(Numeric) && lng.is_a?(Numeric)
 
-      lat_f = lat.to_f
-      lng_f = lng.to_f
-      conus = lat_f.between?(24.3, 49.5) && lng_f.between?(-125.0, -66.8)
-      alaska = lat_f.between?(51.0, 71.5) && lng_f.between?(-179.9, -129.9)
-      hawaii = lat_f.between?(18.8, 22.5) && lng_f.between?(-160.5, -154.5)
-      conus || alaska || hawaii
+      la = lat.to_f
+      ln = lng.to_f
+      return true if la.between?(51.0, 71.5) && ln.between?(-179.9, -129.9) # Alaska
+      return true if la.between?(18.8, 22.5) && ln.between?(-160.5, -154.5) # Hawaii
+      return false unless la.between?(24.3, 49.4) && ln.between?(-124.8, -66.9)
+
+      # Piecewise northern US border excluding Vancouver/Victoria, southern Ontario (Toronto/Ottawa),
+      # southern Quebec (Montreal), and Maritime Canada while preserving US border states.
+      return false if la > 49.0 && ln < -95.15
+      return false if la > 48.3 && ln.between?(-124.8, -123.15)
+      return false if la > 49.38 && ln.between?(-95.15, -89.5)
+      return false if la > 48.0 && ln.between?(-89.5, -83.5)
+      return false if la > 46.5 && ln.between?(-83.5, -82.4)
+      return false if la.between?(41.95, 42.325) && ln.between?(-83.09, -82.45) # Windsor / Essex County, ON
+      return false if la > 43.0 && ln.between?(-82.4, -79.0)
+      return false if la > 43.6 && ln.between?(-79.0, -76.2)
+      return false if la > 45.01 && ln.between?(-76.2, -71.5)
+      return false if la > 47.46 && ln.between?(-71.5, -66.9)
+      return false if la > 45.15 && ln > -67.0
+
+      true
     end
 
     def self.haversine_km(lat1, lng1, lat2, lng2)

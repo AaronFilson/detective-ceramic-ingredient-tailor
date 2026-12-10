@@ -27,11 +27,27 @@ module Locations
       assert_nil Directory.parse_coordinates("not coordinates")
     end
 
-    test "us_coordinates? identifies US bounds and excludes Europe/Asia" do
-      assert Directory.us_coordinates?(45.5152, -122.6784)
-      assert Directory.us_coordinates?(61.2181, -149.9003)
-      assert_not Directory.us_coordinates?(53.0027, -2.1794)
-      assert_not Directory.us_coordinates?(35.0116, 135.7681)
+    test "us_coordinates? identifies US bounds and excludes Canada, Europe, and Asia" do
+      assert Directory.us_coordinates?(45.5152, -122.6784) # Portland
+      assert Directory.us_coordinates?(48.7519, -122.4787) # Bellingham
+      assert Directory.us_coordinates?(44.9778, -93.2650)  # Minneapolis
+      assert Directory.us_coordinates?(42.3314, -83.0458)  # Detroit
+      assert Directory.us_coordinates?(41.9164, -83.3977)  # Monroe MI
+      assert Directory.us_coordinates?(42.8864, -78.8784)  # Buffalo
+      assert Directory.us_coordinates?(44.4759, -73.2121)  # Burlington VT
+      assert Directory.us_coordinates?(61.2181, -149.9003) # Anchorage
+      assert Directory.us_coordinates?(21.3069, -157.8583) # Honolulu
+
+      assert_not Directory.us_coordinates?(49.2827, -123.1207) # Vancouver BC
+      assert_not Directory.us_coordinates?(48.4284, -123.3656) # Victoria BC
+      assert_not Directory.us_coordinates?(43.6532, -79.3832)  # Toronto ON
+      assert_not Directory.us_coordinates?(42.3149, -83.0364)  # Windsor ON
+      assert_not Directory.us_coordinates?(45.4215, -75.6972)  # Ottawa ON
+      assert_not Directory.us_coordinates?(45.5017, -73.5673)  # Montreal QC
+      assert_not Directory.us_coordinates?(44.6488, -63.5752)  # Halifax NS
+      assert_not Directory.us_coordinates?(51.0447, -114.0719) # Calgary AB
+      assert_not Directory.us_coordinates?(53.0027, -2.1794)   # Stoke UK
+      assert_not Directory.us_coordinates?(35.0116, 135.7681)  # Kyoto JP
     end
 
     test "haversine_km computes approximate distance between Portland and Seattle" do

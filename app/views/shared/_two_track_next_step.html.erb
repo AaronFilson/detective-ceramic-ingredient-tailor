@@ -1,0 +1,91 @@
+<%
+  lat_val = local_assigns[:lat]
+  lng_val = local_assigns[:lng]
+  label_val = local_assigns[:location_label]
+  key_val = local_assigns[:location_key]
+  material_val = local_assigns[:material]
+  use_val = local_assigns[:use]
+
+  ctx = {
+    material: material_val,
+    use: use_val,
+    lat: lat_val,
+    lng: lng_val,
+    location_label: label_val,
+    location_key: key_val
+  }.compact_blank
+%>
+
+<section class="rounded-2xl bg-[#1F1B18] text-[#FAF7F2] border border-stone-800 p-6 shadow-md space-y-4" data-two-track-next-step>
+  <div class="space-y-1">
+    <div class="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-300">
+      Choose Your Next Step After Physical Checks
+    </div>
+    <h2 class="text-lg sm:text-xl font-bold tracking-tight">
+      Empirical Studio Testing (Free) — or Lab Chemistry When You Need Exact Oxides
+    </h2>
+    <p class="text-xs sm:text-sm text-stone-300 leading-relaxed max-w-3xl">
+      Most potters test wild clays and glazes empirically in the studio first without paying for XRF. When you need food-contact verification or UMF oxide numbers, send a single sample to a lab.
+    </p>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <%# Track A: Empirical Studio & Wild Glaze Testing %>
+    <div class="rounded-xl border border-stone-700 bg-stone-900/70 p-4 flex flex-col justify-between space-y-3">
+      <div class="space-y-1.5">
+        <span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-[#B84A27] text-white">
+          Track A · ~95% of Potters (Free)
+        </span>
+        <h3 class="text-sm sm:text-base font-bold text-white">
+          Run Empirical SHAB, Line Blends &amp; Troubleshooting
+        </h3>
+        <p class="text-xs text-stone-300 leading-relaxed">
+          Log 100 mm shrinkage &amp; ASTM C373 boiling absorption across cones, generate catch-cookie-safe Line or Triaxial wild glaze blends, and diagnose lime-popping or bloating.
+        </p>
+      </div>
+
+      <div class="flex flex-wrap gap-2 pt-1">
+        <%= link_to "SHAB & Cone Log →",
+          studio_tools_path(ctx, anchor: "shab"),
+          class: "px-3.5 py-2 rounded-xl bg-[#B84A27] hover:bg-[#963B1D] text-white text-xs font-bold transition-colors" %>
+        <%= link_to "Wild Glaze Line & Triaxial Blends →",
+          studio_tools_path(ctx, anchor: "blends"),
+          class: "px-3.5 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-600 text-stone-100 text-xs font-semibold transition-colors" %>
+        <%= link_to "Defect Troubleshooter →",
+          studio_tools_path(ctx, anchor: "troubleshooter"),
+          class: "px-3.5 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-600 text-stone-100 text-xs font-semibold transition-colors" %>
+      </div>
+    </div>
+
+    <%# Track B: Analytical Lab Chemistry + GlazeCalc Account Tie-In %>
+    <div class="rounded-xl border border-stone-700 bg-stone-900/70 p-4 flex flex-col justify-between space-y-3" data-lab-handoff-cta>
+      <div class="space-y-1.5">
+        <span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-emerald-700 text-white">
+          Track B · Lab Chemistry &amp; Food-Safety Verification
+        </span>
+        <h3 class="text-sm sm:text-base font-bold text-white">
+          Send a Sample for XRF + LOI + Trace Heavy Metals
+        </h3>
+        <p class="text-xs text-stone-300 leading-relaxed">
+          Required before functional food-contact use or if you want exact oxides for UMF glaze math. Includes university single-sample labs, copyable quote email, and an XRF → Glazy/GlazeCalc converter.
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 pt-1">
+        <%= link_to labs_path(ctx),
+          class: "inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold shadow-sm transition-colors" do %>
+          <span>Find Me a Lab to Get Chemistry</span>
+          <span aria-hidden="true">→</span>
+        <% end %>
+        <a
+          href="<%= glazecalc_url %>"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="px-3.5 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-600 text-amber-200 text-xs font-semibold transition-colors"
+        >
+          Save Recipes w/ Account on GlazeCalc ↗
+        </a>
+      </div>
+    </div>
+  </div>
+</section>

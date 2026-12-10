@@ -214,5 +214,19 @@ module Clients
       assert_equal [ "osm_overpass" ], result.sources_checked.map { |s| s[:key] }
       assert_equal "empty", result.sources_checked.first[:status]
     end
+
+    test "marks UK EA landfills unsupported in Scotland/Wales and notes 5 km Overpass cap when radius > 5" do
+      stub_request(:post, "https://overpass-api.de/api/interpreter")
+        .to_return(status: 200, body: { elements: [] }.to_json, headers: { "Content-Type" => "application/json" })
+
+      result = EnvironmentalHazardClient.search_nearby(lat: 55.9533, lng: -3.1883, radius_km: 10.0, use_cache: false)
+
+      ea = result.sources_checked.find { |s| s[:key] == "uk_ea_landfill" }
+      osm = result.sources_checked.find { |s| s[:key] == "osm_overpass" }
+      assert_equal "unsupported", ea[:status]
+      assert_match(/England only/i, ea[:message])
+      assert_equal 5.0, osm[:effective_radius_km]
+      assert_match(/Capped to 5 km/i, osm[:message])
+    end
   end
 end

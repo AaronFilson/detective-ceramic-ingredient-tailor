@@ -13,6 +13,11 @@ module Clients
 
     BASE_URL = "https://overpass-api.de"
     ENDPOINT_PATH = "/api/interpreter"
+    OVERPASS_MIRRORS = [
+      { base_url: "https://overpass-api.de", path: "/api/interpreter" },
+      { base_url: "https://overpass.private.coffee", path: "/api/interpreter" },
+      { base_url: "https://maps.mail.ru", path: "/osm/tools/overpass/api/interpreter" }
+    ].map(&:freeze).freeze
     SOURCE_NAME = "osm_overpass"
     DEFAULT_RADIUS_KM = 50.0
     MAX_QUERY_RADIUS_KM = 60.0
@@ -110,8 +115,10 @@ module Clients
 
     class RetryableStatusError < StandardError; end
 
-    def connection
-      @connection ||= Faraday.new(url: BASE_URL) do |f|
+    def connection(base_url = BASE_URL)
+      return @connection if @connection
+
+      Faraday.new(url: base_url) do |f|
         f.options.open_timeout = @open_timeout
         f.options.timeout = @timeout
         f.headers["Accept"] = "application/json"
@@ -137,30 +144,37 @@ module Clients
     end
 
     def post_overpass_query(query)
-      attempts = 0
-      begin
-        attempts += 1
-        response = connection.post(ENDPOINT_PATH) do |req|
-          req.headers["Content-Type"] = "application/x-www-form-urlencoded"
-          req.body = URI.encode_www_form(data: query)
-        end
+      mirrors = @connection ? [ { base_url: BASE_URL, path: ENDPOINT_PATH } ] : OVERPASS_MIRRORS
+      last_error = nil
 
-        if response.status >= 200 && response.status < 300
-          body = response.body.to_s.strip
-          return body.empty? ? {} : JSON.parse(body)
-        end
+      mirrors.each do |mirror|
+        attempts = 0
+        begin
+          attempts += 1
+          response = connection(mirror[:base_url]).post(mirror[:path]) do |req|
+            req.headers["Content-Type"] = "application/x-www-form-urlencoded"
+            req.body = URI.encode_www_form(data: query)
+          end
 
-        if RETRYABLE_STATUSES.include?(response.status) && attempts <= @max_retries
-          raise RetryableStatusError, "HTTP #{response.status}"
-        end
+          if response.status >= 200 && response.status < 300
+            body = response.body.to_s.strip
+            return body.empty? ? {} : JSON.parse(body)
+          end
 
-        raise Error, "Overpass API HTTP #{response.status}"
-      rescue RetryableStatusError
-        retry
-      rescue Faraday::Error => e
-        retry if attempts <= @max_retries
-        raise Error, e.message
+          if RETRYABLE_STATUSES.include?(response.status) && attempts <= @max_retries
+            raise RetryableStatusError, "HTTP #{response.status}"
+          end
+
+          last_error = Error.new("Overpass API HTTP #{response.status} (#{mirror[:base_url]})")
+        rescue RetryableStatusError
+          retry
+        rescue Faraday::Error => e
+          retry if attempts <= @max_retries
+          last_error = Error.new("#{mirror[:base_url]}: #{e.message}")
+        end
       end
+
+      raise(last_error || Error.new("All Overpass mirrors failed"))
     end
 
     def normalize_element(el)

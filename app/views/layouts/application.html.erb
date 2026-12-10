@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="en" class="h-full">
   <head>
-    <title><%= content_for(:title) || "DCI Tailor — Wild Clay & Ceramic Raw Material Guide" %></title>
+    <title><%= content_for(:title) || "DCI Tailor — Wild Clay & Wild Glaze Field Guide" %></title>
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="application-name" content="DCI Tailor">
     <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#1F1B18">
+    <meta name="service-worker-url" content="<%= pwa_service_worker_path %>">
     <% if ENV["NOINDEX"] == "1" || ENV["SITE_LABEL"].to_s.casecmp?("staging") %>
       <meta name="robots" content="noindex, nofollow">
     <% end %>
@@ -14,6 +16,7 @@
 
     <%= yield :head %>
 
+    <link rel="manifest" href="<%= pwa_manifest_path %>">
     <link rel="icon" href="/icon.png" type="image/png">
     <link rel="icon" href="/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/icon.png">
@@ -24,7 +27,7 @@
 
   <body class="min-h-screen bg-[#F5F0E6] text-stone-900 antialiased flex flex-col selection:bg-[#B84A27]/20 selection:text-stone-900">
     <% if ENV["SITE_LABEL"].to_s.casecmp?("staging") %>
-      <div role="status" data-staging-banner class="bg-amber-200 border-b border-amber-400 text-amber-950 px-3 py-1 text-center text-xs font-semibold tracking-wide shrink-0">
+      <div role="status" data-staging-banner class="bg-amber-200 border-b border-amber-400 text-amber-950 px-3 py-1 text-center text-xs font-semibold tracking-wide shrink-0 print-hidden">
         Staging copy — test data only (dci-tailor-staging.glazecalcapp.com)
       </div>
     <% end %>
@@ -32,7 +35,7 @@
     <%= render "shared/navbar" %>
 
     <% if flash[:notice].present? || flash[:alert].present? %>
-      <div class="shrink-0 px-4 py-2.5 text-xs sm:text-sm border-b <%= flash[:alert].present? ? 'bg-red-50 text-red-900 border-red-200' : 'bg-emerald-50 text-emerald-950 border-emerald-200' %>">
+      <div class="shrink-0 px-4 py-2.5 text-xs sm:text-sm border-b print-hidden <%= flash[:alert].present? ? 'bg-red-50 text-red-900 border-red-200' : 'bg-emerald-50 text-emerald-950 border-emerald-200' %>">
         <div class="max-w-6xl mx-auto">
           <%= flash[:alert] || flash[:notice] %>
         </div>
@@ -43,14 +46,23 @@
       <%= yield %>
     </main>
 
-    <footer class="shrink-0 border-t border-[#D6C7B2] bg-[#FAF7F2] px-4 sm:px-6 py-4 text-xs text-stone-600">
-      <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
+    <footer class="shrink-0 border-t border-[#D6C7B2] bg-[#FAF7F2] px-4 sm:px-6 py-4 text-xs text-stone-600 print-hidden">
+      <div class="max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <span>
-          <strong class="text-stone-800">DCI Tailor</strong> · Honest wild-clay &amp; rock evaluation — physical checks first, real laboratory analysis for chemistry.
+          <strong class="text-stone-800">DCI Tailor</strong> · Zero-auth wild-clay &amp; wild-glaze field guide — physical checks &amp; empirical studio tests first, real labs for chemistry.
         </span>
-        <span class="text-[11px] text-stone-500">
-          Geological maps &amp; nearby samples cannot predict the chemistry of an individual find.
-        </span>
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+          <span class="text-stone-500 font-semibold">Studio Suite:</span>
+          <a href="<%= glazecalc_url %>" target="_blank" rel="noopener noreferrer" class="font-semibold text-[#1E4E79] hover:underline">
+            GlazeCalc (Accounts, Cloud DB &amp; UMF) ↗
+          </a>
+          <span class="text-stone-400">·</span>
+          <a href="<%= kiln_designer_url %>" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 font-semibold text-[#963B1D] hover:underline">
+            <span>Kiln Designer (Build a Real Kiln)</span>
+            <span class="px-1.5 py-0.5 rounded bg-amber-200/80 text-amber-950 text-[10px] font-bold">Under Development</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+        </div>
       </div>
     </footer>
   </body>

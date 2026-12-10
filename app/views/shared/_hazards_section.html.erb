@@ -1,5 +1,9 @@
 <%
   hazards = Array(local_assigns[:hazards])
+  danger_alerts = hazards.select { |a| a.severity == :danger }
+  caution_alerts = hazards.reject { |a| a.severity == :danger }
+  caution_titles = caution_alerts.map(&:category).uniq.first(4).join(", ")
+
   severity_styles = {
     danger: {
       card: "border-red-300 bg-red-50/90 text-red-950",
@@ -29,12 +33,14 @@
         Hazards to Avoid
       </h2>
     </div>
-    <span class="text-xs text-stone-500"><%= hazards.size %> key safety check<%= hazards.size == 1 ? "" : "s" %></span>
+    <span class="text-xs text-stone-500">
+      <%= danger_alerts.size %> stop hazard<%= danger_alerts.size == 1 ? "" : "s" %> · <%= caution_alerts.size %> caution<%= caution_alerts.size == 1 ? "" : "s" %>
+    </span>
   </div>
 
   <div class="p-5 space-y-3">
-    <% hazards.each do |alert| %>
-      <% style = severity_styles.fetch(alert.severity, severity_styles[:info]) %>
+    <% danger_alerts.each do |alert| %>
+      <% style = severity_styles[:danger] %>
       <article class="rounded-xl border px-4 py-3 space-y-1.5 <%= style[:card] %>" data-hazard-alert>
         <div class="flex flex-wrap items-center gap-2">
           <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider <%= style[:badge] %>">
@@ -50,6 +56,40 @@
           <strong class="text-stone-900">What to do:</strong> <%= alert.action %>
         </p>
       </article>
+    <% end %>
+
+    <% if caution_alerts.any? %>
+      <details class="rounded-xl border border-amber-300/80 bg-[#FAF7F2] px-4 py-3 group print-open" data-caution-disclosure>
+        <summary class="cursor-pointer select-none flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-stone-900">
+          <span>
+            <%= caution_alerts.size %> Kiln, Food-Safety &amp; Regional Caution<%= caution_alerts.size == 1 ? "" : "s" %>
+            <span class="font-normal text-stone-600">(<%= caution_titles %>)</span>
+          </span>
+          <span class="font-mono text-[11px] text-[#1E4E79] group-open:hidden">Show details ▾</span>
+          <span class="font-mono text-[11px] text-[#1E4E79] hidden group-open:inline">Hide ▴</span>
+        </summary>
+
+        <div class="mt-3 space-y-2.5">
+          <% caution_alerts.each do |alert| %>
+            <% style = severity_styles.fetch(alert.severity, severity_styles[:info]) %>
+            <article class="rounded-xl border px-4 py-3 space-y-1.5 <%= style[:card] %>" data-hazard-alert>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider <%= style[:badge] %>">
+                  <%= style[:label] %>
+                </span>
+                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-white/80 text-stone-700 border border-stone-300/70">
+                  <%= alert.category %>
+                </span>
+                <h3 class="text-xs sm:text-sm font-bold text-stone-950"><%= alert.title %></h3>
+              </div>
+              <p class="text-xs leading-relaxed text-stone-800"><%= alert.detail %></p>
+              <p class="text-xs leading-relaxed text-stone-700">
+                <strong class="text-stone-900">What to do:</strong> <%= alert.action %>
+              </p>
+            </article>
+          <% end %>
+        </div>
+      </details>
     <% end %>
   </div>
 </section>

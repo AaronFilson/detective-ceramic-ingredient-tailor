@@ -12,7 +12,7 @@
           Find a Lab to Measure Real Chemistry
         </h1>
         <p class="mt-0.5 text-xs sm:text-sm text-stone-600">
-          When DIY workability and safety checks look promising, laboratory analysis is the only reliable way to measure major oxides, LOI, and trace heavy metals.
+          When DIY workability and safety checks look promising (or before food-contact use), laboratory analysis is the only reliable way to measure major oxides, LOI, and trace heavy metals.
         </p>
       </div>
       <%= link_to "← Back to Start", root_path, class: "text-xs font-semibold text-stone-600 hover:text-stone-900" %>
@@ -44,11 +44,18 @@
           >
             Update Lab List
           </button>
-          <% if @query.present? || @region_filter != "all" %>
+          <% if @query.present? || @region_filter != "all" || @single_sample_only %>
             <%= link_to "Reset", labs_path(material: @material, use: @use, lat: @lat, lng: @lng, location_label: @location_label, location_key: @location_key),
               class: "px-3 py-2 rounded-xl bg-stone-200 hover:bg-stone-300 text-xs font-semibold text-stone-800" %>
           <% end %>
         </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <label class="inline-flex items-center gap-2 text-xs font-semibold text-stone-800 cursor-pointer select-none">
+          <%= check_box_tag :single_sample, "1", @single_sample_only, class: "rounded border-stone-400 text-emerald-800 focus:ring-emerald-800" %>
+          <span>Single-sample friendly only (university, survey &amp; ceramic testing labs — skips commercial mining minimums)</span>
+        </label>
       </div>
 
       <div class="space-y-1.5">
@@ -65,6 +72,29 @@
           id_prefix: "labs" %>
       </div>
     <% end %>
+  </section>
+
+  <%# Post-Lab Bridge Banner %>
+  <section class="rounded-2xl border border-[#1E4E79]/30 bg-[#1E4E79]/[0.05] px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+    <div class="space-y-0.5 max-w-2xl">
+      <div class="text-xs sm:text-sm font-bold text-stone-950">Got Your Lab Report Back?</div>
+      <p class="text-xs text-stone-700">
+        Paste your lab XRF major oxides + LOI into our converter to normalize to 100%, check closure, get an approximate Seger UMF, and copy directly into <strong>Glazy</strong> or your <strong>GlazeCalc</strong> account database.
+      </p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <%= link_to "Open XRF + LOI Normalizer →",
+        studio_tools_path(nav_context_params(include_material: true), anchor: "xrf-normalizer"),
+        class: "px-3.5 py-2 rounded-xl bg-[#1E4E79] hover:bg-[#163B5C] text-white text-xs font-semibold" %>
+      <a
+        href="<%= glazecalc_url %>"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="px-3.5 py-2 rounded-xl bg-white hover:bg-stone-100 border border-[#D6C7B2] text-xs font-semibold text-stone-800"
+      >
+        GlazeCalc Account ↗
+      </a>
+    </div>
   </section>
 
   <%# What to Order + Sample Prep + Local Search %>
@@ -165,9 +195,20 @@
           <div class="space-y-2">
             <div class="flex items-start justify-between gap-2">
               <div>
-                <span class="inline-block px-2 py-0.5 rounded text-[10px] font-semibold bg-[#1E4E79]/10 text-[#1E4E79] border border-[#1E4E79]/20">
-                  <%= lab[:lab_type] %>
-                </span>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="inline-block px-2 py-0.5 rounded text-[10px] font-semibold bg-[#1E4E79]/10 text-[#1E4E79] border border-[#1E4E79]/20">
+                    <%= lab[:lab_type] %>
+                  </span>
+                  <% if lab[:single_sample_friendly] %>
+                    <span class="inline-block px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-900 border border-emerald-200">
+                      Single-Sample Friendly
+                    </span>
+                  <% else %>
+                    <span class="inline-block px-2 py-0.5 rounded text-[10px] font-medium bg-stone-100 text-stone-700 border border-stone-200">
+                      Commercial / Min. Batch
+                    </span>
+                  <% end %>
+                </div>
                 <h3 class="mt-1 text-sm sm:text-base font-bold text-stone-950"><%= lab[:name] %></h3>
                 <div class="text-xs text-stone-600"><%= [ lab[:city], lab[:region], lab[:country] ].compact.join(", ") %></div>
               </div>

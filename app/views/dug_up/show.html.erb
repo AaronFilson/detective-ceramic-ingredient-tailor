@@ -1,15 +1,17 @@
-<% content_for :title, "I Dug Up #{@material_info[:short_label]} — DCI Tailor" %>
+<% content_for :title, "#{@material_info[:short_label]} Evaluation — DCI Tailor" %>
 
 <div class="max-w-5xl mx-auto px-4 sm:px-6 py-7 space-y-6">
   <%# Editable Sentence Bar %>
-  <section class="rounded-2xl bg-[#FCFBF8] border border-[#D6C7B2] p-5 shadow-sm space-y-4">
+  <section class="rounded-2xl bg-[#FCFBF8] border border-[#D6C7B2] p-5 shadow-sm space-y-4 print-hidden">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
         <span class="font-mono text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#B84A27] text-white">
-          Path 1 · Garden / Backyard Evaluation
+          Path 1 · Material &amp; Studio Evaluation
         </span>
         <h1 class="mt-1.5 text-xl sm:text-2xl font-extrabold text-stone-950 tracking-tight">
-          I dug up <span class="text-[#963B1D]"><%= @material_info[:label] %></span> — is it good for <span class="text-[#1E4E79]"><%= @use_info[:short_label].downcase %></span>?
+          <%= @material == "wood_ash" ? "I collected" : "I dug up" %>
+          <span class="text-[#963B1D]"><%= @material_info[:label] %></span> — is it good for
+          <span class="text-[#1E4E79]"><%= @use_info[:short_label].downcase %></span>?
         </h1>
       </div>
       <%= link_to "← Back to Start", root_path, class: "text-xs font-semibold text-stone-600 hover:text-stone-900" %>
@@ -67,8 +69,26 @@
   <div class="rounded-xl border border-[#1E4E79]/30 bg-[#1E4E79]/[0.06] px-4 py-3 text-xs sm:text-sm text-stone-800 leading-relaxed" data-no-guessing-banner>
     <strong>Why we don't guess your chemical formula from a map:</strong>
     Two shovels of clay or two cobbles from the same yard can have very different iron, calcium, silica, or trace-metal content.
-    Run the <strong>Hazards</strong> and <strong>DIY Physical Checks</strong> below first to test workability and kiln behavior — then use a real analytical lab below if you want actual oxide numbers.
+    Run the <strong>Hazards</strong> and <strong>DIY Physical Checks</strong> below first, then test empirically in <strong>Studio Tools</strong> or use a real analytical lab if you need exact oxide numbers.
   </div>
+
+  <%# Hazards to Avoid (Critical Danger upfront + collapsible Cautions) %>
+  <%= render "shared/hazards_section", hazards: @hazards %>
+
+  <%# DIY Physical Properties to Check (with localStorage persistence & inline SHAB/SG calculators) %>
+  <%= render "shared/physical_checks_section",
+    checks_report: @checks_report,
+    material: @material,
+    use: @use %>
+
+  <%# Firing Paths Guide (No Kiln / Pit-Fire + Kiln Designer, Community Studio, Home Kiln) %>
+  <%= render "shared/firing_path_guide",
+    lat: @lat,
+    lng: @lng,
+    location_label: @location_label,
+    location_key: @location_key,
+    material: @material,
+    use: @use %>
 
   <%# Safety & Contamination Map Gateway Card %>
   <%= render "shared/safety_map_gateway_card",
@@ -79,30 +99,12 @@
     material: @material,
     use: @use %>
 
-  <%# Hazards to Avoid %>
-  <%= render "shared/hazards_section", hazards: @hazards %>
-
-  <%# DIY Physical Properties to Check %>
-  <%= render "shared/physical_checks_section", checks_report: @checks_report %>
-
-  <%# Direct Next Step -> Find Me a Lab %>
-  <section class="rounded-2xl bg-[#1F1B18] text-[#FAF7F2] border border-stone-800 p-6 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4" data-lab-handoff-cta>
-    <div class="space-y-1.5 max-w-2xl">
-      <div class="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-300">
-        Next Step After DIY Checks
-      </div>
-      <h2 class="text-lg sm:text-xl font-bold tracking-tight">
-        Ready for real chemical composition? Find me a lab to get chemistry.
-      </h2>
-      <p class="text-xs sm:text-sm text-stone-300 leading-relaxed">
-        If your material passed the DIY workability and safety checks, a single Whole-Rock XRF / Fusion ICP + LOI test (plus trace metals for yard soils) gives you the real numbers instead of a guess.
-      </p>
-    </div>
-
-    <%= link_to labs_path(material: @material, use: @use, lat: @lat, lng: @lng, location_label: @location_label, location_key: @location_key),
-      class: "shrink-0 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold shadow-sm transition-colors" do %>
-      <span>Find Me a Lab to Get Chemistry</span>
-      <span aria-hidden="true">→</span>
-    <% end %>
-  </section>
+  <%# Two-Track Next Step (Empirical Studio Tools vs. Lab Chemistry) %>
+  <%= render "shared/two_track_next_step",
+    lat: @lat,
+    lng: @lng,
+    location_label: @location_label,
+    location_key: @location_key,
+    material: @material,
+    use: @use %>
 </div>

@@ -115,8 +115,8 @@ module Guidance
         severity: :warning,
         category: "Food Safety",
         title: "Not Food-Safe Without Verified Lab Chemistry, Durability & Leach Testing",
-        detail: "DIY firing tests cannot detect trace arsenic, cadmium, lead, or barium, nor confirm whether a wild glaze resists acid leaching or whether a porous clay body (<2% boiling absorption target) is watertight.",
-        action: "Reserve untested wild materials for sculptural work or outside-only surfaces until you have lab chemistry, low absorption (<2% stoneware), and fired acid-leach verification."
+        detail: "DIY firing tests cannot detect trace arsenic, cadmium, lead, or barium, nor confirm whether a porous clay body (<2% boiling absorption target) is watertight. Beware the internet lemon-juice/vinegar myth: a 24-hour acid soak is a FAIL-ONLY screen — visible dulling proves instability, but passing visually does NOT prove low toxic-metal leaching (which requires ASTM C738 / FDA CPG 7117 laboratory acid-extraction).",
+        action: "Use a verified commercial food-safe liner glaze on interior food-contact surfaces and keep untested wild slips/glazes on exterior surfaces or sculptural ware — unless you verify <2% absorption, lab chemistry, and ASTM C738 leach testing."
       )
 
       alerts.concat(regional_context_alerts)

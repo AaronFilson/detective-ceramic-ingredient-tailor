@@ -31,5 +31,19 @@ module Guidance
       assert_match(/≤60 °C/, joined)
       assert_match(/international borders/i, joined)
     end
+
+    test "expanded directory covers US East/CA, Eastern Australia, Continental EU, and Japan with single_sample_only filter" do
+      assert_equal 26, LabDirectory::LABS.size
+
+      sydney_labs = LabDirectory.search(lat: -33.8688, lng: 151.2093, single_sample_only: true)
+      assert_equal "uow_geoanalytical_nsw", sydney_labs.first[:key]
+
+      asia_labs = LabDirectory.search(region: "asia")
+      assert_equal [ "aist_chubu_nagoya_jp" ], asia_labs.map { |l| l[:key] }
+
+      single_only = LabDirectory.search(single_sample_only: true)
+      assert single_only.all? { |l| l[:single_sample_friendly] }
+      assert_not_includes single_only.map { |l| l[:key] }, "als_reno"
+    end
   end
 end

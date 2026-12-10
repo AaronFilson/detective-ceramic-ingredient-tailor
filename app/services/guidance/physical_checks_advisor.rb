@@ -53,15 +53,15 @@ module Guidance
       use_label = MaterialCatalog.dug_up_use_info(@use)[:short_label].downcase
 
       if @path == :find
-        "Before collecting anything (with landowner permission), use these physical checks to verify workability, carbonate fizz, and obvious hazards — then send promising samples to a lab for real chemistry."
+        "Before collecting anything (with landowner permission), use these physical checks to verify workability, carbonate fizz, and obvious hazards — then run empirical cone/blend tests or send promising samples to a lab."
       else
-        "Physical studio tests for your #{mat_label} (#{use_label} goal) show how the material behaves mechanically and in a test kiln, and catch common deal-breakers before you pay for a lab assay."
+        "Physical studio tests for your #{mat_label} (#{use_label} goal) show how the material behaves mechanically and in a test kiln, feeding straight into empirical SHAB/blend tests or optional lab analysis."
       end
     end
 
     def build_why_diy_first
       "Geological variability is high even across a single backyard or hillside. Physical checks cannot measure chemical oxides or heavy metals, " \
-        "so treat them as a fast workability & hazard filter before sending a homogenized 100–200 g sample to a lab."
+        "so treat them as a fast workability & hazard filter before empirical studio blend/cone testing (or sending a 100–200 g sample to a lab)."
     end
 
     def select_checks
@@ -96,13 +96,15 @@ module Guidance
     end
 
     def clay_glaze_slip_checks
-      [
+      checks = [
         visual_and_organic_check,
         slaking_and_sieving_check(mesh: "80–100 mesh"),
         vinegar_carbonate_check,
         magnet_sweep_check,
         slip_or_melt_test_check
       ]
+      checks << terra_sigillata_check if @material == "clay" && @use == "slip"
+      checks
     end
 
     def rock_glaze_checks
@@ -141,6 +143,7 @@ module Guidance
       [
         ash_dry_screen_and_magnet_check,
         ash_alkali_wash_check,
+        ash_washed_vs_unwashed_blend_check,
         slip_or_melt_test_check
       ]
     end
@@ -191,15 +194,15 @@ module Guidance
     def slaking_and_sieving_check(mesh:)
       Check.new(
         id: "slaking_sieving",
-        title: "Bone-Dry Slaking & Wet Sieving (#{mesh})",
+        title: "Bone-Dry Slaking, Levigation & Wet Sieving (#{mesh})",
         difficulty: "30 min + drying · Studio",
-        tools: "Bucket, water, #{mesh} sieve, plaster bat or pillowcase",
+        tools: "2 buckets, water, #{mesh} sieve, plaster bat or clean pillowcase",
         steps: [
           "Dry lumps completely until bone-dry, then submerge in water without stirring first and watch how fast they crumble (slake).",
-          "Mix to a thin slurry and wet-sieve through #{mesh} — never dry-sieve or dry-sand wild clay.",
-          "Dewater the smooth slip on a plaster bat or clean cloth until wedgeable."
+          "Mix to a thin watery slip; optionally levigate by pausing 30–60 seconds so heavy sand/gravel drops out, then pour the suspended clay water through #{mesh} (never dry-sieve or dry-sand wild clay).",
+          "Let settle overnight, siphon off clear top water, and dewater the smooth slip on a plaster bat or hanging pillowcase until wedgeable."
         ],
-        what_it_tells_you: "Removes roots, gravel, and coarse shell fragments, and reveals whether the clay is slakeable or hard indurated shale.",
+        what_it_tells_you: "Removes roots, gravel, and coarse shell fragments, separates sandy silt via levigation, and reveals whether the clay is slakeable or hard indurated shale.",
         stop_flag: "If rocks/grit exceed ~50% or lumps refuse to slake after 24 hours, you are dealing with shale/rock rather than plastic clay."
       )
     end
@@ -246,7 +249,8 @@ module Guidance
           "Check for edge cracks, curling, or efflorescence (fuzzy white soluble-salt crust)."
         ],
         what_it_tells_you: "Drying shrinkage above ~7.5–8% warns of high cracking/warping risk unless tempered with sand/grog or blended with a leaner clay.",
-        stop_flag: "Severe curling or cracking during gentle drying means the clay cannot be used 100% solo without tempering or blending."
+        stop_flag: "Severe curling or cracking during gentle drying means the clay cannot be used 100% solo without tempering or blending.",
+        calculator: :drying_shrinkage
       )
     end
 
@@ -264,7 +268,8 @@ module Guidance
           "Re-inspect fired bars after boiling and again after several days in humid air to catch delayed lime-popping (CaO + H₂O → Ca(OH)₂ expansion often appears days to weeks post-firing)."
         ],
         what_it_tells_you: "Reveals safe maturing window, bloating/overfiring point, vitrification tightness (<0.5–1% tight functional stoneware; <2% upper stoneware limit; 5–15% earthenware), and delayed lime-popping.",
-        stop_flag: "STOP firing higher if the bar bloats, foams, or slumps/melts — wild low-fire clays can liquefy abruptly by Cone 6."
+        stop_flag: "STOP firing higher if the bar bloats, foams, or slumps/melts — wild low-fire clays can liquefy abruptly by Cone 6.",
+        calculator: :shab
       )
     end
 
@@ -387,14 +392,15 @@ module Guidance
     def wet_crush_and_catcher_cup_melt_check
       Check.new(
         id: "wet_crush_melt",
-        title: "Wet-Only Grinding & Deep Catcher-Cup Melt Test",
-        difficulty: "1 kiln cycle · Studio",
-        tools: "Heavy canvas bag + hammer outdoors (damp/wet), wet mortar/ball mill, P100 mask, deep kiln-washed catch bowl",
+        title: "Thermal-Shock, Wet Ball-Milling & Deep Catcher-Cup Melt Test",
+        difficulty: "1–2 kiln cycles · Studio",
+        tools: "Bisque catcher bowl, cold water bucket, heavy canvas bag + hammer outdoors, wet ball mill (ceramic media), P100 mask",
         steps: [
-          "Only after passing earlier safety checks: break damp rock wrapped in heavy canvas/plastic outdoors wearing safety glasses and a P100 respirator, then grind WET (never dry-mill silicate rock).",
-          "Sieve wet to 80–200 mesh, paint thick and thin onto a bisque test tile inside a deep alumina-washed catcher bowl, and test fire."
+          "Only after passing earlier safety checks: thermal-shock hard igneous rocks (granite, quartz, feldspar) by calcining them in a bisque/fire (~600–800 °C inside a sacrificial dish) and plunging carefully into cold water to fracture crystals.",
+          "Break damp rock wrapped in heavy canvas/plastic outdoors wearing safety glasses and a P100 respirator, then wet-grind in a ball mill (ceramic/alumina media, milkshake consistency, 24–48 hr) or wet mortar to 120–200 mesh — never dry-mill silicate rock (and avoid over-milling into hard-panning paste).",
+          "Paint thick and thin coats onto a vertical + flat bisque tile inside a deep alumina-washed catcher bowl, and test fire (try a 50/50 or line blend with whiting/ash if the solo rock stays refractory)."
         ],
-        what_it_tells_you: "Shows actual high-temperature melting behavior (refractory, stiff matte, fluid melt, or foaming) safely.",
+        what_it_tells_you: "Shows actual high-temperature melting behavior (refractory, stiff matte, fluid melt, or foaming) safely without hand-mortar frustration.",
         stop_flag: "Never dry-crush or dry-grind quartz-bearing rock without industrial dust extraction — acute silicosis hazard."
       )
     end
@@ -437,10 +443,42 @@ module Guidance
         tools: "Alkali-resistant gloves, eye protection, bucket, pH strips (optional)",
         steps: [
           "Wear gloves and goggles: add water to ash outdoors and stir carefully (unwashed ash makes caustic potassium hydroxide lye, pH 11–13).",
-          "Let settle, decant the brown alkaline water safely, and repeat 3–5 rinses if you want washed ash (easier on hands and glazes), then wet-sieve 80–100 mesh."
+          "Let settle, decant the brown alkaline water safely, and repeat 3–5 rinses if you want washed ash (safer on hands, stable bucket rheology, less runny), then wet-sieve 80–100 mesh."
         ],
         what_it_tells_you: "Separates soluble caustic fluxes from insoluble calcium/silica/phosphorus ash fraction.",
         stop_flag: "Do not touch wet unwashed ash slurry with bare skin — chemical burns occur slowly before you feel pain."
+      )
+    end
+
+    def ash_washed_vs_unwashed_blend_check
+      Check.new(
+        id: "ash_clay_starter_blend",
+        title: "50/50 Wood-Ash + Local Clay Starter Test & Binder Check",
+        difficulty: "1 kiln cycle · Studio",
+        tools: "Washed (or cautiously gloved unwashed) ash, 80-mesh wild clay, 0.2% CMC gum or 1–2% bentonite, deep catch bowl",
+        steps: [
+          "Compare washed vs. unwashed ash purposefully: unwashed ash retains soluble potash/soda (melts lower and runs more, but gels/hard-pans in the bucket), while washed ash melts slightly hotter and stays stable.",
+          "Mix a 50/50 dry-weight starter test of ash + wild clay (or run a 6-step Line Blend in Studio Tools); add 0.2% CMC gum or 1–2% bentonite if the glaze cracks or hard-pans.",
+          "Fire vertical test tiles inside deep alumina-washed catch cookies, starting with conservative thickness."
+        ],
+        what_it_tells_you: "Reveals whether your ash + local clay forms a balanced Cone 6–10 natural glaze or needs more clay (stiffener) or feldspar/ash (flux).",
+        stop_flag: "High-ash corners can turn water-thin at peak cone and flow over tile bottoms — never fire without a deep catch cookie."
+      )
+    end
+
+    def terra_sigillata_check
+      Check.new(
+        id: "terra_sigillata",
+        title: "Deflocculated Terra Sigillata Fine-Fraction Separation (Optional)",
+        difficulty: "24 hr settle · Studio",
+        tools: "Tall clear jar, 0.2–0.5% soda ash or Darvan 7, siphon tube, soft brush",
+        steps: [
+          "Mix 80–100 mesh wild clay slip to ~1.15 specific gravity (thin milk consistency) with ~0.3–0.5% soda ash or Darvan 7 deflocculant.",
+          "Let settle undisturbed for 18–24 hours so coarse silica and mica drop to the bottom.",
+          "Siphon off the ultra-fine suspended middle/upper layer, apply thin coats to bone-dry ware, buff gently with soft cloth, and test fire (Cone 08–04 for sheen; higher cones vitrify matte/satin)."
+        ],
+        what_it_tells_you: "Isolates sub-micron clay platelets for burnished satin-sheen slips without commercial glaze.",
+        stop_flag: nil
       )
     end
   end

@@ -27,11 +27,27 @@ class CeramicGuidanceFlowsSystemTest < ApplicationSystemTestCase
     assert_text "Hazards to Avoid"
     assert_text "Physical Properties to Check Yourself"
     assert_text "Backyard & Urban Soils Frequently Carry Lead"
+    assert_text "Kiln Designer"
 
     click_link "Find Me a Lab to Get Chemistry"
     assert_current_path %r{\A/labs}
     assert_text "What to Ask the Lab For"
     assert_text "WSU Peter Hooper GeoAnalytical Lab"
+  end
+
+  test "navbar preserves location context and routes to empirical Studio & Glaze Tools" do
+    stub_request(:any, /macrostrat\.org/).to_return(status: 404, body: "{}")
+    visit dug_up_path(material: "clay", use: "glaze", location_key: "portland_or")
+    assert_text "Portland, Oregon, USA"
+
+    within "header nav" do
+      click_link "Studio & Glaze Tools"
+    end
+
+    assert_current_path %r{\A/studio-tools.*location_key=portland_or}
+    assert_text "Multi-Cone SHAB Shrinkage"
+    assert_text "Empirical Line Blend & Triaxial Blend Generator"
+    assert_text "Open GlazeCalc"
   end
 
   test "find path walks from start to private property satellite view and known samples" do

@@ -1,9 +1,9 @@
 <% content_for :title, "Safety & Pollution Screening Map — DCI Tailor" %>
 
 <% content_for :head do %>
-  <%# Leaflet 1.9.4 CSS & JS for internal satellite + public pollution/EJ map overlays %>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <%# Locally vendored Leaflet 1.9.4 CSS & JS for offline/field resilience %>
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+  <script src="/vendor/leaflet/leaflet.js"></script>
 <% end %>
 
 <div class="max-w-6xl mx-auto px-4 sm:px-6 py-7 space-y-6">
@@ -117,6 +117,7 @@
       data-safety-map-use-value="<%= @use || 'pottery' %>"
       data-safety-map-is-us-value="<%= @region_flags[:us] %>"
       data-safety-map-is-uk-value="<%= @region_flags[:uk] %>"
+      data-safety-map-is-england-value="<%= @region_flags[:england] %>"
       data-safety-map-is-europe-value="<%= @region_flags[:europe] %>"
       data-safety-map-workspace
       class="space-y-6"
@@ -195,12 +196,12 @@
             <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
               <input
                 type="checkbox"
-                <%= "checked" if @region_flags[:uk] %>
+                <%= "checked" if @region_flags[:england] %>
                 data-safety-map-target="ukWmsToggle"
                 data-action="change->safety-map#toggleOverlay"
                 class="rounded border-stone-400 text-red-700 focus:ring-red-700"
               >
-              <span>UK Historic Landfills (WMS)</span>
+              <span>UK Historic Landfills (England WMS)</span>
             </label>
 
             <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
