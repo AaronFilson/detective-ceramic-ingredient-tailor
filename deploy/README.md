@@ -16,6 +16,20 @@ DCI Tailor runs alongside `glazecalc` on the single Graviton `t4g.small` (2 GB R
 
 ---
 
+## Routine CI/CD Deployments (GitHub Actions)
+
+Day-to-day deployments run via [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml) (`Actions` → **`Deploy`** → `Run workflow`):
+
+1. **`destination: staging`** (can be dispatched from a feature branch or `main`):
+   - Builds a native `linux/arm64` production image on `ubuntu-24.04-arm` and pushes `:sha` + `:latest-staging` to `ghcr.io/aaronfilson/detective-ceramic-ingredient-tailor`.
+   - Assumes `arn:aws:iam::724654236968:role/dci-tailor-deploy` via GitHub OIDC (`staging` GitHub Environment), opens an SSH-over-SSM tunnel to `glazecalc-ec2`, runs `bundle exec kamal deploy -d staging --skip-push --version "$GITHUB_SHA"`, and verifies `https://dci-tailor-staging.glazecalcapp.com` with [`script/live-smoke-check.sh --staging`](../script/live-smoke-check.sh).
+2. **`destination: production`** (enforced to run strictly from `refs/heads/main`):
+   - Builds & pushes `:sha` + `:latest`, assumes the OIDC deploy role under the `production` GitHub Environment, runs `bundle exec kamal deploy --skip-push --version "$GITHUB_SHA"` (or `kamal setup` if `bootstrap: true`), and verifies `https://dci-tailor.glazecalcapp.com` with [`script/live-smoke-check.sh`](../script/live-smoke-check.sh).
+
+The numbered steps below cover **one-time host provisioning, secrets setup, manual Kamal CLI usage, and S3 backups**.
+
+---
+
 ## Step 1: Resize `t4g.micro` -> `t4g.small` & Expand EBS to 30 GB (~60s Maintenance)
 
 Find the running `glazecalc` instance and root volume:
@@ -153,9 +167,11 @@ aws ssm put-parameter --region us-west-2 --type SecureString --overwrite \
    ```bash
    AWS_REGION=us-west-2 bin/kamal app stop -d staging
    ```
-5. **Grant `admin` moderation access to your studio account (`/admin/reference_assays`):**
+5. **Seed or refresh reference assays & mineral occurrences:**
+   `bin/docker-entrypoint` automatically runs `./bin/rails db:prepare` and loads `db/seeds.rb` when `ReferenceAssay.count.zero?`. To re-run curated seeds idempotently or bulk-fetch regional USGS ScienceBase NGDB assays on demand:
    ```bash
-   AWS_REGION=us-west-2 bin/kamal app exec "bin/rails 'users:grant_admin[you@example.com]'"
+   AWS_REGION=us-west-2 bin/kamal app exec "bin/rails db:seed"
+   AWS_REGION=us-west-2 bin/kamal app exec "bin/rails 'geochem:fetch_usgs_region[PNW]'"
    ```
 6. **Run live HTTPS post-deploy smoke checks manually at any time:**
    ```bash
