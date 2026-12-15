@@ -5,7 +5,7 @@ gem "rails", "~> 8.1.4", ">= 8.1.4.1"
 # The modern asset pipeline for Rails [https://github.com/rails/propshaft]
 gem "propshaft"
 # Use postgresql + PostGIS as the database for Active Record
-gem "pg", "~> 1.1"
+gem "pg", "~> 1.7"
 gem "activerecord-postgis-adapter"
 gem "rgeo"
 gem "rgeo-geojson"
